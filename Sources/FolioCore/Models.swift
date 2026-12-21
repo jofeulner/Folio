@@ -2,11 +2,11 @@ import Foundation
 
 public enum BlockKind: String, Codable, Sendable, CaseIterable {
     case paragraph, heading1, heading2, heading3, task, bulleted, numbered, toggle
-    case quote, callout, code, table, divider, image, page
+    case quote, callout, code, table, divider, image, file, page
 
     /// Return führt diese Blöcke fort.
     public var isList: Bool { self == .task || self == .bulleted || self == .numbered || self == .toggle }
-    public var hasText: Bool { self != .divider && self != .page && self != .table }
+    public var hasText: Bool { self != .divider && self != .page && self != .table && self != .file }
 }
 
 /// Unterblöcke sind die folgenden Blöcke mit größerer Einrückung.
@@ -23,8 +23,10 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
     public var background: BlockColor?
     /// Emoji eines Callouts.
     public var icon: String?
-    /// Dateiname unter Assets/, bei Bildern.
+    /// Dateiname unter Assets/, bei Bildern und Dateien. Der ursprüngliche Name einer Datei steht im Text.
     public var asset: String?
+    /// Größe einer angehängten Datei in Byte.
+    public var fileSize: Int?
     /// Verlinkte Unterseite.
     public var pageID: UUID?
     /// Sprache eines Codeblocks. Unbekannte Namen bleiben erhalten und werden nicht hervorgehoben.
@@ -50,7 +52,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, kind, text, marks, indent, checked, collapsed, color, background, icon, asset, pageID, language, table
+        case id, kind, text, marks, indent, checked, collapsed, color, background, icon, asset, pageID, language, table, fileSize
     }
 
     static let fieldNames = Set(CodingKeys.allCases.map(\.rawValue))
@@ -72,6 +74,8 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         pageID = try container.decodeIfPresent(UUID.self, forKey: .pageID)
         language = try container.decodeIfPresent(String.self, forKey: .language)
         table = try container.decodeIfPresent(TextTable.self, forKey: .table)
+        fileSize = try container.decodeIfPresent(Int.self, forKey: .fileSize)
+        guard fileSize ?? 0 >= 0, kind == .file || fileSize == nil else { throw PageFormatError.invalidValue("fileSize") }
         guard (kind == .table) == (table != nil) else { throw PageFormatError.invalidValue("table") }
         guard indent >= 0 else { throw PageFormatError.invalidValue("indent") }
         guard asset.map(AssetName.isValid) ?? true else { throw PageFormatError.invalidValue("asset") }
@@ -94,6 +98,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         try container.encodeIfPresent(pageID, forKey: .pageID)
         try container.encodeIfPresent(language, forKey: .language)
         try container.encodeIfPresent(table, forKey: .table)
+        try container.encodeIfPresent(fileSize, forKey: .fileSize)
     }
 }
 
@@ -115,8 +120,9 @@ public struct PageCover: Hashable, Codable, Sendable {
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
     /// Datenbanken und Einträge mit Werten brauchen Version 3, mit Verknüpfungen Version 4.
-    /// Tabellen im Text brauchen Version 5.
+    /// Tabellen im Text brauchen Version 5, Dateien Version 6.
     public var schemaVersion: Int {
+        if blocks.contains(where: { $0.kind == .file }) { return 6 }
         if blocks.contains(where: { $0.table != nil }) { return 5 }
         if database?.properties.contains(where: { !$0.kind.isBasic }) == true || values.values.contains(where: { $0.kind == .relation }) {
             return 4

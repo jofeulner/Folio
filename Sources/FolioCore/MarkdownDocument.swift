@@ -3,7 +3,7 @@ import Foundation
 /// Eine Markdown-Datei für den Import: Blöcke mit Formatierung, Bildern und Verschachtelung.
 struct MarkdownDocument {
     let inline: InlineMarkdown
-    /// Bilder, die beim Lesen des letzten Texts gefunden wurden.
+    /// Bilder und Dateien, die beim Lesen des letzten Texts gefunden wurden.
     let takeImages: () -> [Block]
 
     /// Trennt den YAML-Kopf ab.

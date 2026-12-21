@@ -20,6 +20,7 @@
 "Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht." = "Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht.";
 "Ändern" = "Ändern";
 "Angezeigt: %@ von %@" = "Angezeigt: %@ von %@";
+"Anhängen" = "Anhängen";
 "Ansicht hinzufügen" = "Ansicht hinzufügen";
 "Ansicht löschen" = "Ansicht löschen";
 "Ansicht umbenennen" = "Ansicht umbenennen";
@@ -27,6 +28,7 @@
 "Anzahl %@" = "Anzahl %@";
 "Anzahl: %@" = "Anzahl: %@";
 "Auch in der Zieldatenbank anzeigen?" = "Auch in der Zieldatenbank anzeigen?";
+"Auf keiner Seite verwendet, nicht übernommen." = "Auf keiner Seite verwendet, nicht übernommen.";
 "Auf oberste Ebene verschieben" = "Auf oberste Ebene verschieben";
 "Aufgabe" = "Aufgabe";
 "Aufgeklappt" = "Aufgeklappt";
@@ -69,10 +71,13 @@
 "Das hat nicht geklappt" = "Das hat nicht geklappt";
 "Das Original wurde außerhalb gelöscht oder ist nicht lesbar. Deine Fassung liegt in dieser Konfliktkopie." = "Das Original wurde außerhalb gelöscht oder ist nicht lesbar. Deine Fassung liegt in dieser Konfliktkopie.";
 "Das System bewahrt weitere Fassungen dieser Seite auf. Folio löscht keine davon und löst den Konflikt nicht selbst auf." = "Das System bewahrt weitere Fassungen dieser Seite auf. Folio löscht keine davon und löst den Konflikt nicht selbst auf.";
+"Datei" = "Datei";
+"Datei auswählen …" = "Datei auswählen …";
 "Datei nicht lesbar, nicht übernommen." = "Datei nicht lesbar, nicht übernommen.";
 "Datei zu groß, nicht übernommen." = "Datei zu groß, nicht übernommen.";
+"Dateien" = "Dateien";
+"Dateien werden kopiert …" = "Dateien werden kopiert …";
 "Dateiname und Seiten-ID stimmen nicht überein." = "Dateiname und Seiten-ID stimmen nicht überein.";
-"Dateityp nicht unterstützt, nicht übernommen." = "Dateityp nicht unterstützt, nicht übernommen.";
 "Datenbank" = "Datenbank";
 "Datenbanken" = "Datenbanken";
 "Datum" = "Datum";
@@ -85,6 +90,8 @@
 "Der Ordner „Pages“ fehlt oder ist noch nicht verfügbar. Folio legt ihn nicht neu an, damit keine Seiten verdeckt werden." = "Der Ordner „Pages“ fehlt oder ist noch nicht verfügbar. Folio legt ihn nicht neu an, damit keine Seiten verdeckt werden.";
 "Der Papierkorb ist leer." = "Der Papierkorb ist leer.";
 "Der Workspace ist noch nicht vollständig aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut." = "Der Workspace ist noch nicht vollständig aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut.";
+"Die Datei fehlt im Ordner Assets." = "Die Datei fehlt im Ordner Assets.";
+"Die Datei ist noch nicht aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut." = "Die Datei ist noch nicht aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut.";
 "Die Datei workspace.json ist nicht lesbar. %@" = "Die Datei workspace.json ist nicht lesbar. %@";
 "Die Formatversion fehlt." = "Die Formatversion fehlt.";
 "Die Seite ist noch nicht aus iCloud geladen. Dein Entwurf bleibt erhalten." = "Die Seite ist noch nicht aus iCloud geladen. Dein Entwurf bleibt erhalten.";
@@ -112,7 +119,7 @@
 "Ein leeres Feld entfernt den Link." = "Ein leeres Feld entfernt den Link.";
 "Ein Zitat hervorheben" = "Ein Zitat hervorheben";
 "Eine Block-ID kommt mehrfach vor." = "Eine Block-ID kommt mehrfach vor.";
-"Eine Sicherung bleibt nur auf diesem Mac. Bilder bleiben im Ordner Assets." = "Eine Sicherung bleibt nur auf diesem Mac. Bilder bleiben im Ordner Assets.";
+"Eine Sicherung bleibt nur auf diesem Mac. Bilder und Dateien bleiben im Ordner Assets." = "Eine Sicherung bleibt nur auf diesem Mac. Bilder und Dateien bleiben im Ordner Assets.";
 "Einfach losschreiben" = "Einfach losschreiben";
 "Einfache Liste mit Punkten" = "Einfache Liste mit Punkten";
 "Einfache Tabelle im Text" = "Einfache Tabelle im Text";
@@ -234,8 +241,10 @@
 "Orange" = "Orange";
 "Ordner auswählen" = "Ordner auswählen";
 "Ordner auswählen …" = "Ordner auswählen …";
+"Ordner und Pakete lassen sich nicht anhängen. Packe sie vorher als ZIP-Datei." = "Ordner und Pakete lassen sich nicht anhängen. Packe sie vorher als ZIP-Datei.";
 "Original zeigen" = "Original zeigen";
 "Papierkorb" = "Papierkorb";
+"PDF, Dokument oder andere Datei anhängen" = "PDF, Dokument oder andere Datei anhängen";
 "Programmiersprache" = "Programmiersprache";
 "Rechnung" = "Rechnung";
 "Reiner Text" = "Reiner Text";
@@ -256,6 +265,7 @@
 "Seitenleiste ein- oder ausblenden" = "Seitenleiste ein- oder ausblenden";
 "Seitensymbol ändern" = "Seitensymbol ändern";
 "Seitentitel" = "Seitentitel";
+"Sichern unter …" = "Sichern unter …";
 "Sichtbare Eigenschaften" = "Sichtbare Eigenschaften";
 "Sortieren" = "Sortieren";
 "Spalte" = "Spalte";
@@ -307,6 +317,8 @@
 "Verweis entfernen" = "Verweis entfernen";
 "Violett" = "Violett";
 "vor" = "vor";
+"Vorschau" = "Vorschau";
+"Vorschau öffnen" = "Vorschau öffnen";
 "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive." = "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive.";
 "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace. Der Ordner kann lokal auf diesem Mac oder in iCloud Drive liegen. Folio schreibt nur in den Ordner, den du auswählst." = "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace. Der Ordner kann lokal auf diesem Mac oder in iCloud Drive liegen. Folio schreibt nur in den Ordner, den du auswählst.";
 "Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien." = "Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien.";

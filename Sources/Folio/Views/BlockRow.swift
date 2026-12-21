@@ -1,6 +1,7 @@
 import AppKit
 import FolioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct BlockRow: View {
     @Environment(WorkspaceModel.self) private var model
@@ -145,6 +146,7 @@ struct BlockRow: View {
             Rectangle().fill(.theme(Theme.line)).frame(height: 1).padding(.vertical, 8)
                 .accessibilityLabel(L("Trennlinie"))
         case .image: image
+        case .file: attachment
         case .page: pageLink
         }
     }
@@ -266,6 +268,37 @@ struct BlockRow: View {
         }
     }
 
+    @ViewBuilder
+    private var attachment: some View {
+        if block.asset != nil {
+            Button { Task { await model.previewFile(block) } } label: {
+                HStack(spacing: 8) {
+                    Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (block.text as NSString).pathExtension) ?? .data))
+                        .resizable().frame(width: 22, height: 22).accessibilityHidden(true)
+                    Text(verbatim: block.text.isEmpty ? L("Datei") : block.text)
+                        .font(.system(size: 15)).lineLimit(1).truncationMode(.middle)
+                    if let size = block.fileSize {
+                        Text(verbatim: size.formatted(.byteCount(style: .file)))
+                            .font(.system(size: 12)).foregroundStyle(.theme(Theme.secondaryText)).fixedSize()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.theme(Theme.text))
+            }
+            .buttonStyle(HoverButtonStyle(padding: 4))
+            .help(L("Vorschau öffnen"))
+        } else {
+            Button { Panels.chooseFiles(for: model, block: block.id, of: pageID) } label: {
+                Label(L("Datei auswählen …"), systemImage: "paperclip")
+                    .foregroundStyle(.theme(Theme.secondaryText))
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.theme(Theme.background(.gray)), in: .rect(cornerRadius: 4))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private var pageLink: some View {
         let target = block.pageID.flatMap(model.page)
         let isAvailable = target.map { !model.isInTrash($0.id) } ?? false
@@ -305,6 +338,7 @@ struct BlockRow: View {
                 )
             },
             onPaste: style == .code || style == .caption ? nil : { model.paste($0, into: block.id, atUTF16: $1, of: pageID) },
+            onPasteFiles: style == .code ? nil : { urls in Task { await model.addFiles(urls, .after(block.id), of: pageID) } },
             onPasteImage: { data in
                 Task { await model.insertImage(data, fileExtension: "png", after: block.id, of: pageID) }
             },
@@ -388,6 +422,11 @@ private struct BlockMenu: View {
                 ) { row(L("Farbe"), "paintbrush", hasSubmenu: true) }
                 Divider().padding(.vertical, 4)
             }
+            if block.kind == .file, block.asset != nil {
+                action(L("Vorschau"), "eye", "") { Task { await model.previewFile(block) } }
+                action(L("Sichern unter …"), "square.and.arrow.down", "") { Panels.saveFile(block, from: model) }
+                Divider().padding(.vertical, 4)
+            }
             if let table = block.table {
                 action(table.hasHeaderRow ? L("Kopfzeile ausschalten") : L("Kopfzeile einschalten"), "rectangle.topthird.inset.filled", "") {
                     model.editTable(block.id, of: pageID) { $0.hasHeaderRow.toggle(); return nil }
@@ -437,7 +476,27 @@ private struct BlockMenu: View {
     }
 }
 
-/// Nimmt verschobene Blöcke und Bilddateien an.
+/// Sammelt abgelegte Dateien, bis alle da sind, damit ihre Reihenfolge erhalten bleibt.
+@MainActor
+private final class FileDrop {
+    private var urls: [URL?]
+    private var missing: Int
+    private let finish: ([URL]) -> Void
+
+    init(count: Int, finish: @escaping ([URL]) -> Void) {
+        urls = Array(repeating: nil, count: count)
+        missing = count
+        self.finish = finish
+    }
+
+    func receive(_ url: URL?, at index: Int) {
+        urls[index] = url
+        missing -= 1
+        if missing == 0 { finish(urls.compactMap { $0 }) }
+    }
+}
+
+/// Nimmt verschobene Blöcke und Dateien an.
 private struct BlockDropDelegate: DropDelegate {
     let model: WorkspaceModel
     let pageID: UUID
@@ -464,14 +523,13 @@ private struct BlockDropDelegate: DropDelegate {
         let target = edge ?? .after
         edge = nil
         if isFile(info) {
-            for provider in info.itemProviders(for: [.fileURL]) {
+            let providers = info.itemProviders(for: [.fileURL])
+            let drop = FileDrop(count: providers.count) { [model, pageID, blockID] urls in
+                Task { await model.addFiles(urls, .after(blockID), of: pageID) }
+            }
+            for (index, provider) in providers.enumerated() {
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url else { return }
-                    Task { @MainActor in
-                        await Panels.readImage(url, for: model) {
-                            await model.insertImage($0, fileExtension: $1, after: blockID, of: pageID)
-                        }
-                    }
+                    Task { @MainActor in drop.receive(url, at: index) }
                 }
             }
             return true

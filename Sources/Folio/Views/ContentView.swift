@@ -1,4 +1,5 @@
 import FolioCore
+import QuickLook
 import SwiftUI
 
 struct ContentView: View {
@@ -44,6 +45,7 @@ struct ContentView: View {
         } message: { offer in
             Text(verbatim: L("In „\(displayTitle(model.page(offer.targetID)?.title ?? ""))“ erscheint dann eine Spalte mit den Einträgen, die dorthin verknüpft sind."))
         }
+        .quickLookPreview($model.previewURL)
         .sheet(isPresented: Binding { model.importPhase != nil } set: { _ in }) { ImportView() }
         .sheet(isPresented: $model.isSearchPresented) { SearchView() }
     }
@@ -98,6 +100,10 @@ private struct TopBar: View {
             if let id = model.selectedPageID, let page = model.page(id) {
                 breadcrumbs(page)
                 Spacer(minLength: 12)
+                if model.filesBeingAdded > 0 {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: L("Dateien werden kopiert …")).font(.system(size: 12)).foregroundStyle(.theme(Theme.secondaryText)).fixedSize()
+                }
                 SaveStatusView(pageID: id)
                 Button { model.toggleFavorite(id) } label: {
                     Image(systemName: page.isFavorite ? "star.fill" : "star")

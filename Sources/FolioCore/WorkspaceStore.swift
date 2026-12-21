@@ -48,6 +48,9 @@ public enum WorkspaceError: Error, Equatable, Sendable {
     case fileExists
     case changedExternally
     case invalidAssetName
+    case assetMissing
+    /// Ordner und Pakete lassen sich nicht anhängen.
+    case notAFile
 }
 
 public protocol WorkspaceStore: Sendable {
@@ -63,6 +66,10 @@ public protocol WorkspaceStore: Sendable {
     func delete(_ id: UUID, basedOn fingerprint: Fingerprint) async throws
     /// Legt eine Datei unter Assets/ ab und liefert ihren Namen.
     func addAsset(_ data: Data, fileExtension: String) async throws -> String
+    /// Kopiert eine Datei beliebiger Größe nach Assets/ und liefert ihren Namen.
+    func addAsset(copying source: URL) async throws -> String
+    /// Kopiert eine Datei aus Assets/ an einen freien Ort außerhalb.
+    func copyAsset(_ name: String, to destination: URL) async throws
     /// Fordert bei Bedarf den Download aus iCloud an und scheitert bis dahin mit pageNotDownloaded.
     func assetData(_ name: String) async throws -> Data
 }

@@ -198,7 +198,7 @@ final class WorkspaceModel {
     private var unresolvedVersions: Set<UUID> = []
 
     @ObservationIgnored private let saveDelay: Duration
-    @ObservationIgnored private var store: (any WorkspaceStore)?
+    @ObservationIgnored private(set) var store: (any WorkspaceStore)?
     @ObservationIgnored private var presenter: WorkspacePresenter?
     @ObservationIgnored private var delayedSaves: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var activeSaves: [UUID: Task<UUID, Never>] = [:]
@@ -438,9 +438,14 @@ final class WorkspaceModel {
 
     /// Laufender Import. nil blendet den Dialog aus.
     var importPhase: ImportPhase?
+    /// Dateien, die gerade in den Workspace kopiert werden.
+    var filesBeingAdded = 0
+    /// Schreibgeschützte Kopie, die die Vorschau gerade zeigt.
+    var previewURL: URL?
+    @ObservationIgnored let previewFolder = FileManager.default.temporaryDirectory.appending(path: "FolioPreview-\(UUID().uuidString)", directoryHint: .isDirectory)
     @ObservationIgnored var importTask: Task<Void, Never>?
 
-    /// Legt fertige Seiten samt Bildern an. Bereits Angelegtes bleibt bei Abbruch oder Fehler stehen.
+    /// Legt fertige Seiten samt Bildern und Dateien an. Bereits Angelegtes bleibt bei Abbruch oder Fehler stehen.
     func writeImport(_ plan: ImportPlan, root: Page, progress: (Int) -> Void) async -> (count: Int, failure: ImportFailure?) {
         guard let store else { return (0, .error(L("Es ist kein Workspace geöffnet."))) }
         var written: [LoadedPage] = []
@@ -464,8 +469,7 @@ final class WorkspaceModel {
                 for index in page.blocks.indices {
                     guard let placeholder = page.blocks[index].asset, let url = plan.assets[placeholder] else { continue }
                     if names[placeholder] == nil {
-                        let data = try await Task.detached { try Data(contentsOf: url) }.value
-                        names[placeholder] = try await store.addAsset(data, fileExtension: url.pathExtension)
+                        names[placeholder] = try await store.addAsset(copying: url)
                     }
                     page.blocks[index].asset = names[placeholder]
                 }

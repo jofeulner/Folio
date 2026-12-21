@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MarkdownExporter {
-    /// assetFolder ist der Ordner der Bilder neben der Markdown-Datei.
+    /// assetFolder ist der Ordner der Bilder und Dateien neben der Markdown-Datei.
     public static func markdown(
         for page: Page, untitled: String = "Ohne Titel", assetFolder: String = "Assets",
         properties: [(name: String, text: String)] = [],
@@ -18,7 +18,7 @@ public enum MarkdownExporter {
             while let last = ancestors.last, last.indent >= block.indent { ancestors.removeLast() }
             let padding = String(repeating: "    ", count: ancestors.filter(\.kind.isList).count)
             ancestors.append(block)
-            if block.text.isEmpty, block.kind == .paragraph || (block.kind == .image && block.asset == nil) { continue }
+            if block.text.isEmpty, block.kind == .paragraph || ((block.kind == .image || block.kind == .file) && block.asset == nil) { continue }
 
             let text = inline(block.content.refreshingPageLinks(pageTitle))
             let continued = text.replacingOccurrences(of: "\n", with: "\n" + padding + "  ")
@@ -38,6 +38,7 @@ public enum MarkdownExporter {
                 block.table.map { MarkdownTable.lines($0) { inline($0.refreshingPageLinks(pageTitle)) } }?.joined(separator: "\n" + padding) ?? ""
             case .divider: "---"
             case .image: "![\(singleLine(block.text))](<\(assetFolder)/\(block.asset ?? "")>)"
+            case .file: "[\(label(block.text))](<\(assetFolder)/\(block.asset ?? "")>)"
             case .page: "📄 " + singleLine(block.pageID.flatMap(pageTitle) ?? untitled)
             }
             output += (previousWasList && block.kind.isList ? "\n" : "\n\n") + padding + line
@@ -103,6 +104,10 @@ public enum MarkdownExporter {
             output += source.substring(with: NSRange(location: position, length: next - position))
         }
         return output
+    }
+
+    private static func label(_ text: String) -> String {
+        ["\\", "[", "]"].reduce(singleLine(text)) { $0.replacingOccurrences(of: $1, with: "\\" + $1) }
     }
 
     private static func singleLine(_ text: String) -> String {

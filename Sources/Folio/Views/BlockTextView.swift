@@ -123,6 +123,8 @@ struct BlockTextView: NSViewRepresentable {
     var onPaste: (([Block], Int) -> Void)?
     /// Zellen mit Tabulatoren. Liefert false, wenn der Text normal eingefügt werden soll.
     var onPasteCells: (String) -> Bool = { _ in false }
+    /// Im Finder kopierte Dateien.
+    var onPasteFiles: (([URL]) -> Void)?
     var onPasteImage: ((Data) -> Void)?
     var onOpenPage: (UUID) -> Void = { _ in }
 
@@ -153,6 +155,7 @@ struct BlockTextView: NSViewRepresentable {
         view.onCommand = onCommand
         view.onPaste = onPaste
         view.onPasteCells = onPasteCells
+        view.onPasteFiles = onPasteFiles
         view.onPasteImage = onPasteImage
         if let focus { view.requestFocus(focus) }
     }
@@ -260,6 +263,7 @@ final class GrowingTextView: NSTextView {
     var onCommand: (EditorCommand) -> Bool = { _ in false }
     var onPaste: (([Block], Int) -> Void)?
     var onPasteCells: (String) -> Bool = { _ in false }
+    var onPasteFiles: (([URL]) -> Void)?
     var onPasteImage: ((Data) -> Void)?
     private(set) var renderer = TextRenderer(style: .body)
     private var pendingFocus: FocusRequest?
@@ -496,6 +500,9 @@ final class GrowingTextView: NSTextView {
 
     override func paste(_ sender: Any?) {
         let pasteboard = NSPasteboard.general
+        if let onPasteFiles, let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+            return onPasteFiles(urls)
+        }
         guard let text = pasteboard.string(forType: .string) else {
             if let onPasteImage, let image = NSImage(pasteboard: pasteboard), let tiff = image.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { onPasteImage(png) }

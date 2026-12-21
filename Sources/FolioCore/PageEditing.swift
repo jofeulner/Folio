@@ -18,7 +18,8 @@ extension Block {
         if newKind == .callout { icon = icon ?? "💡" } else { icon = nil }
         if newKind != .toggle { isCollapsed = false }
         if newKind != .code { language = nil }
-        if newKind != .image { asset = nil }
+        if newKind != kind { asset = nil }
+        if newKind != .file { fileSize = nil }
         if newKind != .page { pageID = nil }
         if newKind == .table { content = RichText() }
         table = newKind == .table ? table ?? TextTable() : nil
@@ -135,7 +136,7 @@ extension Page {
             blocks.remove(at: previous)
             normalizeIndents()
             return BlockCaret(blockID: id, utf16Offset: 0)
-        case .image, .page, .table:
+        case .image, .page, .table, .file:
             guard block.text.isEmpty, blocks[previous].kind == .image else { return nil }
         default:
             break

@@ -34,7 +34,7 @@ Aufbau und Gestaltung orientieren sich an Notion, für eine einzelne Person. Fol
 | ⌘\ | Seitenleiste ein- oder ausblenden |
 | ⌘Z, ⇧⌘Z | Widerrufen und wiederholen, je Seite, auch für Blockoperationen |
 | ⌘S | Sofort sichern (sonst nach 500 ms Ruhe) |
-| ⇧⌘E | Seite als Markdown exportieren, Bilder daneben im Ordner „…-Bilder“ |
+| ⇧⌘E | Seite als Markdown exportieren, Bilder und Dateien daneben im Ordner „…-Dateien“ |
 | / im leeren Block | Blocktyp wählen |
 | `# `, `## `, `### `, `- `, `1. `, `[] `, `> `, `" `, `---`, ```` ``` ```` | Überschriften, Listen, Aufgabe, Aufklappliste, Zitat, Trennlinie, Code |
 | ⌘B, ⌘I, ⌘U, ⇧⌘X, ⌘E | Fett, kursiv, unterstrichen, durchgestrichen, Code |
@@ -51,6 +51,8 @@ Im Codeblock wählst du oben links die Programmiersprache (19 zur Auswahl), dana
 
 **Verweise** setzt du mit `@` oder `[[` und dem Titel der Seite. Unter dem Titel einer Seite stehen ihre Rückverweise. **Verknüpfungen** zwischen Datenbanken legst du über das Plus im Tabellenkopf an, auf Wunsch mit Gegenspalte. Eine Auswertung zählt verknüpfte Einträge oder rechnet über eine ihrer Zahlenspalten.
 
+**Dateien** hängst du mit `/Datei` an, ziehst sie auf eine Seite oder fügst sie aus dem Finder ein. Folio kopiert sie in den Workspace, das Original bleibt unberührt. Ein Klick zeigt eine schreibgeschützte Kopie in der Vorschau, „Sichern unter …“ im Menü des Blockgriffs gibt die Datei wieder heraus. Gezogene und eingefügte Bilder werden zu Bildblöcken.
+
 **Importieren** (⇧⌘I) liest einen Notion-Export im Format „Markdown & CSV“ (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien. Nach einer Vorschau landet alles unter einer neuen Seite mit Bericht. Die Quelle bleibt unverändert.
 
 Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Verschieben. Seiten lassen sich in der Seitenleiste ziehen. Folio merkt sich den Ordner nicht, du wählst ihn bei jedem Start. Es initialisiert nur leere Ordner.
@@ -61,7 +63,7 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 - Vor jedem Überschreiben vergleicht Folio die Datei mit dem zuletzt gelesenen Stand. Weicht sie ab oder fehlt sie, wird dein Entwurf eine eigene Seite mit dem Zusatz „Konfliktkopie“.
 - Vorgängerversionen liegen unter `~/Library/Application Support/Folio/Backups`, Rettungskopien dort im Ordner `Rescue`. Folio löscht sie nie, der Ordner wächst also mit jeder Speicherung. Er ersetzt kein Backup.
 - Seiten im alten Format v1 stellt Folio beim ersten Bearbeiten auf v2 um. Die Version 0.1 kann sie danach nicht mehr öffnen.
-- Gelöschte Seiten liegen im Papierkorb, bis du sie endgültig löschst. Davor sichert Folio sie lokal. Bilder bleiben immer im Ordner `Assets`.
+- Gelöschte Seiten liegen im Papierkorb, bis du sie endgültig löschst. Davor sichert Folio sie lokal. Bilder und Dateien bleiben immer im Ordner `Assets`, auch wenn du ihren Block löschst.
 
 ## Grenzen
 
@@ -69,8 +71,9 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 - Datenbanken ohne Formeln, Kalender und Import einzelner CSV-Dateien. Auswertungen rechnen nur über Zahlenspalten. Ein Sortierkriterium je Ansicht, alle Filter müssen zutreffen.
 - Anlegen von Seiten und Einträgen, Verschieben im Seitenbaum und Papierkorb lassen sich nicht mit ⌘Z zurücknehmen.
 - Beim Kopieren von Text gehen Seitenverweise und Formatierung verloren, es bleibt der Titel.
+- Angehängte Dateien: Änderungen in anderen Programmen kommen nicht zurück, ihr Inhalt wird nicht durchsucht, Ordner und Pakete gehen nur als ZIP. Große Dateien belegen Platz in iCloud.
 - Tabellen im Text: gleich breite Spalten, keine verbundenen Zellen, keine Bilder in Zellen.
-- Import: Tabellen mit mehr als 1.000 Zellen werden Codeblöcke, Anhänge wie PDF fehlen, Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
+- Import: Tabellen mit mehr als 1.000 Zellen werden Codeblöcke. Dateien über 200 MB und solche, die keine Seite nennt, fehlen und stehen im Bericht. Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
 - Text lässt sich nicht über mehrere Blöcke hinweg markieren.
 - Formatierung geht beim Kopieren zwischen Blöcken verloren, Leerzeilen beim mehrzeiligen Einfügen.
 - Ungelöste iCloud-Versionen werden angezeigt, aber nicht in Folio aufgelöst.

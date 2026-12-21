@@ -44,6 +44,22 @@ enum Panels {
         await use(data, url.pathExtension.isEmpty ? "img" : url.pathExtension)
     }
 
+    static func chooseFiles(for model: WorkspaceModel, block: UUID, of id: UUID) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.prompt = L("Anhängen")
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        Task { await model.addFiles(urls, .into(block), of: id) }
+    }
+
+    static func saveFile(_ block: Block, from model: WorkspaceModel) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = WorkspaceModel.fileName(of: block)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.saveFile(block, to: url) }
+    }
+
     static func exportMarkdown(_ id: UUID, from model: WorkspaceModel) {
         guard let page = model.page(id) else { return }
         let panel = NSSavePanel()
@@ -60,16 +76,15 @@ enum Panels {
         }
     }
 
-    /// Bilder landen in einem Ordner neben der Datei. Vorhandene Dateien darin bleiben unberührt.
+    /// Bilder und Dateien landen in einem Ordner neben der Datei. Vorhandene Dateien darin bleiben unberührt.
     static func writeMarkdown(_ page: Page, to url: URL, from model: WorkspaceModel) async throws {
         let folderName = url.deletingPathExtension().lastPathComponent
-            .components(separatedBy: CharacterSet(charactersIn: "<>")).joined(separator: "-") + "-Bilder"
+            .components(separatedBy: CharacterSet(charactersIn: "<>")).joined(separator: "-") + "-Dateien"
         let folder = url.deletingLastPathComponent().appending(path: folderName, directoryHint: .isDirectory)
-        for asset in Set(page.blocks.compactMap { $0.kind == .image ? $0.asset : nil }) {
-            let data = try await model.imageData(asset)
+        for asset in Set(page.blocks.compactMap { $0.kind == .image || $0.kind == .file ? $0.asset : nil }) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let target = folder.appending(path: asset)
-            if !FileManager.default.fileExists(atPath: target.path) { try data.write(to: target, options: .withoutOverwriting) }
+            if !FileManager.default.fileExists(atPath: target.path) { try await model.store?.copyAsset(asset, to: target) }
         }
         if let database = page.database, let view = model.currentView(of: page.id) {
             let table = MarkdownExporter.table(

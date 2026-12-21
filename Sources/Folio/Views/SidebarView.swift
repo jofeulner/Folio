@@ -357,7 +357,7 @@ struct DeleteButton: View {
         } message: {
             let count = model.subpageCount(of: pageID)
             Text(verbatim: (count > 0 ? L("Dazu gehörende Unterseiten: \(String(count)).") + " " : "")
-                + L("Eine Sicherung bleibt nur auf diesem Mac. Bilder bleiben im Ordner Assets."))
+                + L("Eine Sicherung bleibt nur auf diesem Mac. Bilder und Dateien bleiben im Ordner Assets."))
         }
     }
 }

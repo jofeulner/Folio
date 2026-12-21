@@ -39,7 +39,8 @@ struct ImportView: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 count(plan.pageCount, L("Seiten"), "doc.text")
                 if plan.databaseCount > 0 { count(plan.databaseCount, L("Datenbanken"), "tablecells") }
-                if !plan.assets.isEmpty { count(plan.assets.count, L("Bilder"), "photo") }
+                if plan.imageCount > 0 { count(plan.imageCount, L("Bilder"), "photo") }
+                if plan.fileCount > 0 { count(plan.fileCount, L("Dateien"), "paperclip") }
             }
             Text(verbatim: L("Alles landet unter einer neuen Seite. Vorhandene Seiten und die Quelle bleiben unverändert."))
                 .font(.system(size: 12)).foregroundStyle(.theme(Theme.secondaryText)).fixedSize(horizontal: false, vertical: true)

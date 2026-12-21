@@ -219,6 +219,38 @@ struct FileWorkspaceStoreTests {
         await #expect(throws: WorkspaceError.invalidAssetName) { try await store.addAsset(Data(), fileExtension: "a/../../b") }
     }
 
+    @Test func copiesProtectedFilesAndLeavesSourceAlone() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let source = folder.backups.deletingLastPathComponent().appending(path: "Akte \(UUID().uuidString).PDF")
+        try Data("inhalt".utf8).write(to: source)
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: source.path)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: source.path)
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: source.path)
+            try? FileManager.default.removeItem(at: source)
+        }
+        let name = try await store.addAsset(copying: source)
+        #expect(name.hasSuffix(".pdf"))
+        #expect(try await store.assetData(name) == Data("inhalt".utf8))
+        #expect(try FileManager.default.attributesOfItem(atPath: source.path)[.immutable] as? Bool == true)
+
+        await #expect(throws: WorkspaceError.notAFile) { try await store.addAsset(copying: folder.workspace) }
+        await #expect(throws: WorkspaceError.assetMissing) { try await store.copyAsset("fehlt.pdf", to: folder.backups) }
+        await #expect(throws: WorkspaceError.invalidAssetName) { try await store.copyAsset("../workspace.json", to: folder.backups) }
+    }
+
+    @Test func failedCopyLeavesNoAsset() async throws {
+        let access = FaultyFileAccess()
+        let store = FileWorkspaceStore(root: folder.workspace, backupRoot: folder.backups, files: access)
+        _ = try await store.open()
+        access.failWrites = true
+        await #expect(throws: SimulatedFailure.self) { try await store.addAsset(copying: folder.workspace.appending(path: "workspace.json")) }
+        #expect(!files(in: folder.workspace).contains { $0.hasPrefix("Assets/") })
+        access.pendingNames = ["wolke.pdf"]
+        await #expect(throws: WorkspaceError.pageNotDownloaded) { try await store.copyAsset("wolke.pdf", to: folder.backups) }
+    }
+
     @Test func rescueCopyIsReadable() async throws {
         let store = folder.store()
         _ = try await store.open()

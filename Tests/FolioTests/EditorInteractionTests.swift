@@ -548,6 +548,7 @@ final class EditorInteractionTests {
         var callout = Block(kind: .callout, text: "Hüttenschlafsack nicht vergessen."); callout.icon = "💡"
         var code = Block(kind: .code, text: "// Gipfel\nstruct Berg { let höhe = 2962 }\nprint(\"Höhe:\", Berg().höhe)"); code.language = "swift"
         var link = Block(kind: .page); link.pageID = parent
+        var attachment = Block(kind: .file, text: "Tourenplan.pdf"); attachment.asset = "x.pdf"; attachment.fileSize = 482_113
         var table = Block(kind: .table)
         table.table = TextTable([["Hütte", "Betten", "Preis"], ["Franz-Senn", "168", "38 €"], ["Amberger, mit längerem Namen in zwei Zeilen", "72", ""]].map { $0.map { RichText($0) } })
         var tinted = Block(text: "Farbig hinterlegter Absatz"); tinted.background = .blue
@@ -562,7 +563,7 @@ final class EditorInteractionTests {
             Block(kind: .bulleted, text: "Regenjacke", indent: 1), Block(kind: .numbered, text: "Bahnhof"),
             Block(kind: .numbered, text: "Bus"), Block(kind: .toggle, text: "Details"), Block(text: "Innen", indent: 1),
             Block(kind: .heading2, text: "Notizen"), Block(kind: .quote, text: "Der Weg ist das Ziel."), callout,
-            code, table, Block(kind: .divider), tinted, link, Block(kind: .image),
+            code, table, Block(kind: .divider), tinted, link, attachment, Block(kind: .image), Block(kind: .file),
         ], into: first, atUTF16: 0, of: id)
         #expect(await model.flushAll().isEmpty)
         window.appearance = NSAppearance(named: .aqua)

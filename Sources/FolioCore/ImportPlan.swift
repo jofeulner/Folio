@@ -2,7 +2,9 @@ import Foundation
 
 public struct ImportWarning: Hashable, Sendable {
     public enum Reason: Hashable, Sendable {
-        case unsupported, unreadable, tooLarge, symbolicLink
+        case unreadable, tooLarge, symbolicLink
+        /// Keine Seite nennt diese Datei.
+        case unreferenced
         /// Link auf eine Datei oder Seite, die nicht zur Quelle gehört.
         case missingTarget(String)
     }
@@ -16,7 +18,7 @@ public struct ImportPlan: Sendable {
     /// Eltern vor Kindern. Oberste Seiten hängen an `rootID`.
     public let pages: [Page]
     public let rootID: UUID
-    /// Vorläufiger Bildname in den Seiten und die Quelldatei dazu.
+    /// Vorläufiger Dateiname in den Seiten und die Quelldatei dazu.
     public let assets: [String: URL]
     public let warnings: [ImportWarning]
     public let isNotion: Bool
@@ -24,6 +26,11 @@ public struct ImportPlan: Sendable {
     public let temporaryFolder: URL?
 
     public var databaseCount: Int { pages.count { $0.database != nil } }
+    public var imageCount: Int { assetCount(.image) }
+    public var fileCount: Int { assetCount(.file) }
+    private func assetCount(_ kind: BlockKind) -> Int {
+        Set(pages.flatMap(\.blocks).compactMap { $0.kind == kind ? $0.asset : nil }).count
+    }
     public var pageCount: Int { pages.count - databaseCount }
 }
 
@@ -33,7 +40,7 @@ public struct ImportOptions: Sendable {
     public var boardName = "Board"
     public var temporaryRoot = FileManager.default.temporaryDirectory
     public var maximumTextSize = 20_000_000
-    public var maximumImageSize = 200_000_000
+    public var maximumAssetSize = 200_000_000
 
     public init() {}
 }
@@ -86,7 +93,9 @@ private final class Reader {
     /// Normalisierter Pfad zu Seite oder Bild. Nur was hier steht, ist aus Links erreichbar.
     private var nodes: [String: Node] = [:]
     private var images: [String: URL] = [:]
-    private var imagesByName: [String: URL] = [:]
+    /// Alles, was weder Seite noch Bild ist.
+    private var attachments: [String: URL] = [:]
+    private var assetsByName: [String: URL] = [:]
     private var nodesByName: [String: Node] = [:]
     private var nodesByNotionID: [String: Node] = [:]
     private var assets: [String: URL] = [:]
@@ -121,6 +130,7 @@ private final class Reader {
             try Task.checkCancellation()
             parse(node)
         }
+        for url in (Array(images.values) + attachments.values).sorted(by: { $0.path < $1.path }) where assetNames[url] == nil { warn(url, .unreferenced) }
         var pages: [Page] = []
         func add(_ siblings: [Node], parent: UUID) {
             for (index, node) in siblings.enumerated() {
@@ -204,6 +214,13 @@ private final class Reader {
 
     private static let imageTypes: Set = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tif", "tiff", "bmp", "svg"]
 
+    private func addAsset(_ url: URL) {
+        guard size(url) <= options.maximumAssetSize else { return warn(url, .tooLarge) }
+        if Self.imageTypes.contains(url.pathExtension.lowercased()) { images[key(url)] = url } else { attachments[key(url)] = url }
+        let name = url.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
+        if assetsByName[name] == nil { assetsByName[name] = url }
+    }
+
     private func build(_ urls: [URL]) throws -> [Node] {
         try Task.checkCancellation()
         var result: [Node] = []
@@ -217,13 +234,8 @@ private final class Reader {
             case "csv":
                 let base = url.deletingPathExtension().lastPathComponent
                 tables[base.hasSuffix("_all") ? String(base.dropLast(4)) : base, default: []].append(url)
-            case let type where Self.imageTypes.contains(type):
-                if size(url) > options.maximumImageSize { warn(url, .tooLarge); continue }
-                images[key(url)] = url
-                let name = url.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased()
-                if imagesByName[name] == nil { imagesByName[name] = url }
             case "html" where url.lastPathComponent == "index.html": break // Inhaltsverzeichnis von Notion
-            default: warn(url, .unsupported)
+            default: addAsset(url)
             }
         }
         func add(_ node: Node, _ base: String, _ id: String?) {
@@ -238,7 +250,7 @@ private final class Reader {
             let (name, id) = split(base)
             // "_all" enthält alle Einträge, die andere Datei nur die der ersten Ansicht.
             let best = variants.first { $0.deletingPathExtension().lastPathComponent.hasSuffix("_all") } ?? variants[0]
-            guard id != nil || variants.count > 1 else { warn(best, .unsupported); continue }
+            guard id != nil || variants.count > 1 else { addAsset(best); continue }
             let node = Node(source: .database(best), name: name, path: relative(best))
             for url in variants { nodes[key(url)] = node }
             add(node, base, id)
@@ -381,14 +393,27 @@ private final class Reader {
         guard case .text(let url) = node.source else { return }
         var found: [Block] = []
         let folder = url.deletingLastPathComponent()
+        /// Merkt die Datei für einen Block vor. Der Text entfällt später, wenn er nur ihren Namen nennt und allein steht.
+        func attach(_ url: URL, _ label: RichText) -> RichText {
+            let block = self.assetBlock(url, label: label.text)
+            found.append(block)
+            let base = url.deletingPathExtension().lastPathComponent
+            guard [block.text, url.lastPathComponent, base].contains(label.text) else { return label }
+            return label.setting(.link, value: Self.attachedMark, in: 0..<label.length)
+        }
         let inline = InlineMarkdown(
-            link: { target, label in self.link(target, label, from: folder, node: node) },
+            link: { target, label in
+                if !InlineMarkdown.isWebAddress(target), let path = self.resolve(target, from: folder),
+                   let url = self.images[self.key(path)] ?? self.attachments[self.key(path)] { return attach(url, label) }
+                return self.link(target, label, from: folder, node: node)
+            },
             wikiLink: { target, alias, isEmbed in
                 let raw = target.trimmingCharacters(in: .whitespaces)
                 let name = String(raw.split(separator: "#", omittingEmptySubsequences: false)[0])
                 let last = name.split(separator: "/").last.map(String.init) ?? name
-                if isEmbed, let image = self.imagesByName[last.precomposedStringWithCanonicalMapping.lowercased()] {
-                    found.append(self.imageBlock(image, caption: ""))
+                if let url = self.assetsByName[last.precomposedStringWithCanonicalMapping.lowercased()] {
+                    if !isEmbed { return attach(url, RichText(alias ?? url.lastPathComponent)) }
+                    found.append(self.assetBlock(url, label: ""))
                     return RichText()
                 }
                 let base = last.lowercased().hasSuffix(".md") ? String(last.dropLast(3)) : last
@@ -400,12 +425,12 @@ private final class Reader {
             },
             image: { target, alt in
                 if InlineMarkdown.isWebAddress(target) { return self.webLink(target, RichText(alt.isEmpty ? target : alt)) }
-                guard let path = self.resolve(target, from: folder), let image = self.images[self.key(path)] else {
+                let path = self.resolve(target, from: folder)
+                guard let path, let url = self.images[self.key(path)] ?? self.attachments[self.key(path)] else {
                     self.warnings.append(ImportWarning(path: node.path, reason: .missingTarget(target)))
                     return RichText(alt.isEmpty ? target : "\(alt) (\(target))")
                 }
-                let file = image.lastPathComponent, base = image.deletingPathExtension().lastPathComponent
-                found.append(self.imageBlock(image, caption: [file, base].contains(alt) ? "" : alt))
+                found.append(self.assetBlock(url, label: alt))
                 return RichText()
             }
         )
@@ -413,7 +438,13 @@ private final class Reader {
             defer { found = [] }
             return found
         })
-        node.blocks = document.blocks(from: node.body).map { block in
+        node.blocks = document.blocks(from: node.body).compactMap { block in
+            var block = block
+            if block.kind == .paragraph, block.content.marks.count == 1, block.content.marks[0].value == Self.attachedMark,
+               block.content.marks[0].length == block.content.length { return nil }
+            func clean(_ content: RichText) -> RichText { RichText(content.text, marks: content.marks.filter { $0.value != Self.attachedMark }) }
+            block.content = clean(block.content)
+            for cell in block.table?.cells ?? [] { block.table?[cell.id] = clean(cell.content) }
             // Eine Zeile nur mit dem Link auf eine eigene Unterseite ist in Notion ein Seitenblock.
             guard block.kind == .paragraph, let mark = block.content.marks.first, block.content.marks.count == 1, mark.length == block.content.length,
                   let id = mark.linkedPageID, node.children.contains(where: { $0.id == id }) else { return block }
@@ -465,11 +496,23 @@ private final class Reader {
         return RichText(label + " (") + link + RichText(")")
     }
 
-    private func imageBlock(_ url: URL, caption: String) -> Block {
+    private static let attachedMark = "folio:attached"
+
+    private func assetBlock(_ url: URL, label: String) -> Block {
         let name = assetNames[url] ?? "import-\(assetNames.count + 1).\(url.pathExtension.lowercased())"
         assetNames[url] = name
         assets[name] = url
-        var block = Block(kind: .image, text: caption)
+        let file = url.lastPathComponent
+        let isImage = images[key(url)] != nil
+        var block: Block
+        if isImage {
+            block = Block(kind: .image, text: [file, url.deletingPathExtension().lastPathComponent].contains(label) ? "" : label)
+        } else {
+            // Ein Export aus Folio nennt den ursprünglichen Namen nur in der Beschriftung.
+            let isName = !url.pathExtension.isEmpty && label.lowercased().hasSuffix("." + url.pathExtension.lowercased())
+            block = Block(kind: .file, text: isName ? label : file)
+            block.fileSize = size(url)
+        }
         block.asset = name
         return block
     }

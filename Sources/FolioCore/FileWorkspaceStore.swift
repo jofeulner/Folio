@@ -151,7 +151,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         }
     }
 
-    // MARK: Bilder
+    // MARK: Bilder und Dateien
 
     private var assetsURL: URL { root.appending(path: "Assets", directoryHint: .isDirectory) }
 
@@ -163,6 +163,40 @@ public actor FileWorkspaceStore: WorkspaceStore {
         try files.createDirectory(assetsURL)
         try files.coordinateWriting(at: assetsURL.appending(path: name)) { try files.createFile(data, at: $0) }
         return name
+    }
+
+    public func addAsset(copying source: URL) async throws -> String {
+        guard workspaceID != nil else { throw WorkspaceError.notOpened }
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        let source = source.resolvingSymlinksInPath()
+        guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw WorkspaceError.notAFile }
+        let name = UUID().uuidString + (source.pathExtension.isEmpty ? "" : "." + source.pathExtension.lowercased())
+        guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try files.createDirectory(assetsURL)
+        try await copy(from: source, to: assetsURL.appending(path: name))
+        return name
+    }
+
+    public func copyAsset(_ name: String, to destination: URL) async throws {
+        guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        let url = assetsURL.appending(path: name)
+        switch files.state(of: url) {
+        case .missing: throw WorkspaceError.assetMissing
+        case .notDownloaded:
+            try? files.requestDownload(of: url)
+            throw WorkspaceError.pageNotDownloaded
+        case .available: try await copy(from: url, to: destination)
+        }
+    }
+
+    /// Außerhalb des Actors, damit eine große Datei das Speichern von Seiten nicht aufhält.
+    private func copy(from source: URL, to destination: URL) async throws {
+        let files = files
+        try await Task.detached {
+            try files.coordinateReading(at: source) { source in
+                try files.coordinateWriting(at: destination) { try files.copyFile(from: source, to: $0) }
+            }
+        }.value
     }
 
     public func assetData(_ name: String) throws -> Data {

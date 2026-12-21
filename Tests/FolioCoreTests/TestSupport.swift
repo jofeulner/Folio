@@ -57,6 +57,10 @@ final class FaultyFileAccess: FileAccess, @unchecked Sendable {
         if failWrites { throw SimulatedFailure() }
         try base.createFile(data, at: url)
     }
+    func copyFile(from source: URL, to url: URL) throws {
+        if failWrites { throw SimulatedFailure() }
+        try base.copyFile(from: source, to: url)
+    }
     func replaceFile(_ data: Data, at url: URL) throws {
         if failWrites { throw SimulatedFailure() }
         try base.replaceFile(data, at: url)

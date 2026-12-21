@@ -152,7 +152,35 @@ final class ImportTests {
         #expect(target.blocks[0].kind == .code && target.blocks[0].text == "tags: [a]")
         // Dasselbe Bild wird nur einmal übernommen.
         #expect(overview.blocks.compactMap(\.asset).count == 2 && result.assets.count == 1)
-        #expect(Set(result.warnings.map(\.reason)) == [.unsupported, .missingTarget("Fehlt"), .missingTarget("nicht/da.md")])
+        #expect(Set(result.warnings.map(\.reason)) == [.unreferenced, .missingTarget("Fehlt"), .missingTarget("nicht/da.md")])
+    }
+
+    @Test func attachesLinkedFiles() throws {
+        try put("Bild.png", Data([1]))
+        try put("Ablage/Akte 1.pdf", "pdf")
+        try put("Ablage/daten.csv", "a,b")
+        try put("Ablage/5F.pdf", "x")
+        try put("Übrig.zip", "x")
+        try put("A.md", """
+        [Akte 1.pdf](Ablage/Akte%201.pdf)
+
+        Siehe [Akte 1.pdf](Ablage/Akte%201.pdf) und [die Daten](Ablage/daten.csv).
+
+        ![[Akte 1.pdf]]
+
+        [Vertrag \\[neu\\].pdf](<Ablage/5F.pdf>)
+
+        [Foto](Bild.png)
+        """)
+        let result = try plan()
+        let blocks = try page("A", result).blocks
+        #expect(blocks.map(\.kind) == [.file, .paragraph, .file, .file, .file, .file, .image])
+        #expect(blocks.map(\.text) == ["Akte 1.pdf", "Siehe Akte 1.pdf und die Daten.", "Akte 1.pdf", "daten.csv", "Akte 1.pdf", "Vertrag [neu].pdf", "Foto"])
+        #expect(blocks.allSatisfy { $0.content.marks.isEmpty } && blocks[0].fileSize == 3)
+        #expect(result.fileCount == 3 && result.imageCount == 1)
+        #expect(result.warnings == [ImportWarning(path: "Übrig.zip", reason: .unreferenced)])
+        let saved = try PageCodec.decode(PageCodec.encode(page("A", result)))
+        #expect(saved.blocks == blocks && saved.schemaVersion == 6)
     }
 
     @Test func staysInsideSourceFolder() throws {

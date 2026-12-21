@@ -23,6 +23,7 @@ extension BlockKind {
         case .table: L("Tabelle")
         case .divider: L("Trennlinie")
         case .image: L("Bild")
+        case .file: L("Datei")
         case .page: L("Seite")
         }
     }
@@ -43,6 +44,7 @@ extension BlockKind {
         case .table: L("Einfache Tabelle im Text")
         case .divider: L("Abschnitte optisch trennen")
         case .image: L("Bild aus einer Datei")
+        case .file: L("PDF, Dokument oder andere Datei anhängen")
         case .page: L("Unterseite anlegen und verlinken")
         }
     }
@@ -64,6 +66,7 @@ extension BlockKind {
         case .table: ["table", "tabelle"]
         case .divider: ["divider", "linie"]
         case .image: ["image", "foto"]
+        case .file: ["file", "anhang", "pdf"]
         case .page: ["page", "unterseite"]
         }
     }
@@ -84,6 +87,7 @@ extension BlockKind {
         case .table: "square.grid.3x3"
         case .divider: "minus"
         case .image: "photo"
+        case .file: "paperclip"
         case .page: "doc.text"
         }
     }
@@ -215,6 +219,10 @@ func describe(_ error: any Error) -> String {
         L("Die Seite wurde außerhalb geändert oder ließ sich nicht sichern. Folio hat sie nicht gelöscht.")
     case WorkspaceError.invalidAssetName:
         L("Der Dateiname des Bildes ist ungültig.")
+    case WorkspaceError.assetMissing:
+        L("Die Datei fehlt im Ordner Assets.")
+    case WorkspaceError.notAFile:
+        L("Ordner und Pakete lassen sich nicht anhängen. Packe sie vorher als ZIP-Datei.")
     case WorkspaceError.fileExists:
         L("Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht.")
     case let error as PageFormatError:
@@ -246,7 +254,7 @@ func describe(_ error: PageFormatError) -> String {
 
 func describe(_ reason: ImportWarning.Reason) -> String {
     switch reason {
-    case .unsupported: L("Dateityp nicht unterstützt, nicht übernommen.")
+    case .unreferenced: L("Auf keiner Seite verwendet, nicht übernommen.")
     case .unreadable: L("Datei nicht lesbar, nicht übernommen.")
     case .tooLarge: L("Datei zu groß, nicht übernommen.")
     case .symbolicLink: L("Symbolischer Link, nicht übernommen.")

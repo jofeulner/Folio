@@ -46,6 +46,8 @@ private actor GatedStore: WorkspaceStore {
     func addAsset(_ data: Data, fileExtension: String) async throws -> String {
         try await base.addAsset(data, fileExtension: fileExtension)
     }
+    func addAsset(copying source: URL) async throws -> String { try await base.addAsset(copying: source) }
+    func copyAsset(_ name: String, to destination: URL) async throws { try await base.copyAsset(name, to: destination) }
     func assetData(_ name: String) async throws -> Data { try await base.assetData(name) }
 }
 
@@ -405,8 +407,75 @@ final class WorkspaceModelTests {
         #expect(try await model.imageData(name) == data)
         let target = folder.appending(path: "Export.md")
         try await Panels.writeMarkdown(try #require(model.page(id)), to: target, from: model)
-        #expect(try String(contentsOf: target, encoding: .utf8).contains("](<Export-Bilder/\(name)>)"))
-        #expect(try Data(contentsOf: folder.appending(path: "Export-Bilder/\(name)")) == data)
+        #expect(try String(contentsOf: target, encoding: .utf8).contains("](<Export-Dateien/\(name)>)"))
+        #expect(try Data(contentsOf: folder.appending(path: "Export-Dateien/\(name)")) == data)
+    }
+
+    private func source(_ name: String, _ text: String = "Inhalt") throws -> URL {
+        let url = folder.appending(path: "Quelle/\(name)")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    @Test func filesAreAttachedPreviewedAndSaved() async throws {
+        let model = await openModel()
+        let id = try await newPage(model, title: "Anhänge")
+        let first = try firstBlock(model, id).id
+        model.setKind(.file, block: first, of: id)
+        let pdf = try source("Vertrag [neu].pdf"), text = try source("ohne Endung"), fake = try source("kaputt.png")
+        await model.addFiles([pdf, text], .into(first), of: id)
+        await model.addFiles([fake, folder.appending(path: "Quelle")], .after(first), of: id)
+        // Ein Ordner scheitert mit Meldung, der Rest kommt an. Ein unlesbares Bild bleibt eine Datei.
+        #expect(model.errorMessage?.contains("Quelle") == true && model.filesBeingAdded == 0)
+        let blocks = try #require(model.page(id)?.blocks)
+        #expect(blocks.map(\.text) == ["Vertrag [neu].pdf", "kaputt.png", "ohne Endung"] && blocks.allSatisfy { $0.kind == .file && $0.fileSize == 6 })
+        #expect(blocks[0].id == first)
+        #expect(await model.flushAll().isEmpty)
+        #expect(try await diskPages().first { $0.id == id }?.blocks == blocks)
+
+        await model.previewFile(blocks[0])
+        let preview = try #require(model.previewURL)
+        #expect(preview.lastPathComponent == "Vertrag [neu].pdf" && !preview.path.hasPrefix(workspace.path))
+        #expect(try String(contentsOf: preview, encoding: .utf8) == "Inhalt" && !FileManager.default.isWritableFile(atPath: preview.path))
+        model.removePreviews()
+        #expect(!FileManager.default.fileExists(atPath: preview.path))
+
+        let target = try source("Ziel.pdf", "alt")
+        await model.saveFile(blocks[0], to: target)
+        #expect(try String(contentsOf: target, encoding: .utf8) == "Inhalt")
+
+        let export = folder.appending(path: "Export.md")
+        try await Panels.writeMarkdown(try #require(model.page(id)), to: export, from: model)
+        let asset = try #require(blocks[0].asset)
+        #expect(try String(contentsOf: export, encoding: .utf8).contains("[Vertrag \\[neu\\].pdf](<Export-Dateien/\(asset)>)"))
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Export-Dateien/\(asset)").path))
+
+        // Fehlt die Datei, bleibt der Block und es gibt eine Meldung.
+        model.errorMessage = nil
+        try FileManager.default.removeItem(at: workspace.appending(path: "Assets/\(asset)"))
+        model.previewURL = nil
+        await model.previewFile(blocks[0])
+        #expect(model.errorMessage != nil && model.previewURL == nil && model.page(id)?.blocks == blocks)
+    }
+
+    @Test func attachingIsOneUndoStep() async throws {
+        let model = await openModel()
+        let id = try await newPage(model, title: "A")
+        let before = model.page(id)?.blocks
+        await model.addFiles([try source("a.txt"), try source("b.txt")], .after(try firstBlock(model, id).id), of: id)
+        #expect(model.page(id)?.blocks.suffix(2).map(\.text) == ["a.txt", "b.txt"])
+        model.undo()
+        #expect(model.page(id)?.blocks == before)
+    }
+
+    @Test func fileNamesFromPagesCannotFormPaths() {
+        for name in ["../../boese.sh", ".versteckt", "", "a/b:c"] {
+            var block = Block(kind: .file, text: name)
+            block.asset = "x.pdf"
+            let result = WorkspaceModel.fileName(of: block)
+            #expect(!result.contains("/") && !result.contains(":") && !result.hasPrefix("."))
+        }
     }
 
     @Test func linksAllowOnlyWebAndMail() {

@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.scheduleReload()
     }
 
+    func applicationWillTerminate(_ notification: Notification) { model.removePreviews() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

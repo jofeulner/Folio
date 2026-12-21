@@ -15,6 +15,8 @@ public protocol FileAccess: Sendable {
     func createDirectory(_ url: URL) throws
     /// Scheitert, wenn am Ziel bereits etwas liegt.
     func createFile(_ data: Data, at url: URL) throws
+    /// Kopiert, ohne die Datei in den Speicher zu laden. Scheitert, wenn am Ziel bereits etwas liegt.
+    func copyFile(from source: URL, to url: URL) throws
     /// Ersetzt eine vorhandene Datei atomar.
     func replaceFile(_ data: Data, at url: URL) throws
     func removeFile(_ url: URL) throws
@@ -94,6 +96,20 @@ public struct LocalFileAccess: FileAccess {
 
     public func replaceFile(_ data: Data, at url: URL) throws {
         try withTemporaryFile(data, near: url) { _ = try FileManager.default.replaceItemAt(url, withItemAt: $0) }
+    }
+
+    public func copyFile(from source: URL, to url: URL) throws {
+        let directory = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let temporary = directory.appending(path: url.lastPathComponent)
+        try FileManager.default.copyItem(at: source, to: temporary)
+        // Eine im Finder geschützte Datei ließe sich sonst nicht an ihren Platz bewegen.
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: temporary.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: temporary.path)
+        let handle = try FileHandle(forWritingTo: temporary)
+        defer { try? handle.close() }
+        try handle.synchronize()
+        try FileManager.default.moveItem(at: temporary, to: url)
     }
 
     private func withTemporaryFile(_ data: Data, near url: URL, _ body: (URL) throws -> Void) throws {
