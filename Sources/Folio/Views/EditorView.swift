@@ -193,7 +193,7 @@ private struct FormatBar: View {
     private var range: Range<Int> { selection.range.lowerBound..<selection.range.upperBound }
 
     private func covers(_ style: TextStyle) -> Bool {
-        model.page(selection.pageID)?.blocks.first { $0.id == selection.blockID }?.content.covers(range, with: style) ?? false
+        model.page(selection.pageID)?.textBlock(selection.blockID)?.content.covers(range, with: style) ?? false
     }
 
     private func setColor(_ style: TextStyle, _ color: BlockColor?) {

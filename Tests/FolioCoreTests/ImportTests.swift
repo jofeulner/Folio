@@ -75,13 +75,13 @@ final class ImportTests {
         | 1 | 2 |
         """)
         #expect(result.map(\.kind) == [
-            .heading1, .paragraph, .bulleted, .bulleted, .paragraph, .task, .numbered, .bulleted, .quote, .callout, .code, .divider, .heading3, .code,
+            .heading1, .paragraph, .bulleted, .bulleted, .paragraph, .task, .numbered, .bulleted, .quote, .callout, .code, .divider, .heading3, .table,
         ])
         #expect(result.map(\.indent) == [0, 0, 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0])
         #expect(result[1].text == "Erste Zeile\nzweite Zeile" && result[3].text == "b\nweiter" && result[8].text == "Zitat\nzwei")
         #expect(result[5].checked == true && result[9].text == "Achtung")
         #expect(result[10].text == "let x = **1**" && result[10].language == "swift")
-        #expect(result[13].text == "| A | B |\n|---|---|\n| 1 | 2 |")
+        #expect(result[13].table?.rows.map { $0.map(\.content.text) } == [["A", "B"], ["1", "2"]] && result[13].table?.hasHeaderRow == true)
     }
 
     @Test func readsInlineFormatting() throws {

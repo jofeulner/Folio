@@ -329,6 +329,103 @@ final class EditorInteractionTests {
         return id
     }
 
+    @Test func tableIsWrittenWithKeyboardAndMouse() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        func texts() -> [[String]] { model.page(id)?.blocks.first { $0.table != nil }?.table?.rows.map { $0.map(\.content.text) } ?? [] }
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("/tabelle")
+        try await settle()
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        #expect(texts() == [["", ""], ["", ""], ["", ""]])
+        #expect(try focusedView().accessibilityLabel() == "Zeile 1, Spalte 1")
+
+        // Kürzel und Blockauswahl gibt es in Zellen nicht.
+        try type("# /")
+        try await press(#selector(NSResponder.insertTab(_:)))
+        try type("B")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("fett")
+        try await settle()
+        #expect(texts() == [["# /", "B"], ["", "fett"], ["", ""]] && model.slashMenu == nil)
+        try focusedView().setSelectedRange(NSRange(location: 0, length: 4))
+        try await settle()
+        let selection = try #require(model.textSelection)
+        try snapshot("texttable")
+        model.toggleStyle(.bold, in: selection.range, block: selection.blockID, of: id)
+        #expect(model.page(id)?.textBlock(selection.blockID)?.content.marks.map(\.style) == [.bold])
+        try await settle()
+
+        // Tab in der letzten Zelle legt eine Zeile an, Return darunter verlässt die Tabelle.
+        for _ in 0..<3 { try await press(#selector(NSResponder.insertTab(_:))) }
+        #expect(texts().count == 4)
+        #expect(try focusedView().accessibilityLabel() == "Zeile 4, Spalte 1")
+        try focusedView().insertPasted("1\t2\t3\n4\t5\t6\n")
+        try await settle()
+        #expect(texts().suffix(2) == [["1", "2", "3"], ["4", "5", "6"]])
+        model.undo()
+        try await settle()
+        #expect(texts().count == 4 && texts()[0].count == 2)
+        try await press(#selector(NSResponder.moveUp(_:)))
+        #expect(try focusedView().accessibilityLabel() == "Zeile 3, Spalte 1")
+        for _ in 0..<2 { try await press(#selector(NSResponder.insertNewline(_:))) }
+        #expect(model.page(id)?.blocks.map(\.kind) == [.table, .paragraph])
+        try await press(#selector(NSResponder.moveUp(_:)))
+        #expect(try focusedView().accessibilityLabel() == "Zeile 4, Spalte 1")
+
+        // Klick in die leere Fläche einer Zelle, dann auf "Zeile anfügen".
+        window.alphaValue = 0
+        let field = try focusedView()
+        let frame = field.convert(field.bounds, to: nil)
+        try await click(NSPoint(x: frame.maxX + 60, y: frame.minY - 4))
+        #expect(try focusedView().accessibilityLabel() == "Zeile 4, Spalte 2")
+        try await click(NSPoint(x: frame.midX, y: frame.minY - 8 - 2 - 7))
+        #expect(texts().count == 5)
+        #expect(await model.flushAll().isEmpty)
+    }
+
+    @Test func mentionAndLinkWorkInCells() async throws {
+        await model.createPage()
+        let target = try #require(model.selectedPageID)
+        model.updateTitle("Ziel", of: target)
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("/tabelle")
+        try await settle()
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("@Zi")
+        try await settle()
+        #expect(model.mentionMenu?.options.first == .page(target))
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try await settle { model.linkSources[target] == [id] }
+        #expect(model.linkSources[target] == [id])
+        #expect(model.page(id)?.blocks[0].table?.cells[0].content.text == "Ziel ")
+    }
+
+    @Test func measuresLargeTable() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        var block = Block(kind: .table)
+        block.table = TextTable((0..<200).map { row in (0..<5).map { RichText("Zelle \(row) \($0)") } })
+        let start = ContinuousClock.now
+        model.paste([block], into: try #require(model.page(id)?.blocks.first?.id), atUTF16: 0, of: id)
+        window.contentView?.layoutSubtreeIfNeeded()
+        print("MESSUNG Tabelle 1000 Zellen zeigen \(ContinuousClock.now - start)")
+        try await settle()
+        let cell = try #require(model.page(id)?.blocks[0].table?.cells[0].id)
+        model.focus(.block(cell), of: id)
+        try await settle()
+        let typing = ContinuousClock.now
+        for _ in 0..<10 {
+            try type("x")
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+        print("MESSUNG Tabelle 1000 Zellen je Zeichen \((ContinuousClock.now - typing) / 10)")
+    }
+
     @Test func importPreviewStartsOnClick() async throws {
         window.appearance = NSAppearance(named: .aqua)
         let source = folder.appending(path: "Quelle")
@@ -451,6 +548,8 @@ final class EditorInteractionTests {
         var callout = Block(kind: .callout, text: "Hüttenschlafsack nicht vergessen."); callout.icon = "💡"
         var code = Block(kind: .code, text: "// Gipfel\nstruct Berg { let höhe = 2962 }\nprint(\"Höhe:\", Berg().höhe)"); code.language = "swift"
         var link = Block(kind: .page); link.pageID = parent
+        var table = Block(kind: .table)
+        table.table = TextTable([["Hütte", "Betten", "Preis"], ["Franz-Senn", "168", "38 €"], ["Amberger, mit längerem Namen in zwei Zeilen", "72", ""]].map { $0.map { RichText($0) } })
         var tinted = Block(text: "Farbig hinterlegter Absatz"); tinted.background = .blue
         let styled = RichText("Fett, kursiv, Code und ein Link im Fließtext.")
             .setting(.bold, in: 0..<4).setting(.italic, in: 6..<12).setting(.code, in: 14..<18)
@@ -463,7 +562,7 @@ final class EditorInteractionTests {
             Block(kind: .bulleted, text: "Regenjacke", indent: 1), Block(kind: .numbered, text: "Bahnhof"),
             Block(kind: .numbered, text: "Bus"), Block(kind: .toggle, text: "Details"), Block(text: "Innen", indent: 1),
             Block(kind: .heading2, text: "Notizen"), Block(kind: .quote, text: "Der Weg ist das Ziel."), callout,
-            code, Block(kind: .divider), tinted, link, Block(kind: .image),
+            code, table, Block(kind: .divider), tinted, link, Block(kind: .image),
         ], into: first, atUTF16: 0, of: id)
         #expect(await model.flushAll().isEmpty)
         window.appearance = NSAppearance(named: .aqua)

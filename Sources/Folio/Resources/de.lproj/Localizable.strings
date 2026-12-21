@@ -12,6 +12,8 @@
 "Absteigend" = "Absteigend";
 "Absteigend sortieren" = "Absteigend sortieren";
 "Adresse, etwa https://example.org" = "Adresse, etwa https://example.org";
+"Aktionen für Spalte %@" = "Aktionen für Spalte %@";
+"Aktionen für Zeile %@" = "Aktionen für Zeile %@";
 "Alle Bedingungen müssen zutreffen." = "Alle Bedingungen müssen zutreffen.";
 "Alles landet unter einer neuen Seite. Vorhandene Seiten und die Quelle bleiben unverändert." = "Alles landet unter einer neuen Seite. Vorhandene Seiten und die Quelle bleiben unverändert.";
 "Als Markdown exportieren …" = "Als Markdown exportieren …";
@@ -113,6 +115,7 @@
 "Eine Sicherung bleibt nur auf diesem Mac. Bilder bleiben im Ordner Assets." = "Eine Sicherung bleibt nur auf diesem Mac. Bilder bleiben im Ordner Assets.";
 "Einfach losschreiben" = "Einfach losschreiben";
 "Einfache Liste mit Punkten" = "Einfache Liste mit Punkten";
+"Einfache Tabelle im Text" = "Einfache Tabelle im Text";
 "Eintrag in „%@“" = "Eintrag in „%@“";
 "Einträge als Tabelle und Board" = "Einträge als Tabelle und Board";
 "Einträge suchen" = "Einträge suchen";
@@ -183,6 +186,10 @@
 "Konfliktkopie" = "Konfliktkopie";
 "Konfliktkopie zeigen" = "Konfliktkopie zeigen";
 "Kontrollkästchen" = "Kontrollkästchen";
+"Kopfspalte ausschalten" = "Kopfspalte ausschalten";
+"Kopfspalte einschalten" = "Kopfspalte einschalten";
+"Kopfzeile ausschalten" = "Kopfzeile ausschalten";
+"Kopfzeile einschalten" = "Kopfzeile einschalten";
 "Kursiv" = "Kursiv";
 "Laden" = "Laden";
 "Leer" = "Leer";
@@ -252,6 +259,10 @@
 "Sichtbare Eigenschaften" = "Sichtbare Eigenschaften";
 "Sortieren" = "Sortieren";
 "Spalte" = "Spalte";
+"Spalte anfügen" = "Spalte anfügen";
+"Spalte links einfügen" = "Spalte links einfügen";
+"Spalte löschen" = "Spalte löschen";
+"Spalte rechts einfügen" = "Spalte rechts einfügen";
 "Speichern fehlgeschlagen" = "Speichern fehlgeschlagen";
 "Speicherstatus: %@" = "Speicherstatus: %@";
 "Speichert …" = "Speichert …";
@@ -307,6 +318,11 @@
 "Wo sollen deine Notizen liegen?" = "Wo sollen deine Notizen liegen?";
 "Workspace wird geöffnet …" = "Workspace wird geöffnet …";
 "Zahl" = "Zahl";
+"Zeile %@, Spalte %@" = "Zeile %@, Spalte %@";
+"Zeile anfügen" = "Zeile anfügen";
+"Zeile darüber einfügen" = "Zeile darüber einfügen";
+"Zeile darunter einfügen" = "Zeile darunter einfügen";
+"Zeile löschen" = "Zeile löschen";
 "Ziehen zum Verschieben, klicken für Aktionen" = "Ziehen zum Verschieben, klicken für Aktionen";
 "Ziel „%@“ nicht gefunden, der Text bleibt erhalten." = "Ziel „%@“ nicht gefunden, der Text bleibt erhalten.";
 "Zitat" = "Zitat";

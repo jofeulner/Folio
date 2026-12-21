@@ -34,6 +34,8 @@ public enum MarkdownExporter {
             case .callout:
                 "> " + (block.icon.map { $0 + " " } ?? "") + text.replacingOccurrences(of: "\n", with: "\n" + padding + "> ")
             case .code: fenced(block.text, language: block.language).replacingOccurrences(of: "\n", with: "\n" + padding)
+            case .table:
+                block.table.map { MarkdownTable.lines($0) { inline($0.refreshingPageLinks(pageTitle)) } }?.joined(separator: "\n" + padding) ?? ""
             case .divider: "---"
             case .image: "![\(singleLine(block.text))](<\(assetFolder)/\(block.asset ?? "")>)"
             case .page: "📄 " + singleLine(block.pageID.flatMap(pageTitle) ?? untitled)

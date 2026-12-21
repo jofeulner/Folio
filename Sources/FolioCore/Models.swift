@@ -2,11 +2,11 @@ import Foundation
 
 public enum BlockKind: String, Codable, Sendable, CaseIterable {
     case paragraph, heading1, heading2, heading3, task, bulleted, numbered, toggle
-    case quote, callout, code, divider, image, page
+    case quote, callout, code, table, divider, image, page
 
     /// Return führt diese Blöcke fort.
     public var isList: Bool { self == .task || self == .bulleted || self == .numbered || self == .toggle }
-    public var hasText: Bool { self != .divider && self != .page }
+    public var hasText: Bool { self != .divider && self != .page && self != .table }
 }
 
 /// Unterblöcke sind die folgenden Blöcke mit größerer Einrückung.
@@ -29,6 +29,8 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
     public var pageID: UUID?
     /// Sprache eines Codeblocks. Unbekannte Namen bleiben erhalten und werden nicht hervorgehoben.
     public var language: String?
+    /// Nur bei Tabellen gesetzt.
+    public var table: TextTable?
 
     public var text: String {
         get { content.text }
@@ -48,7 +50,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, kind, text, marks, indent, checked, collapsed, color, background, icon, asset, pageID, language
+        case id, kind, text, marks, indent, checked, collapsed, color, background, icon, asset, pageID, language, table
     }
 
     static let fieldNames = Set(CodingKeys.allCases.map(\.rawValue))
@@ -59,14 +61,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         kind = try container.decode(BlockKind.self, forKey: .kind)
         let text = try container.decode(String.self, forKey: .text)
         let marks = try container.decodeIfPresent([TextMark].self, forKey: .marks) ?? []
-        let length = (text as NSString).length
-        for mark in marks {
-            let isColor = mark.style == .color || mark.style == .background
-            guard mark.start >= 0, mark.length > 0, mark.start <= length, mark.length <= length - mark.start,
-                  !isColor || mark.value.flatMap(BlockColor.init) != nil, mark.style != .link || mark.value != nil
-            else { throw PageFormatError.invalidValue("marks") }
-        }
-        content = RichText(text, marks: marks)
+        content = try RichText.validated(text, marks: marks)
         indent = try container.decodeIfPresent(Int.self, forKey: .indent) ?? 0
         checked = try container.decodeIfPresent(Bool.self, forKey: .checked)
         isCollapsed = try container.decodeIfPresent(Bool.self, forKey: .collapsed) ?? false
@@ -76,6 +71,8 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         asset = try container.decodeIfPresent(String.self, forKey: .asset)
         pageID = try container.decodeIfPresent(UUID.self, forKey: .pageID)
         language = try container.decodeIfPresent(String.self, forKey: .language)
+        table = try container.decodeIfPresent(TextTable.self, forKey: .table)
+        guard (kind == .table) == (table != nil) else { throw PageFormatError.invalidValue("table") }
         guard indent >= 0 else { throw PageFormatError.invalidValue("indent") }
         guard asset.map(AssetName.isValid) ?? true else { throw PageFormatError.invalidValue("asset") }
     }
@@ -96,6 +93,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         try container.encodeIfPresent(asset, forKey: .asset)
         try container.encodeIfPresent(pageID, forKey: .pageID)
         try container.encodeIfPresent(language, forKey: .language)
+        try container.encodeIfPresent(table, forKey: .table)
     }
 }
 
@@ -117,7 +115,9 @@ public struct PageCover: Hashable, Codable, Sendable {
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
     /// Datenbanken und Einträge mit Werten brauchen Version 3, mit Verknüpfungen Version 4.
+    /// Tabellen im Text brauchen Version 5.
     public var schemaVersion: Int {
+        if blocks.contains(where: { $0.table != nil }) { return 5 }
         if database?.properties.contains(where: { !$0.kind.isBasic }) == true || values.values.contains(where: { $0.kind == .relation }) {
             return 4
         }

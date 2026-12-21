@@ -296,7 +296,7 @@ private final class Reader {
     private func ordered(_ children: [Node], by blocks: [Block]) -> [Node] {
         var rank: [UUID: Int] = [:]
         for block in blocks {
-            for id in [block.pageID].compactMap({ $0 }) + block.content.marks.compactMap(\.linkedPageID) where rank[id] == nil { rank[id] = rank.count }
+            for id in [block.pageID].compactMap({ $0 }) + block.contents.flatMap(\.marks).compactMap(\.linkedPageID) where rank[id] == nil { rank[id] = rank.count }
         }
         return children.enumerated().sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }.map(\.element)
     }

@@ -1,4 +1,10 @@
-# Persistenzformat v4
+# Persistenzformat v5
+Nur Seiten mit einer Tabelle im Text werden als schemaVersion 5 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v5-Seiten als unbekannte Version an und lassen sie unverändert.
+
+- Blocktyp **table** mit dem Feld `table`: `rows` ist eine Liste von Zeilen, jede Zeile eine Liste von Zellen `{"id", "text", "marks"}`. Dazu optional `headerRow` und `headerColumn`.
+- Alle Zeilen haben gleich viele Zellen, mindestens eine. Zellen-IDs sind auf der Seite eindeutig, auch gegenüber Blöcken.
+
+## Persistenzformat v4
 Nur Datenbanken mit Verknüpfung, Gegenspalte oder Auswertung und Einträge mit Verknüpfungen werden als schemaVersion 4 geschrieben. Alle anderen Seiten bleiben v2 oder v3. Ältere Folio-Stände zeigen v4-Seiten als unbekannte Version an und lassen sie unverändert.
 
 - **relation**: `databaseID` nennt die Zieldatenbank. Der Wert im Eintrag ist `{"relation": [IDs]}`. IDs fehlender Einträge bleiben erhalten.

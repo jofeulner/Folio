@@ -53,6 +53,7 @@ struct BlockRow: View {
         case .heading2: 6
         case .heading3: 3
         case .callout, .code: 14
+        case .table: 6
         case .divider: 0
         default: 1
         }
@@ -138,6 +139,8 @@ struct BlockRow: View {
                 .overlay(alignment: .leading) { Rectangle().fill(.theme(Theme.text)).frame(width: 3) }
         case .callout: callout
         case .code: code
+        case .table:
+            if let table = block.table { TableBlockView(pageID: pageID, blockID: block.id, table: table) }
         case .divider:
             Rectangle().fill(.theme(Theme.line)).frame(height: 1).padding(.vertical, 8)
                 .accessibilityLabel(L("Trennlinie"))
@@ -383,6 +386,15 @@ private struct BlockMenu: View {
                     onText: { color in perform { model.setColor(color, block: block.id, of: pageID) } },
                     onBackground: { color in perform { model.setBackground(color, block: block.id, of: pageID) } }
                 ) { row(L("Farbe"), "paintbrush", hasSubmenu: true) }
+                Divider().padding(.vertical, 4)
+            }
+            if let table = block.table {
+                action(table.hasHeaderRow ? L("Kopfzeile ausschalten") : L("Kopfzeile einschalten"), "rectangle.topthird.inset.filled", "") {
+                    model.editTable(block.id, of: pageID) { $0.hasHeaderRow.toggle(); return nil }
+                }
+                action(table.hasHeaderColumn ? L("Kopfspalte ausschalten") : L("Kopfspalte einschalten"), "rectangle.leadingthird.inset.filled", "") {
+                    model.editTable(block.id, of: pageID) { $0.hasHeaderColumn.toggle(); return nil }
+                }
                 Divider().padding(.vertical, 4)
             }
             if block.kind != .page {

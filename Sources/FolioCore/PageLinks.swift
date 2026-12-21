@@ -41,7 +41,7 @@ extension Page {
         var result: Set<UUID> = []
         for block in blocks {
             if let id = block.pageID { result.insert(id) }
-            for mark in block.content.marks { if let id = mark.linkedPageID { result.insert(id) } }
+            for mark in block.contents.flatMap(\.marks) { if let id = mark.linkedPageID { result.insert(id) } }
         }
         for case .relation(let ids) in values.values { result.formUnion(ids) }
         return result
@@ -65,7 +65,7 @@ public enum Backlinks {
 
     /// Text des ersten Blocks, der die Seite erwähnt.
     public static func snippet(of target: UUID, in page: Page) -> String? {
-        page.blocks.first { $0.content.marks.contains { $0.linkedPageID == target } }?.text
+        page.blocks.lazy.flatMap(\.contents).first { $0.marks.contains { $0.linkedPageID == target } }?.text
     }
 }
 
@@ -73,6 +73,6 @@ private extension Page {
     /// Erwähnung im Text oder Verknüpfung, im Unterschied zum Seitenblock.
     func mentions(_ target: UUID) -> Bool {
         for case .relation(let ids) in values.values where ids.contains(target) { return true }
-        return blocks.contains { $0.content.marks.contains { $0.linkedPageID == target } }
+        return blocks.contains { $0.contents.contains { $0.marks.contains { $0.linkedPageID == target } } }
     }
 }

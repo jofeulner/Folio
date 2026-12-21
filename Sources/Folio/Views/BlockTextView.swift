@@ -3,7 +3,7 @@ import FolioCore
 import SwiftUI
 
 enum BlockTextStyle {
-    case title, heading1, heading2, heading3, body, completedTask, quote, code, caption
+    case title, heading1, heading2, heading3, body, completedTask, quote, code, caption, tableCell, tableHeader
 
     var font: NSFont {
         switch self {
@@ -13,12 +13,13 @@ enum BlockTextStyle {
         case .heading3: .systemFont(ofSize: 20, weight: .semibold)
         case .body, .completedTask, .quote: .systemFont(ofSize: 16)
         case .code: .monospacedSystemFont(ofSize: 13.5, weight: .regular)
-        case .caption: .systemFont(ofSize: 14)
+        case .caption, .tableCell: .systemFont(ofSize: 14)
+        case .tableHeader: .systemFont(ofSize: 14, weight: .semibold)
         }
     }
 
     var color: NSColor { self == .completedTask || self == .caption ? Theme.secondaryText : Theme.text }
-    var lineSpacing: CGFloat { self == .title ? 2 : 5 }
+    var lineSpacing: CGFloat { self == .title ? 2 : (self == .tableCell || self == .tableHeader ? 3 : 5) }
 }
 
 extension NSAttributedString.Key {
@@ -120,6 +121,8 @@ struct BlockTextView: NSViewRepresentable {
     var onSelection: ((NSRange, CGRect)?) -> Void = { _ in }
     /// Mehrzeiliger Text an der Cursorposition. Ohne Handler wird er als reiner Text eingefügt.
     var onPaste: (([Block], Int) -> Void)?
+    /// Zellen mit Tabulatoren. Liefert false, wenn der Text normal eingefügt werden soll.
+    var onPasteCells: (String) -> Bool = { _ in false }
     var onPasteImage: ((Data) -> Void)?
     var onOpenPage: (UUID) -> Void = { _ in }
 
@@ -149,6 +152,7 @@ struct BlockTextView: NSViewRepresentable {
         view.onFocusApplied = onFocusApplied
         view.onCommand = onCommand
         view.onPaste = onPaste
+        view.onPasteCells = onPasteCells
         view.onPasteImage = onPasteImage
         if let focus { view.requestFocus(focus) }
     }
@@ -255,6 +259,7 @@ final class GrowingTextView: NSTextView {
     var onFocusApplied: (Int) -> Void = { _ in }
     var onCommand: (EditorCommand) -> Bool = { _ in false }
     var onPaste: (([Block], Int) -> Void)?
+    var onPasteCells: (String) -> Bool = { _ in false }
     var onPasteImage: ((Data) -> Void)?
     private(set) var renderer = TextRenderer(style: .body)
     private var pendingFocus: FocusRequest?
@@ -508,6 +513,7 @@ final class GrowingTextView: NSTextView {
             _ = onCommand(.setLink(normalized, selectedRange()))
             return
         }
+        if onPasteCells(normalized) { return }
         if let onPaste, normalized.contains("\n") {
             let blocks = MarkdownParser.blocks(from: normalized)
             if !blocks.isEmpty {

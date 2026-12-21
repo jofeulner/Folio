@@ -115,16 +115,17 @@ struct MarkdownDocument {
                 continue
             }
 
-            // Tabelle: Originaltext, denn Folio hat keinen Tabellenblock.
-            if trimmed.hasPrefix("|"), index < lines.count,
-               lines[index].trimmingCharacters(in: .whitespaces).wholeMatch(of: /\|?[ :|-]*-[ :|-]*/) != nil, lines[index].contains("|") {
+            if let length = MarkdownTable.length(in: lines[(index - 1)...]) {
                 flush()
-                var table = [trimmed]
-                while index < lines.count, lines[index].trimmingCharacters(in: .whitespaces).hasPrefix("|") {
-                    table.append(lines[index].trimmingCharacters(in: .whitespaces))
-                    index += 1
+                var table = MarkdownTable.block(from: Array(lines[(index - 1)..<(index - 1 + length)]), parse: inline.parse)
+                table.indent = level(leading)
+                result.append(table)
+                // Bilder passen in keine Zelle, sie folgen darunter.
+                for var image in takeImages() {
+                    image.indent = table.indent
+                    result.append(image)
                 }
-                result.append(Block(kind: .code, text: table.joined(separator: "\n"), indent: level(leading)))
+                index += length - 1
                 continue
             }
 

@@ -35,7 +35,7 @@ public enum PageCodec {
         switch object["schemaVersion"] as? Int {
         case 1:
             page = try LegacyPage.decode(data, object: object)
-        case let version? where (2...4).contains(version):
+        case let version? where (2...5).contains(version):
             try rejectUnknown(object, allowed: version > 2 ? Page.fieldNames : Page.fieldNames.subtracting(["database", "values"]))
             if let database = object["database"] as? [String: Any] {
                 try Database.rejectUnknown(in: database) { try rejectUnknown($0, allowed: $1) }
@@ -44,6 +44,13 @@ public enum PageCodec {
             for block in object["blocks"] as? [[String: Any]] ?? [] {
                 try rejectUnknown(block, allowed: Block.fieldNames)
                 for mark in block["marks"] as? [[String: Any]] ?? [] { try rejectUnknown(mark, allowed: markFields) }
+                if let table = block["table"] as? [String: Any] {
+                    try rejectUnknown(table, allowed: TextTable.fieldNames)
+                    for cell in (table["rows"] as? [[[String: Any]]] ?? []).flatMap({ $0 }) {
+                        try rejectUnknown(cell, allowed: TableCell.fieldNames)
+                        for mark in cell["marks"] as? [[String: Any]] ?? [] { try rejectUnknown(mark, allowed: markFields) }
+                    }
+                }
                 if let kind = block["kind"] as? String, BlockKind(rawValue: kind) == nil {
                     throw PageFormatError.unknownBlockKind(kind)
                 }
@@ -57,6 +64,7 @@ public enum PageCodec {
         var seen: Set<UUID> = []
         for block in page.blocks {
             guard seen.insert(block.id).inserted else { throw PageFormatError.duplicateBlockID(block.id) }
+            for cell in block.table?.cells ?? [] where !seen.insert(cell.id).inserted { throw PageFormatError.duplicateBlockID(cell.id) }
             if block.kind == .task, block.checked == nil { throw PageFormatError.missingTaskState(block.id) }
         }
         return page

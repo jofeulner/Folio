@@ -97,7 +97,7 @@ extension WorkspaceModel {
     }
 
     private func insertMention(of target: UUID, for menu: MentionMenu, in id: UUID) {
-        guard let title = linkText(for: target), let content = page(id)?.blocks.first(where: { $0.id == menu.blockID })?.content,
+        guard let title = linkText(for: target), let content = page(id)?.textBlock(menu.blockID)?.content,
               // Der Text kann sich inzwischen geändert haben, dann wird nichts ersetzt.
               content.slice(menu.range).text == menu.typed else { return }
         let length = (title as NSString).length
@@ -105,8 +105,7 @@ extension WorkspaceModel {
         let rest = content.slice(menu.range.upperBound..<content.length)
         let space = rest.text.first?.isWhitespace == true ? "" : " "
         mutate(id) { page in
-            guard let index = page.index(of: menu.blockID) else { return }
-            page.blocks[index].content = content.slice(0..<menu.start) + link + RichText(space) + rest
+            page.changeTextBlock(menu.blockID) { $0.content = content.slice(0..<menu.start) + link + RichText(space) + rest }
         }
         focusBlock(menu.blockID, of: id, at: menu.start + length + 1)
     }
@@ -125,7 +124,7 @@ extension WorkspaceModel {
             return order == .orderedSame ? $0.id.uuidString < $1.id.uuidString : order == .orderedAscending
         }.map { source in
             var fresh = source
-            for index in fresh.blocks.indices { fresh.blocks[index].content = fresh.blocks[index].content.refreshingPageLinks(linkText) }
+            for index in fresh.blocks.indices { fresh.blocks[index].refreshPageLinks(linkText) }
             return BacklinkItem(page: source, snippet: Backlinks.snippet(of: id, in: fresh))
         }
     }

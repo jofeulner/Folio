@@ -27,7 +27,9 @@ public enum MarkdownParser {
             block.language = language
             return block
         }
-        for line in text.components(separatedBy: "\n") {
+        let lines = text.components(separatedBy: "\n")
+        var tableEnd = 0
+        for (index, line) in lines.enumerated() where index >= tableEnd {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if var lines = code {
                 if trimmed == "```" {
@@ -46,6 +48,13 @@ public enum MarkdownParser {
                 continue
             }
             if trimmed.isEmpty { continue }
+            if let length = MarkdownTable.length(in: lines[index...]) {
+                tableEnd = index + length
+                result.append(MarkdownTable.block(from: Array(lines[index..<tableEnd])) {
+                    RichText($0.replacing(/<br ?\/?>/, with: "\n"))
+                })
+                continue
+            }
             if trimmed == "---" || trimmed == "***" { result.append(Block(kind: .divider)); continue }
 
             let leading = line.prefix { $0 == " " || $0 == "\t" }.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }

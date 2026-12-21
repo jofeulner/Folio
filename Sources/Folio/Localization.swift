@@ -20,6 +20,7 @@ extension BlockKind {
         case .quote: L("Zitat")
         case .callout: L("Hinweis")
         case .code: L("Code")
+        case .table: L("Tabelle")
         case .divider: L("Trennlinie")
         case .image: L("Bild")
         case .page: L("Seite")
@@ -39,6 +40,7 @@ extension BlockKind {
         case .quote: L("Ein Zitat hervorheben")
         case .callout: L("Text mit Symbol und Hintergrund")
         case .code: L("Text in fester Zeichenbreite")
+        case .table: L("Einfache Tabelle im Text")
         case .divider: L("Abschnitte optisch trennen")
         case .image: L("Bild aus einer Datei")
         case .page: L("Unterseite anlegen und verlinken")
@@ -59,6 +61,7 @@ extension BlockKind {
         case .quote: ["quote"]
         case .callout: ["callout"]
         case .code: []
+        case .table: ["table", "tabelle"]
         case .divider: ["divider", "linie"]
         case .image: ["image", "foto"]
         case .page: ["page", "unterseite"]
@@ -78,6 +81,7 @@ extension BlockKind {
         case .quote: "text.quote"
         case .callout: "lightbulb"
         case .code: "chevron.left.forwardslash.chevron.right"
+        case .table: "square.grid.3x3"
         case .divider: "minus"
         case .image: "photo"
         case .page: "doc.text"

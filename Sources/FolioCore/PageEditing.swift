@@ -20,6 +20,8 @@ extension Block {
         if newKind != .code { language = nil }
         if newKind != .image { asset = nil }
         if newKind != .page { pageID = nil }
+        if newKind == .table { content = RichText() }
+        table = newKind == .table ? table ?? TextTable() : nil
         kind = newKind
     }
 }
@@ -133,7 +135,7 @@ extension Page {
             blocks.remove(at: previous)
             normalizeIndents()
             return BlockCaret(blockID: id, utf16Offset: 0)
-        case .image, .page:
+        case .image, .page, .table:
             guard block.text.isEmpty, blocks[previous].kind == .image else { return nil }
         default:
             break
@@ -201,6 +203,7 @@ extension Page {
         let copies = blocks[range].map { block in
             var copy = block
             copy.id = UUID()
+            copy.table = block.table?.withNewIDs()
             return copy
         }
         blocks.insert(contentsOf: copies, at: range.upperBound)

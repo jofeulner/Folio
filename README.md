@@ -47,6 +47,8 @@ Im Codeblock wählst du oben links die Programmiersprache (19 zur Auswahl), dana
 
 **Datenbanken** legst du über `/Datenbank` oder das Plus neben „Seiten“ an. Tabelle und Board zeigen dieselben Einträge, jede Ansicht hat eigene Filter, Sortierung und sichtbare Spalten. Jeder Eintrag ist eine Seite mit Eigenschaften. Spalten verschiebst, sortierst und änderst du über ihren Kopf. Das Export-Kommando schreibt die aktuelle Ansicht als Markdown-Tabelle.
 
+**Tabellen im Text** fügst du mit `/Tabelle` ein, für alles, was keine Datenbank braucht. Tab springt zur nächsten Zelle und legt am Ende eine Zeile an, Return geht eine Zeile tiefer, ⇧Return bricht um. Zeilen und Spalten fügst du über die Leisten am Rand an, die kleinen Griffe an Zeile und Spalte öffnen weitere Aktionen. Kopfzeile und Kopfspalte schaltest du im Menü des Blockgriffs um. Zellen aus Numbers oder Excel lassen sich in eine Zelle einfügen, Markdown-Tabellen direkt in den Text.
+
 **Verweise** setzt du mit `@` oder `[[` und dem Titel der Seite. Unter dem Titel einer Seite stehen ihre Rückverweise. **Verknüpfungen** zwischen Datenbanken legst du über das Plus im Tabellenkopf an, auf Wunsch mit Gegenspalte. Eine Auswertung zählt verknüpfte Einträge oder rechnet über eine ihrer Zahlenspalten.
 
 **Importieren** (⇧⌘I) liest einen Notion-Export im Format „Markdown & CSV“ (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien. Nach einer Vorschau landet alles unter einer neuen Seite mit Bericht. Die Quelle bleibt unverändert.
@@ -67,7 +69,8 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 - Datenbanken ohne Formeln, Kalender und Import einzelner CSV-Dateien. Auswertungen rechnen nur über Zahlenspalten. Ein Sortierkriterium je Ansicht, alle Filter müssen zutreffen.
 - Anlegen von Seiten und Einträgen, Verschieben im Seitenbaum und Papierkorb lassen sich nicht mit ⌘Z zurücknehmen.
 - Beim Kopieren von Text gehen Seitenverweise und Formatierung verloren, es bleibt der Titel.
-- Import: Tabellen im Text werden Codeblöcke, Anhänge wie PDF fehlen, Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
+- Tabellen im Text: gleich breite Spalten, keine verbundenen Zellen, keine Bilder in Zellen.
+- Import: Tabellen mit mehr als 1.000 Zellen werden Codeblöcke, Anhänge wie PDF fehlen, Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
 - Text lässt sich nicht über mehrere Blöcke hinweg markieren.
 - Formatierung geht beim Kopieren zwischen Blöcken verloren, Leerzeilen beim mehrzeiligen Einfügen.
 - Ungelöste iCloud-Versionen werden angezeigt, aber nicht in Folio aufgelöst.

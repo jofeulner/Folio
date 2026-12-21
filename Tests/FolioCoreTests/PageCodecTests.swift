@@ -81,8 +81,8 @@ struct PageCodecTests {
     }
 
     @Test func rejectsUnknownVersion() {
-        let text = sample.replacingOccurrences(of: "\"schemaVersion\": 1", with: "\"schemaVersion\": 5")
-        #expect(throws: PageFormatError.unsupportedSchemaVersion(5)) { try PageCodec.decode(Data(text.utf8)) }
+        let text = sample.replacingOccurrences(of: "\"schemaVersion\": 1", with: "\"schemaVersion\": 6")
+        #expect(throws: PageFormatError.unsupportedSchemaVersion(6)) { try PageCodec.decode(Data(text.utf8)) }
     }
 
     @Test func rejectsUnknownKind() {

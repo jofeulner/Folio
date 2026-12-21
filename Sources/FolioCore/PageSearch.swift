@@ -24,7 +24,7 @@ public enum PageSearch {
                 default: nil
                 }
             }
-            let snippet = page.blocks.first { matches($0.text) }?.text ?? texts.filter(matches).min()
+            let snippet = page.blocks.lazy.flatMap(\.contents).first { matches($0.text) }?.text ?? texts.filter(matches).min()
             let hit = SearchHit(pageID: page.id, title: page.title, snippet: snippet)
             if matches(page.title) { titleHits.append(hit) } else if snippet != nil { blockHits.append(hit) }
         }

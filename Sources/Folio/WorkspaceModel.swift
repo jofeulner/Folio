@@ -384,9 +384,7 @@ final class WorkspaceModel {
     private func refreshLinks(of id: UUID) {
         guard let old = pages[id]?.draft else { return }
         var draft = old
-        for index in draft.blocks.indices where !draft.blocks[index].content.marks.isEmpty {
-            draft.blocks[index].content = draft.blocks[index].content.refreshingPageLinks(linkText)
-        }
+        for index in draft.blocks.indices { draft.blocks[index].refreshPageLinks(linkText) }
         if draft != old { pages[id]?.draft = draft }
     }
 
@@ -566,12 +564,10 @@ final class WorkspaceModel {
         mutate(id, .typing(.title)) { $0.title = title.replacingOccurrences(of: "\n", with: " ") }
     }
 
-    private func block(_ blockID: UUID, of id: UUID) -> Block? { page(id)?.blocks.first { $0.id == blockID } }
+    private func block(_ blockID: UUID, of id: UUID) -> Block? { page(id)?.textBlock(blockID) }
 
     private func change(_ blockID: UUID, of id: UUID, _ kind: PageHistory.Change = .step, _ body: (inout Block) -> Void) {
-        mutate(id, kind) { page in
-            if let index = page.index(of: blockID) { body(&page.blocks[index]) }
-        }
+        mutate(id, kind) { $0.changeTextBlock(blockID, body) }
     }
 
     func updateContent(_ content: RichText, block blockID: UUID, of pageID: UUID, isComposing: Bool = false, caret: TextCaret? = nil) {
@@ -579,7 +575,10 @@ final class WorkspaceModel {
         guard let old = block(blockID, of: id) else { return }
         change(blockID, of: id, .typing(.block(blockID))) { $0.content = content }
         let text = content.text
-        if !isComposing, applyShortcut(from: old, to: content, of: id) {
+        // In Zellen gibt es keine Blocktypen, also weder Kürzel noch Blockauswahl.
+        if page(id)?.index(of: blockID) == nil {
+            // Nur Verweise
+        } else if !isComposing, applyShortcut(from: old, to: content, of: id) {
             closeSlashMenu(for: blockID)
         } else if old.text.isEmpty, text == "/", old.kind != .code, !isComposing {
             slashMenu = SlashMenu(blockID: blockID, options: SlashOption.all)
@@ -629,7 +628,8 @@ final class WorkspaceModel {
                 page.insert(next, after: blockID)
             }
         }
-        focus(.block(kind == .divider ? next.id : blockID), of: id, at: 0)
+        let cell = kind == .table ? page(id)?.textBlock(blockID)?.table?.cells.first?.id : nil
+        focus(.block(kind == .divider ? next.id : cell ?? blockID), of: id, at: 0)
     }
 
     func setKind(_ kind: BlockKind, block blockID: UUID, of id: UUID) {
@@ -804,7 +804,12 @@ final class WorkspaceModel {
         let id = current.id
         if current.title != target.title { return focus(.title, of: id) }
         let known = Dictionary(uniqueKeysWithValues: current.blocks.map { ($0.id, $0) })
-        guard let changed = target.visibleBlocks.first(where: { known[$0.id] != $0 && Self.isEditable($0) }) else { return }
+        guard let changed = target.visibleBlocks.first(where: { known[$0.id] != $0 && (Self.isEditable($0) || $0.table != nil) }) else { return }
+        if let table = changed.table {
+            let old = known[changed.id]?.table
+            if let cell = table.cells.first(where: { old?[$0.id] != $0.content }) { focus(.block(cell.id), of: id) }
+            return
+        }
         // Cursor hinter die geänderte Stelle.
         let new = Array(changed.text.utf16), old = Array((known[changed.id]?.text ?? "").utf16)
         let suffix = zip(new.reversed(), old.reversed()).prefix { $0 == $1 }.count
@@ -814,6 +819,17 @@ final class WorkspaceModel {
     // MARK: Tastatur
 
     static func isEditable(_ block: Block) -> Bool { block.kind.hasText && (block.kind != .image || block.asset != nil) }
+
+    /// Erstes Textfeld nach unten, bei einer Tabelle ihre erste Zelle.
+    static func firstField(in blocks: some Sequence<Block>) -> EditorField? {
+        blocks.lazy.compactMap { block in block.table.map { .block($0.rows[0][0].id) } ?? (isEditable(block) ? .block(block.id) : nil) }.first
+    }
+
+    /// Nächstes Textfeld nach oben, bei einer Tabelle die erste Zelle der letzten Zeile.
+    static func lastField(in blocks: some Collection<Block>) -> EditorField? {
+        Array(blocks).reversed().lazy
+            .compactMap { block in block.table.map { .block($0.rows[$0.rows.count - 1][0].id) } ?? (isEditable(block) ? .block(block.id) : nil) }.first
+    }
 
     /// Klick unter den Text: am Ende in einem leeren Absatz weiterschreiben.
     func focusEnd(of id: UUID) {
@@ -873,8 +889,8 @@ final class WorkspaceModel {
                 focus(.block(new.id), of: page.id)
             }
         case .moveDown(atEdge: true), .indent:
-            guard let first = page.visibleBlocks.first(where: Self.isEditable) else { return false }
-            focus(.block(first.id), of: page.id, at: 0)
+            guard let first = Self.firstField(in: page.visibleBlocks) else { return false }
+            focus(first, of: page.id, at: 0)
         default:
             return false
         }
@@ -882,6 +898,7 @@ final class WorkspaceModel {
     }
 
     private func handle(_ command: EditorCommand, block blockID: UUID, page: Page) -> Bool {
+        if let table = page.tableBlock(containing: blockID) { return handle(command, cell: blockID, in: table, page: page) }
         let id = page.id
         switch command {
         case .insertNewline(let offset):
@@ -896,12 +913,12 @@ final class WorkspaceModel {
         case .moveUp(atEdge: true):
             let visible = page.visibleBlocks
             guard let index = visible.firstIndex(where: { $0.id == blockID }) else { return false }
-            focus(visible[..<index].last(where: Self.isEditable).map { .block($0.id) } ?? .title, of: id)
+            focus(Self.lastField(in: visible[..<index]) ?? .title, of: id)
         case .moveDown(atEdge: true):
             let visible = page.visibleBlocks
             guard let index = visible.firstIndex(where: { $0.id == blockID }),
-                  let next = visible[(index + 1)...].first(where: Self.isEditable) else { return false }
-            focus(.block(next.id), of: id, at: 0)
+                  let next = Self.firstField(in: visible[(index + 1)...]) else { return false }
+            focus(next, of: id, at: 0)
         case .indent:
             mutate(id) { page in
                 guard page.indent(blockID), let index = page.index(of: blockID) else { return }
@@ -924,7 +941,7 @@ final class WorkspaceModel {
         return true
     }
 
-    private func focus(_ field: EditorField, of id: UUID, at offset: Int? = nil) {
+    func focus(_ field: EditorField, of id: UUID, at offset: Int? = nil) {
         focusSerial += 1
         focusRequest = FocusRequest(pageID: id, field: field, utf16Offset: offset, serial: focusSerial)
     }
