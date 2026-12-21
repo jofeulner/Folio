@@ -1,0 +1,68 @@
+import Foundation
+
+public struct LoadedPage: Equatable, Sendable {
+    public var page: Page
+    public let fingerprint: Fingerprint
+
+    public init(page: Page, fingerprint: Fingerprint) {
+        self.page = page
+        self.fingerprint = fingerprint
+    }
+}
+
+/// Eine Datei, die Folio anzeigt, aber nie verändert.
+public struct PageProblem: Identifiable, Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        case format(PageFormatError)
+        case notDownloaded
+        case unexpectedFile
+        case unreadable(String)
+    }
+
+    public var id: String { fileName }
+    public let fileName: String
+    public let reason: Reason
+}
+
+public struct WorkspaceSnapshot: Equatable, Sendable {
+    public var workspaceID: UUID
+    public var pages: [LoadedPage]
+    public var problems: [PageProblem]
+    /// Seiten, für die das System ungelöste Dateiversionen führt.
+    public var unresolvedConflicts: Set<UUID>
+}
+
+public enum SaveOutcome: Equatable, Sendable {
+    case saved(LoadedPage)
+    /// Der Entwurf liegt als eigene Seite vor. current ist nil, wenn das Original fehlt oder unlesbar ist.
+    case conflict(copy: LoadedPage, current: LoadedPage?)
+}
+
+public enum WorkspaceError: Error, Equatable, Sendable {
+    case notAWorkspace
+    case workspaceNotDownloaded
+    case pagesFolderMissing
+    case manifestUnreadable(PageFormatError)
+    case pageNotDownloaded
+    case notOpened
+    case fileExists
+    case changedExternally
+    case invalidAssetName
+}
+
+public protocol WorkspaceStore: Sendable {
+    /// Öffnet einen Workspace oder initialisiert einen leeren Ordner.
+    func open() async throws -> WorkspaceSnapshot
+    func load() async throws -> WorkspaceSnapshot
+    func create(_ page: Page) async throws -> LoadedPage
+    func save(_ page: Page, basedOn fingerprint: Fingerprint) async throws -> SaveOutcome
+    /// Sichert einen Entwurf außerhalb des Workspace.
+    func writeRescueCopy(of page: Page) async throws -> URL
+    func requestDownload(fileName: String) async throws
+    /// Entfernt eine Seitendatei nach einer lokalen Sicherung, sofern sie unverändert ist.
+    func delete(_ id: UUID, basedOn fingerprint: Fingerprint) async throws
+    /// Legt eine Datei unter Assets/ ab und liefert ihren Namen.
+    func addAsset(_ data: Data, fileExtension: String) async throws -> String
+    /// Fordert bei Bedarf den Download aus iCloud an und scheitert bis dahin mit pageNotDownloaded.
+    func assetData(_ name: String) async throws -> Data
+}

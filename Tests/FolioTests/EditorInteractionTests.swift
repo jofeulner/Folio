@@ -1,0 +1,496 @@
+import AppKit
+import FolioCore
+import SwiftUI
+import Testing
+@testable import Folio
+
+/// Bedient die echte Oberfläche in einem Fenster dieses Prozesses, ohne Systemtastatur.
+@MainActor @Suite(.serialized)
+final class EditorInteractionTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "FolioTests-\(UUID().uuidString)")
+    private let model = WorkspaceModel(saveDelay: .milliseconds(20))
+    private let window: NSWindow
+
+    init() async throws {
+        _ = NSApplication.shared
+        let workspace = folder.appending(path: "Workspace")
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ContentView().environment(model))
+        await model.open(store: FileWorkspaceStore(root: workspace, backupRoot: folder.appending(path: "Backups")), name: "Test")
+    }
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    private func settle(until condition: () -> Bool = { false }) async throws {
+        for _ in 0..<15 where !condition() {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func focusedView() throws -> GrowingTextView {
+        try #require(window.firstResponder as? GrowingTextView)
+    }
+
+    private func type(_ text: String) throws {
+        for character in text { try focusedView().insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    }
+
+    private func press(_ selector: Selector) async throws {
+        try focusedView().doCommand(by: selector)
+        try await settle()
+    }
+
+    /// Schreibt ein Bild, wenn FOLIO_SNAPSHOT_DIR gesetzt ist.
+    private func snapshot(_ name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"], let view = window.contentView,
+              let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        try bitmap.representation(using: .png, properties: [:])?
+            .write(to: URL(filePath: directory).appending(path: "\(name).png"))
+    }
+
+    @Test func writesStructuredNoteWithKeyboardOnly() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        #expect(try focusedView().accessibilityLabel() == "Seitentitel")
+        try type("Größe")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("Über")
+        try await settle()
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("/")
+        try await settle()
+        try snapshot("slash")
+        #expect(model.slashMenu != nil)
+        for _ in 0..<4 { try await press(#selector(NSResponder.moveDown(_:))) }
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("Zug buchen")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("Packen")
+        try await settle { model.status(of: id) == .saved }
+
+        #expect(model.page(id)?.title == "Größe")
+        #expect(model.page(id)?.blocks.map(\.text) == ["Über", "Zug buchen", "Packen"])
+        #expect(model.page(id)?.blocks.map(\.kind) == [.paragraph, .task, .task])
+        #expect(model.status(of: id) == .saved)
+        try snapshot("editor")
+    }
+
+    @Test func returnSplitsAndBackspaceMergesAtCaret() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("EinsZwei")
+        try await settle()
+        try focusedView().setSelectedRange(NSRange(location: 4, length: 0))
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        #expect(model.page(id)?.blocks.map(\.text) == ["Eins", "Zwei"])
+        #expect(try focusedView().string == "Zwei")
+        try await press(#selector(NSResponder.deleteBackward(_:)))
+        #expect(model.page(id)?.blocks.map(\.text) == ["EinsZwei"])
+        #expect(try focusedView().string == "EinsZwei")
+        #expect(try focusedView().selectedRange().location == 4)
+    }
+
+    @Test func undoStaysInsideThePage() async throws {
+        await model.createPage()
+        try await settle()
+        let first = try #require(model.selectedPageID)
+        try type("Alt")
+        await model.createPage()
+        try await settle()
+        let second = try #require(model.selectedPageID)
+        model.undo()
+        #expect(model.page(first)?.title == "Alt" && model.page(second)?.title == "")
+        model.select(first)
+        try await settle()
+        model.undo()
+        try await settle()
+        #expect(model.page(first)?.title == "")
+        #expect(try focusedView().string == "")
+        model.redo()
+        try await settle()
+        #expect(try focusedView().string == "Alt")
+    }
+
+    @Test func formattingSurvivesTyping() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("fett normal")
+        try focusedView().setSelectedRange(NSRange(location: 0, length: 4))
+        try await settle { model.textSelection != nil }
+        let selection = try #require(model.textSelection)
+        model.toggleStyle(.bold, in: selection.range, block: selection.blockID, of: id)
+        try await settle()
+        #expect(try focusedView().selectedRange() == NSRange(location: 0, length: 4))
+        try snapshot("format")
+        // Am Ende des fetten Worts wird fett weitergeschrieben.
+        try focusedView().setSelectedRange(NSRange(location: 4, length: 0))
+        try type("er")
+        try await settle()
+        #expect(model.page(id)?.blocks[0].content == RichText("fetter normal").setting(.bold, in: 0..<6))
+        #expect(model.textSelection == nil)
+    }
+
+    @Test func codeIsRecoloredWhileTyping() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let block = try #require(model.page(id)?.blocks.first?.id)
+        model.setKind(.code, block: block, of: id)
+        model.focusEnd(of: id)
+        try await settle()
+        #expect(model.handle(.moveUp(atEdge: true), in: .block(try #require(model.page(id)?.blocks.last?.id)), of: id))
+        try await settle()
+        try type("let")
+        func color() throws -> NSColor? {
+            try focusedView().layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) as? NSColor
+        }
+        #expect(try color() == nil)
+        model.setLanguage(.swift, block: block, of: id)
+        try await settle()
+        #expect(try color() != nil)
+        try type("ter")
+        #expect(try color() == nil)
+        try await settle()
+        #expect(model.page(id)?.blocks[0].content == RichText("letter"))
+    }
+
+    @Test func markdownShortcutAndPasteCreateBlocks() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("## ")
+        try await settle()
+        try type("Plan")
+        #expect(model.page(id)?.blocks.map(\.kind) == [.heading2])
+        #expect(model.page(id)?.blocks[0].text == "Plan")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try focusedView().insertPasted("- eins\n- zwei")
+        try await settle()
+        #expect(model.page(id)?.blocks.map(\.kind) == [.heading2, .bulleted, .bulleted])
+        #expect(try focusedView().string == "zwei")
+        try await press(#selector(NSResponder.insertTab(_:)))
+        #expect(model.page(id)?.blocks[2].indent == 1)
+    }
+
+    /// Mausklick an einem Punkt des Fensters. Das Fenster ist dafür geöffnet, aber durchsichtig.
+    private func click(_ point: NSPoint) async throws {
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        try await settle()
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            )))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try await settle()
+        window.orderOut(nil)
+    }
+
+    @Test func clickChoosesFromSlashMenu() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let first = try #require(model.page(id)?.blocks.first?.id)
+        model.paste(["a", "b", "c", "d"].map { Block(text: $0) }, into: first, atUTF16: 0, of: id)
+        model.addBlock(after: try #require(model.page(id)?.blocks.first?.id), of: id)
+        try await settle()
+        let view = try focusedView()
+        try await click(view.convert(NSPoint(x: 60, y: view.bounds.maxY + 81), to: nil))
+        #expect(model.page(id)?.blocks.map(\.kind) == [.paragraph, .heading1, .paragraph, .paragraph, .paragraph])
+        #expect(try focusedView().accessibilityLabel() == "Überschrift 1")
+    }
+
+    @Test func clickOnFormatBarKeepsSelection() async throws {
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("fett normal")
+        try focusedView().setSelectedRange(NSRange(location: 0, length: 4))
+        try await settle { model.textSelection != nil }
+        let view = try focusedView()
+        try await click(view.convert(NSPoint(x: 28, y: -24), to: nil))
+        #expect(model.page(id)?.blocks[0].content == RichText("fett normal").setting(.bold, in: 0..<4))
+        #expect(try focusedView().selectedRange() == NSRange(location: 0, length: 4))
+    }
+
+    @Test func clickBelowTextAddsParagraph() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let first = try #require(model.page(id)?.blocks.first?.id)
+        model.paste([Block(text: "a")], into: first, atUTF16: 0, of: id)
+        try await settle()
+        let view = try focusedView()
+        try await click(view.convert(NSPoint(x: 60, y: view.bounds.maxY + 80), to: nil))
+        #expect(model.page(id)?.blocks.map(\.text) == ["a", ""])
+    }
+
+    @Test func clickOnGripOpensBlockMenu() async throws {
+        await model.createPage()
+        try await settle()
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        let view = try focusedView()
+        let point = view.convert(NSPoint(x: -19, y: 10), to: nil)
+        window.alphaValue = 0
+        let before = NSApp.windows.count
+        try await click(point)
+        #expect(NSApp.windows.count > before)
+    }
+
+    @Test func clickInSidebarOpensPage() async throws {
+        await model.createPage()
+        let first = try #require(model.selectedPageID)
+        await model.createPage()
+        try await settle()
+        try await click(NSPoint(x: 120, y: window.contentLayoutRect.height - 180))
+        #expect(model.selectedPageID == first)
+    }
+
+    @Test func mentionActsAsOneCharacterAndOpensOnClick() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        await model.createPage()
+        let target = try #require(model.selectedPageID)
+        model.updateTitle("Umzug", of: target)
+        await model.createPage()
+        try await settle()
+        let id = try #require(model.selectedPageID)
+        try type("Wochenplan")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("Siehe @Umz")
+        try await settle()
+        #expect(model.mentionMenu?.options == [.page(target), .create("Umz")])
+        try snapshot("mention")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try await settle { model.mentionMenu == nil && model.page(id)?.linkTargets.isEmpty == false }
+        try await settle()
+        let block = try #require(model.page(id)?.blocks.first)
+        #expect(block.text == "Siehe Umzug ")
+        #expect(try focusedView().selectedRange().location == 12)
+        try type("bald")
+        #expect(model.page(id)?.blocks[0].content.marks == block.content.marks)
+
+        // Die Schreibmarke bleibt außerhalb, die Markierung nimmt den ganzen Verweis.
+        let view = try focusedView()
+        view.setSelectedRange(NSRange(location: 11, length: 0))
+        view.doCommand(by: #selector(NSResponder.moveLeft(_:)))
+        #expect(view.selectedRange() == NSRange(location: 6, length: 0))
+        view.setSelectedRange(NSRange(location: 8, length: 5))
+        #expect(view.selectedRange() == NSRange(location: 6, length: 7))
+
+        window.alphaValue = 0
+        try await click(view.convert(NSPoint(x: view.rect(of: NSRange(location: 6, length: 5)).midX, y: 10), to: nil))
+        #expect(model.selectedPageID == target)
+        try await settle()
+        try snapshot("backlinks")
+
+        model.select(id)
+        model.focusBlock(block.id, of: id, at: 11)
+        try await settle()
+        try focusedView().doCommand(by: #selector(NSResponder.deleteBackward(_:)))
+        try await settle()
+        #expect(model.page(id)?.blocks[0].content == RichText("Siehe  bald"))
+        #expect(try focusedView().selectedRange().location == 6)
+    }
+
+    /// Datenbank mit drei Einträgen und mehreren Eigenschaften.
+    private func makeDatabase() async throws -> UUID {
+        await model.createDatabase()
+        let id = try #require(model.selectedPageID)
+        model.updateTitle("Leseliste", of: id)
+        model.setIcon("📚", of: id)
+        for kind in [PropertyKind.multiSelect, .date, .number, .checkbox, .url] { model.addProperty(kind, to: id) }
+        for (index, title) in ["Der Zauberberg", "Momo", "Die Vermessung der Welt"].enumerated() {
+            await model.createEntry(in: id)
+            let entry = try #require(model.cellEdit?.pageID)
+            model.cellEdit?.text = title
+            model.commitCell()
+            let properties = try #require(model.page(id)?.database?.properties)
+            model.toggleOption(properties[0].options![index].id, of: properties[0], in: entry)
+            model.addOption(named: ["Klassiker", "Kinderbuch", "Roman"][index], to: properties[1].id, in: entry)
+            model.setValue(.date(CalendarDay(year: 2026, month: 12, day: 21 + index)!), of: properties[2].id, in: entry)
+            model.setValue(.number(Double(300 + index * 50)), of: properties[3].id, in: entry)
+            model.setValue(.checkbox(index == 1), of: properties[4].id, in: entry)
+            model.setValue(.url("https://example.org/\(index)"), of: properties[5].id, in: entry)
+        }
+        #expect(await model.flushAll().isEmpty)
+        return id
+    }
+
+    @Test func importPreviewStartsOnClick() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        let source = folder.appending(path: "Quelle")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data("Hallo".utf8).write(to: source.appending(path: "Notiz.md"))
+        try Data("x".utf8).write(to: source.appending(path: "Akte.pdf"))
+        model.prepareImport([source], temporaryRoot: folder)
+        await model.importTask?.value
+        window.contentView = NSHostingView(rootView: ImportView().environment(model))
+        window.setContentSize(NSSize(width: 460, height: 260))
+        try await settle()
+        try snapshot("import")
+        window.alphaValue = 0
+        try await click(NSPoint(x: 460 - 24 - 40, y: 29))
+        await model.importTask?.value
+        #expect(model.importPhase == nil && model.drafts.contains { $0.title == "Notiz" })
+    }
+
+    @Test func linkedDatabasesRenderAndReactToClicks() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 1400, height: 700))
+        await model.createDatabase()
+        let projects = try #require(model.selectedPageID)
+        model.updateTitle("Projekte", of: projects)
+        await model.createDatabase()
+        let tasks = try #require(model.selectedPageID)
+        model.updateTitle("Aufgaben", of: tasks)
+        model.addRelation(to: projects, in: tasks)
+        model.addReverse(try #require(model.reverseOffer))
+        model.reverseOffer = nil
+        model.addProperty(.number, to: tasks)
+        let effort = try #require(model.page(tasks)?.database?.properties.last)
+        for (title, number) in [("Kartons bestellen", 5.0), ("Streichen", 7.0)] {
+            await model.createEntry(in: tasks)
+            let entry = try #require(model.cellEdit?.pageID)
+            model.cellEdit?.text = title
+            model.commitCell()
+            model.setValue(.number(number), of: effort.id, in: entry)
+        }
+        model.select(projects)
+        await model.createEntry(in: projects)
+        let project = try #require(model.cellEdit?.pageID)
+        model.cellEdit?.text = "Umzug"
+        model.commitCell()
+        let reverse = try #require(model.page(projects)?.database?.properties.last)
+        for entry in model.entries(of: tasks) { model.toggleLink(entry.id, of: reverse, in: project) }
+        model.addRollup(over: reverse, to: projects)
+        let rollup = try #require(model.page(projects)?.database?.properties.last)
+        model.changeProperty(rollup.id, in: projects) {
+            $0.function = .sum
+            $0.columnID = effort.id
+            $0.name = "Aufwand"
+        }
+        try await settle()
+        try snapshot("relations")
+
+        // Klick in die Zelle der Gegenspalte öffnet die Auswahl.
+        window.alphaValue = 0
+        let before = NSApp.windows.count
+        try await click(NSPoint(x: 248 + 54 + 280 + 180 + 170, y: 700 - tableTop - 34 - 17))
+        #expect(NSApp.windows.count > before)
+
+        model.select(project)
+        try await settle()
+        try snapshot("relation-entry")
+    }
+
+    @Test func databaseRendersAndReactsToClicks() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 1400, height: 700))
+        let id = try await makeDatabase()
+        try await settle()
+        try snapshot("table")
+
+        // Klick in die erste Titelzelle öffnet das Textfeld, Return übernimmt.
+        let titleCell = NSPoint(x: 248 + 54 + 60, y: 700 - tableTop - 34 - 17)
+        try await click(titleCell)
+        let first = try #require(model.rows(of: id).first?.id)
+        #expect(model.cellEdit?.pageID == first)
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("Neu getippt", replacementRange: editor.selectedRange())
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        try await settle()
+        #expect(model.page(first)?.title == "Neu getippt" && model.cellEdit == nil)
+
+        model.selectedViews[id] = model.page(id)?.database?.views[1].id
+        try await settle()
+        try snapshot("board")
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await settle()
+        try snapshot("board-dark")
+        // Zweite Spalte, erste Karte.
+        try await click(NSPoint(x: 248 + 54 + 282 + 100, y: 700 - tableTop - 14 - 8 - 24 - 8 - 20))
+        #expect(model.selectedPageID == first)
+        try snapshot("entry")
+    }
+
+    /// Unterkante der Werkzeugleiste: Kopfzeile, Symbol, Titel, Leiste, Linie.
+    private var tableTop: CGFloat {
+        func find(_ view: NSView) -> GrowingTextView? {
+            if let field = view as? GrowingTextView, field.accessibilityLabel() == "Seitentitel" { return field }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        guard let content = window.contentView, let title = find(content) else { return 0 }
+        return content.bounds.height - title.convert(NSPoint(x: 0, y: title.bounds.maxY), to: nil).y + 8 + 40 + 1
+    }
+
+    @Test func rendersEveryBlockKind() async throws {
+        await model.createPage()
+        let parent = try #require(model.selectedPageID)
+        model.updateTitle("Reiseplanung", of: parent)
+        model.setIcon("🗺️", of: parent)
+        await model.createPage(parentID: parent)
+        let id = try #require(model.selectedPageID)
+        model.updateTitle("Wochenende in den Bergen", of: id)
+        model.setIcon("⛰️", of: id)
+        model.setCover(PageCover(preset: "sunset"), of: id)
+        model.toggleFavorite(id)
+        var callout = Block(kind: .callout, text: "Hüttenschlafsack nicht vergessen."); callout.icon = "💡"
+        var code = Block(kind: .code, text: "// Gipfel\nstruct Berg { let höhe = 2962 }\nprint(\"Höhe:\", Berg().höhe)"); code.language = "swift"
+        var link = Block(kind: .page); link.pageID = parent
+        var tinted = Block(text: "Farbig hinterlegter Absatz"); tinted.background = .blue
+        let styled = RichText("Fett, kursiv, Code und ein Link im Fließtext.")
+            .setting(.bold, in: 0..<4).setting(.italic, in: 6..<12).setting(.code, in: 14..<18)
+            .setting(.link, value: "https://example.org", in: 27..<31)
+        var rich = Block(); rich.content = styled
+        let first = try #require(model.page(id)?.blocks.first?.id)
+        model.paste([
+            rich, Block(kind: .heading1, text: "Anreise"), Block(kind: .task, text: "Zug buchen", checked: true),
+            Block(kind: .task, text: "Packliste schreiben"), Block(kind: .bulleted, text: "Kleidung"),
+            Block(kind: .bulleted, text: "Regenjacke", indent: 1), Block(kind: .numbered, text: "Bahnhof"),
+            Block(kind: .numbered, text: "Bus"), Block(kind: .toggle, text: "Details"), Block(text: "Innen", indent: 1),
+            Block(kind: .heading2, text: "Notizen"), Block(kind: .quote, text: "Der Weg ist das Ziel."), callout,
+            code, Block(kind: .divider), tinted, link, Block(kind: .image),
+        ], into: first, atUTF16: 0, of: id)
+        #expect(await model.flushAll().isEmpty)
+        window.appearance = NSAppearance(named: .aqua)
+        try await settle()
+        try snapshot("blocks-top")
+        window.setContentSize(NSSize(width: 1100, height: 1500))
+        try await settle()
+        try snapshot("blocks")
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await settle()
+        try snapshot("blocks-dark")
+        #expect(Set(model.page(id)?.blocks.map(\.kind) ?? []) == Set(BlockKind.allCases).subtracting([.heading3]))
+    }
+
+    @Test func arrowKeysCrossBlocksOnlyAtEdges() async throws {
+        await model.createPage()
+        try await settle()
+        try type("Titel")
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try focusedView().insertText("eins\nzwei", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await settle()
+        #expect(try focusedView().frame.height > 35)
+        try await press(#selector(NSResponder.moveUp(_:)))
+        #expect(try focusedView().string == "eins\nzwei")
+        try await press(#selector(NSResponder.moveUp(_:)))
+        #expect(try focusedView().string == "Titel")
+        try await press(#selector(NSResponder.moveDown(_:)))
+        #expect(try focusedView().string == "eins\nzwei")
+    }
+}

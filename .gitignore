@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcodeproj/project.xcworkspace/
+*.xcresult
+
+# Lokale Einstellungen, Zugangsdaten und Signierung
+.claude/settings.local.json
+.env
+.env.*
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# Fertige Programme
+*.app
+*.dmg

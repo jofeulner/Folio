@@ -1,0 +1,209 @@
+import Foundation
+
+public actor FileWorkspaceStore: WorkspaceStore {
+    private let root: URL
+    private let backupRoot: URL
+    private let files: any FileAccess
+    private let now: @Sendable () -> Date
+    private let conflictSuffix: String
+    private var workspaceID: UUID?
+
+    private var manifestURL: URL { root.appending(path: "workspace.json") }
+    private var pagesURL: URL { root.appending(path: "Pages", directoryHint: .isDirectory) }
+
+    public init(
+        root: URL, backupRoot: URL, files: any FileAccess = LocalFileAccess(),
+        conflictSuffix: String = "Konfliktkopie", now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.root = root
+        self.backupRoot = backupRoot
+        self.files = files
+        self.conflictSuffix = conflictSuffix
+        self.now = now
+    }
+
+    // MARK: Lesen
+
+    public func open() throws -> WorkspaceSnapshot {
+        switch files.state(of: manifestURL) {
+        case .notDownloaded:
+            try? files.requestDownload(of: manifestURL)
+            throw WorkspaceError.workspaceNotDownloaded
+        case .missing:
+            guard try files.list(root).allSatisfy({ $0 == ".DS_Store" }) else { throw WorkspaceError.notAWorkspace }
+            try files.createDirectory(pagesURL)
+            let data = try PageCodec.encode(WorkspaceManifest())
+            try files.coordinateWriting(at: manifestURL) { try files.createFile(data, at: $0) }
+        case .available:
+            break
+        }
+        do {
+            workspaceID = try PageCodec.decodeManifest(readFile(manifestURL)).workspaceID
+        } catch let error as PageFormatError {
+            throw WorkspaceError.manifestUnreadable(error)
+        }
+        return try load()
+    }
+
+    public func load() throws -> WorkspaceSnapshot {
+        guard let workspaceID else { throw WorkspaceError.notOpened }
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        var snapshot = WorkspaceSnapshot(workspaceID: workspaceID, pages: [], problems: [], unresolvedConflicts: [])
+        for name in try files.list(pagesURL) where !name.hasPrefix(".") {
+            let url = pagesURL.appending(path: name)
+            do {
+                let loaded = try loadPage(url)
+                snapshot.pages.append(loaded)
+                if files.hasUnresolvedConflicts(at: url) { snapshot.unresolvedConflicts.insert(loaded.page.id) }
+            } catch {
+                // Zwischen Auflisten und Lesen gelöscht: kein Problem, sondern eine fehlende Seite.
+                if files.state(of: url) == .missing { continue }
+                snapshot.problems.append(PageProblem(fileName: name, reason: Self.reason(for: error)))
+            }
+        }
+        return snapshot
+    }
+
+    private struct UnexpectedFile: Error {}
+
+    private func loadPage(_ url: URL) throws -> LoadedPage {
+        guard url.pathExtension == "json" else { throw UnexpectedFile() }
+        guard files.state(of: url) != .notDownloaded else { throw WorkspaceError.pageNotDownloaded }
+        return try Self.decode(readFile(url), at: url)
+    }
+
+    private static func decode(_ data: Data, at url: URL) throws -> LoadedPage {
+        let page = try PageCodec.decode(data)
+        guard url.lastPathComponent == fileName(page.id) else { throw PageFormatError.identifierMismatch }
+        return LoadedPage(page: page, fingerprint: Fingerprint(data))
+    }
+
+    private static func reason(for error: any Error) -> PageProblem.Reason {
+        switch error {
+        case let error as PageFormatError: .format(error)
+        case WorkspaceError.pageNotDownloaded: .notDownloaded
+        case is UnexpectedFile: .unexpectedFile
+        default: .unreadable(error.localizedDescription)
+        }
+    }
+
+    private func readFile(_ url: URL) throws -> Data {
+        try files.coordinateReading(at: url) { try files.read($0) }
+    }
+
+    // MARK: Schreiben
+
+    public func create(_ page: Page) throws -> LoadedPage {
+        guard workspaceID != nil else { throw WorkspaceError.notOpened }
+        // Einen verschwundenen Ordner nicht neu anlegen: Er kann noch in iCloud liegen.
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        let data = try PageCodec.encode(page)
+        try files.coordinateWriting(at: pageURL(page.id)) { url in
+            guard files.state(of: url) == .missing else { throw WorkspaceError.fileExists }
+            try files.createFile(data, at: url)
+        }
+        return LoadedPage(page: page, fingerprint: Fingerprint(data))
+    }
+
+    public func save(_ page: Page, basedOn fingerprint: Fingerprint) throws -> SaveOutcome {
+        guard let workspaceID else { throw WorkspaceError.notOpened }
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        var next = page
+        next.revision = UUID()
+        let data = try PageCodec.encode(next)
+
+        // Vergleich und Ersetzen liegen in derselben Koordination.
+        let changed: ChangedFile? = try files.coordinateWriting(at: pageURL(page.id)) { url in
+            switch files.state(of: url) {
+            case .missing: return ChangedFile(data: nil)
+            case .notDownloaded: throw WorkspaceError.pageNotDownloaded
+            case .available: break
+            }
+            let current = try files.read(url)
+            guard Fingerprint(current) == fingerprint else { return ChangedFile(data: current) }
+            try backUp(current, pageID: page.id, workspaceID: workspaceID)
+            try files.replaceFile(data, at: url)
+            return nil
+        }
+        guard let changed else { return .saved(LoadedPage(page: next, fingerprint: Fingerprint(data))) }
+
+        let current = changed.data.flatMap { try? Self.decode($0, at: pageURL(page.id)) }
+        if let current, current.page.hasSameContent(as: page) { return .saved(current) }
+        var copy = page
+        copy.id = UUID()
+        copy.revision = UUID()
+        copy.title = Page.conflictTitle(for: page.title, suffix: conflictSuffix)
+        return .conflict(copy: try create(copy), current: current)
+    }
+
+    public func delete(_ id: UUID, basedOn fingerprint: Fingerprint) throws {
+        guard let workspaceID else { throw WorkspaceError.notOpened }
+        try files.coordinateWriting(at: pageURL(id)) { url in
+            switch files.state(of: url) {
+            case .missing: return
+            case .notDownloaded: throw WorkspaceError.pageNotDownloaded
+            case .available: break
+            }
+            let current = try files.read(url)
+            guard Fingerprint(current) == fingerprint else { throw WorkspaceError.changedExternally }
+            try backUp(current, pageID: id, workspaceID: workspaceID)
+            try files.removeFile(url)
+        }
+    }
+
+    // MARK: Bilder
+
+    private var assetsURL: URL { root.appending(path: "Assets", directoryHint: .isDirectory) }
+
+    public func addAsset(_ data: Data, fileExtension: String) throws -> String {
+        guard workspaceID != nil else { throw WorkspaceError.notOpened }
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        let name = "\(UUID().uuidString).\(fileExtension.lowercased())"
+        guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try files.createDirectory(assetsURL)
+        try files.coordinateWriting(at: assetsURL.appending(path: name)) { try files.createFile(data, at: $0) }
+        return name
+    }
+
+    public func assetData(_ name: String) throws -> Data {
+        guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        let url = assetsURL.appending(path: name)
+        if files.state(of: url) == .notDownloaded {
+            try? files.requestDownload(of: url)
+            throw WorkspaceError.pageNotDownloaded
+        }
+        return try readFile(url)
+    }
+
+    private struct ChangedFile { let data: Data? }
+
+    private func backUp(_ data: Data, pageID: UUID, workspaceID: UUID) throws {
+        let directory = backupRoot.appending(path: "\(workspaceID.uuidString)/\(pageID.uuidString)")
+        try files.createDirectory(directory)
+        let url = directory.appending(path: "\(timestamp())-\(Fingerprint(data).value.prefix(8)).json")
+        // Gleicher Name bedeutet gleicher Zeitpunkt und gleicher Inhalt.
+        if files.state(of: url) == .missing { try files.createFile(data, at: url) }
+    }
+
+    public func writeRescueCopy(of page: Page) throws -> URL {
+        let directory = backupRoot.appending(path: "Rescue")
+        try files.createDirectory(directory)
+        let url = directory.appending(path: "\(timestamp())-\(UUID().uuidString.prefix(8))-\(page.id.uuidString).json")
+        try files.createFile(PageCodec.encode(page), at: url)
+        return url
+    }
+
+    public func requestDownload(fileName: String) throws {
+        try files.requestDownload(of: pagesURL.appending(path: fileName))
+    }
+
+    private func timestamp() -> String {
+        now().formatted(.verbatim(
+            "\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)\(secondFraction: .fractional(3))",
+            timeZone: .gmt, calendar: Calendar(identifier: .gregorian)
+        ))
+    }
+
+    private static func fileName(_ id: UUID) -> String { "\(id.uuidString).json" }
+    private func pageURL(_ id: UUID) -> URL { pagesURL.appending(path: Self.fileName(id)) }
+}

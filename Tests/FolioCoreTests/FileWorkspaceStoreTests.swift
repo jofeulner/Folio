@@ -1,0 +1,230 @@
+import Foundation
+import Testing
+@testable import FolioCore
+
+struct FileWorkspaceStoreTests {
+    let folder: TemporaryFolder
+    init() throws { folder = try TemporaryFolder() }
+
+    private func files(in url: URL) -> [String] {
+        (FileManager.default.enumerator(atPath: url.path)?.allObjects as? [String]) ?? []
+    }
+
+    @Test func newPageSurvivesRestart() async throws {
+        let first = folder.store()
+        let opened = try await first.open()
+        #expect(opened.pages.isEmpty)
+        let parent = try await first.create(Page(title: "Reise"))
+        var child = try await first.create(Page(parentID: parent.page.id, title: "Reise"))
+        child.page.title = "Gepäck"
+        child.page.blocks = [Block(kind: .heading2, text: "Tasche"), Block(kind: .task, text: "Hüte", checked: true)]
+        guard case .saved(let saved) = try await first.save(child.page, basedOn: child.fingerprint) else {
+            Issue.record("Unerwarteter Konflikt"); return
+        }
+        #expect(saved.page.revision != child.page.revision)
+
+        let again = try await folder.store().open()
+        #expect(again.workspaceID == opened.workspaceID)
+        #expect(Set(again.pages.map(\.page)) == [parent.page, saved.page])
+        #expect(again.problems.isEmpty)
+    }
+
+    @Test func finderMetadataCountsAsEmpty() async throws {
+        try Data().write(to: folder.workspace.appending(path: ".DS_Store"))
+        #expect(try await folder.store().open().pages.isEmpty)
+    }
+
+    @Test func refusesForeignFolderWithoutTouchingIt() async throws {
+        try Data("privat".utf8).write(to: folder.workspace.appending(path: "fremd.txt"))
+        await #expect(throws: WorkspaceError.notAWorkspace) { try await folder.store().open() }
+        #expect(files(in: folder.workspace) == ["fremd.txt"])
+    }
+
+    @Test func pendingManifestIsNotAnEmptyWorkspace() async throws {
+        try Data().write(to: folder.workspace.appending(path: ".workspace.json.icloud"))
+        await #expect(throws: WorkspaceError.workspaceNotDownloaded) { try await folder.store().open() }
+        #expect(files(in: folder.workspace) == [".workspace.json.icloud"])
+    }
+
+    @Test func missingPagesFolderIsReported() async throws {
+        _ = try await folder.store().open()
+        try FileManager.default.removeItem(at: folder.workspace.appending(path: "Pages"))
+        await #expect(throws: WorkspaceError.pagesFolderMissing) { try await folder.store().open() }
+    }
+
+    @Test func unreadablePagesStayByteIdentical() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let good = try await store.create(Page(title: "Gut"))
+        let future = String(decoding: try PageCodec.encode(Page()), as: UTF8.self)
+            .replacingOccurrences(of: "\"schemaVersion\" : 2", with: "\"schemaVersion\" : 99")
+        let contents: [String: Data] = [
+            "\(UUID().uuidString).json": Data("{ defekt".utf8),
+            "\(UUID().uuidString).json": Data(future.utf8),
+            "\(UUID().uuidString).json": try PageCodec.encode(Page(title: "Falscher Name")),
+            "notiz 2.json": Data("{}".utf8),
+        ]
+        for (name, data) in contents { try data.write(to: folder.workspace.appending(path: "Pages/\(name)")) }
+
+        let snapshot = try await store.load()
+        #expect(snapshot.pages.map(\.page) == [good.page])
+        #expect(Set(snapshot.problems.map(\.fileName)) == Set(contents.keys))
+        #expect(snapshot.problems.contains { $0.reason == .format(.unsupportedSchemaVersion(99)) })
+        for (name, data) in contents {
+            #expect(try Data(contentsOf: folder.workspace.appending(path: "Pages/\(name)")) == data)
+        }
+    }
+
+    @Test func secondWriterGetsConflictCopy() async throws {
+        let a = folder.store(), b = folder.store()
+        _ = try await a.open()
+        let base = try await a.create(Page(title: "Plan", blocks: [Block(text: "alt")]))
+        let seenByB = try #require(try await b.open().pages.first)
+
+        var fromA = base.page; fromA.blocks[0].text = "von A"
+        var fromB = seenByB.page; fromB.blocks[0].text = "von B"
+        guard case .saved(let savedA) = try await a.save(fromA, basedOn: base.fingerprint) else {
+            Issue.record("A sollte speichern"); return
+        }
+        guard case .conflict(let copy, let current) = try await b.save(fromB, basedOn: seenByB.fingerprint) else {
+            Issue.record("B sollte einen Konflikt melden"); return
+        }
+        #expect(current == savedA)
+        #expect(copy.page.id != base.page.id)
+        #expect(copy.page.title == "Plan (Konfliktkopie)")
+        #expect(copy.page.blocks[0].text == "von B")
+        #expect(Set(try await a.load().pages.map(\.page.blocks[0].text)) == ["von A", "von B"])
+    }
+
+    @Test func externalDeletionKeepsDraftWithoutRecreatingOriginal() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let page = try await store.create(Page(title: "Weg"))
+        try FileManager.default.removeItem(at: folder.pageURL(page.page.id))
+        var draft = page.page; draft.blocks[0].text = "Entwurf"
+        guard case .conflict(let copy, let current) = try await store.save(draft, basedOn: page.fingerprint) else {
+            Issue.record("Konflikt erwartet"); return
+        }
+        #expect(current == nil)
+        #expect(copy.page.blocks[0].text == "Entwurf")
+        #expect(!FileManager.default.fileExists(atPath: folder.pageURL(page.page.id).path))
+    }
+
+    @Test func identicalExternalContentIsNoConflict() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let base = try await store.create(Page(title: "Alt"))
+        var draft = base.page; draft.title = "Neu"
+        guard case .saved(let first) = try await store.save(draft, basedOn: base.fingerprint) else { return }
+        guard case .saved(let second) = try await store.save(draft, basedOn: base.fingerprint) else {
+            Issue.record("Gleicher Inhalt ist kein Konflikt"); return
+        }
+        #expect(first == second)
+    }
+
+    @Test func failedWriteKeepsLastValidState() async throws {
+        let faulty = FaultyFileAccess()
+        let store = folder.store(files: faulty)
+        _ = try await store.open()
+        let page = try await store.create(Page(title: "Stabil"))
+        let before = try Data(contentsOf: folder.pageURL(page.page.id))
+        faulty.failWrites = true
+        var draft = page.page; draft.title = "Neu"
+        await #expect(throws: SimulatedFailure.self) { try await store.save(draft, basedOn: page.fingerprint) }
+        #expect(try Data(contentsOf: folder.pageURL(page.page.id)) == before)
+        faulty.failWrites = false
+        guard case .saved = try await store.save(draft, basedOn: page.fingerprint) else {
+            Issue.record("Zweiter Versuch sollte gelingen"); return
+        }
+    }
+
+    @Test func savingBacksUpPreviousVersionOutsideWorkspace() async throws {
+        let store = folder.store()
+        let workspaceID = try await store.open().workspaceID
+        let page = try await store.create(Page(title: "Alt"))
+        let before = try Data(contentsOf: folder.pageURL(page.page.id))
+        var draft = page.page; draft.title = "Neu"
+        _ = try await store.save(draft, basedOn: page.fingerprint)
+        let directory = folder.backups.appending(path: "\(workspaceID.uuidString)/\(page.page.id.uuidString)")
+        let backups = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        #expect(backups.count == 1)
+        #expect(try Data(contentsOf: backups[0]) == before)
+    }
+
+    @Test func pendingPageIsReportedAndNeverOverwritten() async throws {
+        let faulty = FaultyFileAccess()
+        let store = folder.store(files: faulty)
+        _ = try await store.open()
+        let page = try await store.create(Page(title: "Wolke"))
+        faulty.pendingNames = ["\(page.page.id.uuidString).json"]
+        let snapshot = try await store.load()
+        #expect(snapshot.pages.isEmpty)
+        #expect(snapshot.problems.map(\.reason) == [.notDownloaded])
+        await #expect(throws: WorkspaceError.pageNotDownloaded) {
+            try await store.save(page.page, basedOn: page.fingerprint)
+        }
+    }
+
+    @Test func createNeverOverwrites() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let page = try await store.create(Page(title: "Eins"))
+        await #expect(throws: (any Error).self) { try await store.create(page.page) }
+        #expect(try await store.load().pages == [page])
+    }
+
+    @Test func versionOneFileStaysUntouchedUntilEdited() async throws {
+        let store = folder.store()
+        let workspaceID = try await store.open().workspaceID
+        let id = UUID()
+        let old = Data("""
+        {"schemaVersion":1,"id":"\(id.uuidString)","parentID":null,"title":"Alt","revision":"\(UUID().uuidString)",
+        "blocks":[{"id":"\(UUID().uuidString)","kind":"heading","text":"Kopf"}]}
+        """.utf8)
+        try old.write(to: folder.pageURL(id))
+        let loaded = try #require(try await store.load().pages.first)
+        #expect(loaded.page.blocks[0].kind == .heading2)
+        #expect(try Data(contentsOf: folder.pageURL(id)) == old)
+
+        var draft = loaded.page; draft.title = "Neu"
+        guard case .saved = try await store.save(draft, basedOn: loaded.fingerprint) else {
+            Issue.record("Übernahme ist kein Konflikt"); return
+        }
+        let backups = folder.backups.appending(path: "\(workspaceID.uuidString)/\(id.uuidString)")
+        let backup = try #require(try FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil).first)
+        #expect(try Data(contentsOf: backup) == old)
+        #expect(try await store.load().pages.first?.page.title == "Neu")
+    }
+
+    @Test func deletingBacksUpAndRespectsExternalChanges() async throws {
+        let store = folder.store()
+        let workspaceID = try await store.open().workspaceID
+        let page = try await store.create(Page(title: "Weg"))
+        await #expect(throws: WorkspaceError.changedExternally) {
+            try await store.delete(page.page.id, basedOn: Fingerprint(Data()))
+        }
+        try await store.delete(page.page.id, basedOn: page.fingerprint)
+        #expect(!FileManager.default.fileExists(atPath: folder.pageURL(page.page.id).path))
+        let backups = folder.backups.appending(path: "\(workspaceID.uuidString)/\(page.page.id.uuidString)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+    }
+
+    @Test func assetsRoundTripInsideWorkspace() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let name = try await store.addAsset(Data("bild".utf8), fileExtension: "PNG")
+        #expect(name.hasSuffix(".png"))
+        #expect(try await store.assetData(name) == Data("bild".utf8))
+        await #expect(throws: WorkspaceError.invalidAssetName) { try await store.assetData("../workspace.json") }
+        await #expect(throws: WorkspaceError.invalidAssetName) { try await store.addAsset(Data(), fileExtension: "a/../../b") }
+    }
+
+    @Test func rescueCopyIsReadable() async throws {
+        let store = folder.store()
+        _ = try await store.open()
+        let page = Page(title: "Rettung", blocks: [Block(text: "wichtig")])
+        let url = try await store.writeRescueCopy(of: page)
+        #expect(url.path.hasPrefix(folder.backups.path))
+        #expect(try PageCodec.decode(Data(contentsOf: url)) == page)
+    }
+}

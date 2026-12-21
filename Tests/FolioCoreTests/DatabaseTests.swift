@@ -1,0 +1,193 @@
+import Foundation
+import Testing
+@testable import FolioCore
+
+struct DatabaseTests {
+    private let open = SelectOption(name: "Offen", color: .red), done = SelectOption(name: "Erledigt")
+    private let status: DatabaseProperty
+    private let amount = DatabaseProperty(name: "Menge", kind: .number)
+    private let due = DatabaseProperty(name: "Fällig", kind: .date)
+    private let note = DatabaseProperty(name: "Notiz", kind: .text)
+    private let table = SavedView(name: "Tabelle", layout: .table)
+    private let database: Database
+    private let entries: [Page]
+
+    init() {
+        status = DatabaseProperty(name: "Status", kind: .select, options: [open, done])
+        database = Database(properties: [status, amount, due, note], views: [table, SavedView(name: "Board", layout: .board, groupBy: status.id)])
+        var a = Page(title: "A", position: 1), b = Page(title: "B", position: 2), c = Page(title: "C", position: 3)
+        a.values = [status.id: .select(done.id), amount.id: .number(10), note.id: .text("Äpfel, Birnen")]
+        b.values = [status.id: .select(open.id), amount.id: .number(9.5), due.id: .date(CalendarDay("2026-12-21")!)]
+        c.values = [note.id: .text("12")]
+        entries = [c, a, b]
+    }
+
+    private func titles(sort: ViewSort? = nil, _ filters: ViewFilter...) -> String {
+        var view = table
+        view.sort = sort
+        view.filters = filters
+        return database.rows(entries, in: view).map(\.title).joined()
+    }
+
+    @Test func roundTripsAsVersionThree() throws {
+        var page = Page(title: "DB")
+        #expect(page.schemaVersion == 2)
+        page.database = database
+        page.database?.views[0].sort = ViewSort(propertyID: nil, ascending: false)
+        page.database?.views[0].filters = [ViewFilter(propertyID: due.id, condition: .less, value: .date(CalendarDay("2026-01-31")!))]
+        page.database?.views[0].widths = [SavedView.titleColumn: 300]
+        #expect(page.schemaVersion == 3)
+        #expect(try PageCodec.decode(PageCodec.encode(page)) == page)
+        for entry in entries { #expect(try PageCodec.decode(PageCodec.encode(entry)) == entry) }
+        var all = Page()
+        all.values = [UUID(): .checkbox(true), UUID(): .url("x"), UUID(): .multiSelect([open.id]), UUID(): .number(0.1)]
+        #expect(try PageCodec.decode(PageCodec.encode(all)) == all)
+    }
+
+    @Test(arguments: [
+        ("\"number\" : 10", "\"number\" : \"10\""), ("\"number\" : 10", "\"formula\" : 10"),
+        ("\"number\" : 10", "\"number\" : 10, \"text\" : \"x\""), ("2026-12-21", "2026-02-30"),
+        ("\"schemaVersion\" : 3", "\"schemaVersion\" : 2"), ("\"layout\" : \"board\"", "\"layout\" : \"calendar\""),
+        ("\"layout\" : \"board\"", "\"layout\" : \"board\", \"neu\" : 1"),
+    ])
+    func rejectsInvalidDatabases(old: String, new: String) throws {
+        var page = entries[1]
+        page.values[due.id] = .date(CalendarDay("2026-12-21")!)
+        page.database = database
+        let text = String(decoding: try PageCodec.encode(page), as: UTF8.self)
+        let broken = text.replacingOccurrences(of: old, with: new)
+        #expect(broken != text)
+        #expect(throws: PageFormatError.self) { try PageCodec.decode(Data(broken.utf8)) }
+    }
+
+    @Test func rejectsMissingViewsAndDuplicateIDs() throws {
+        var page = Page()
+        page.database = Database(properties: [], views: [])
+        #expect(throws: PageFormatError.self) { try PageCodec.decode(PageCodec.encode(page)) }
+        page.database = Database(properties: [status, status], views: [table])
+        #expect(throws: PageFormatError.self) { try PageCodec.decode(PageCodec.encode(page)) }
+    }
+
+    @Test func sortsWithEmptyValuesLast() {
+        #expect(titles() == "ABC")
+        #expect(titles(sort: ViewSort(propertyID: nil, ascending: false)) == "CBA")
+        #expect(titles(sort: ViewSort(propertyID: amount.id)) == "BAC")
+        #expect(titles(sort: ViewSort(propertyID: amount.id, ascending: false)) == "ABC")
+        #expect(titles(sort: ViewSort(propertyID: status.id)) == "BAC")
+        #expect(titles(sort: ViewSort(propertyID: UUID())) == "ABC")
+    }
+
+    @Test func filtersCombineWithAnd() {
+        #expect(titles(ViewFilter(propertyID: status.id, condition: .equals, value: .select(open.id))) == "B")
+        #expect(titles(ViewFilter(propertyID: status.id, condition: .notEquals, value: .select(done.id))) == "BC")
+        #expect(titles(ViewFilter(propertyID: status.id, condition: .isEmpty)) == "C")
+        #expect(titles(ViewFilter(propertyID: amount.id, condition: .greater, value: .number(9))) == "AB")
+        #expect(titles(ViewFilter(propertyID: due.id, condition: .less, value: .date(CalendarDay("2027-01-01")!))) == "B")
+        #expect(titles(ViewFilter(propertyID: note.id, condition: .contains, value: .text("äpfel"))) == "A")
+        #expect(titles(ViewFilter(propertyID: nil, condition: .contains, value: .text("b"))) == "B")
+        #expect(titles(
+            ViewFilter(propertyID: amount.id, condition: .isNotEmpty),
+            ViewFilter(propertyID: status.id, condition: .equals, value: .select(done.id))
+        ) == "A")
+        // Halb ausgefüllt oder ohne Spalte: blendet nichts aus.
+        #expect(titles(ViewFilter(propertyID: status.id, condition: .equals)) == "ABC")
+        #expect(titles(ViewFilter(propertyID: UUID(), condition: .isEmpty)) == "ABC")
+    }
+
+    @Test func newEntriesFitTheFilter() {
+        var view = table
+        view.filters = [
+            ViewFilter(propertyID: status.id, condition: .equals, value: .select(open.id)),
+            ViewFilter(propertyID: amount.id, condition: .greater, value: .number(1)),
+        ]
+        #expect(database.defaults(for: view) == [status.id: .select(open.id)])
+    }
+
+    @Test func boardCollectsUnknownOptions() {
+        var stray = Page(title: "D")
+        stray.values = [status.id: .select(UUID())]
+        let groups = database.groups(entries + [stray], by: status)
+        #expect(groups.map { $0.option?.name } == [nil, "Offen", "Erledigt"])
+        #expect(groups.map { $0.entries.map(\.title) } == [["C", "D"], ["B"], ["A"]])
+    }
+
+    @Test func removingColumnKeepsValuesAndCleansViews() {
+        var database = database
+        database.views[0].sort = ViewSort(propertyID: status.id)
+        database.views[0].filters = [ViewFilter(propertyID: status.id, condition: .isEmpty)]
+        database.removeProperty(status.id)
+        #expect(database.views[0].sort == nil && database.views[0].filters == [] && database.views[1].groupBy == nil)
+        #expect(entries[1].values[status.id] != nil)
+        #expect(database.rows(entries, in: database.views[0]).count == 3)
+    }
+
+    @Test func conversionReportsWhatDoesNotFit() {
+        let toNumber = database.converting(note.id, to: .number, entries: entries)
+        #expect(toNumber.values == [entries[0].id: .number(12)] && toNumber.unconvertible == 1)
+        let toTags = database.converting(note.id, to: .multiSelect, entries: entries)
+        #expect(toTags.unconvertible == 0)
+        #expect(toTags.database.property(note.id)?.options?.map(\.name) == ["Äpfel", "Birnen", "12"])
+        let toText = database.converting(status.id, to: .text, entries: entries)
+        #expect(toText.values[entries[1].id] == .text("Erledigt") && toText.database.views[1].groupBy == nil)
+    }
+
+    @Test func parsesNumbersAndDays() {
+        #expect(["1,5", "1.234,5", "1,234.5", " 7 ", "x", "", "inf"].map(PropertyValue.parseNumber) == [1.5, 1234.5, 1234.5, 7, nil, nil, nil])
+        #expect(CalendarDay("21.12.2026")?.iso == "2026-12-21")
+        #expect(CalendarDay("2026-02-29") == nil && CalendarDay("morgen") == nil)
+        for zone in ["Pacific/Kiritimati", "America/Los_Angeles", "Europe/Berlin"] {
+            let zone = TimeZone(identifier: zone)!, day = CalendarDay("2026-03-29")!
+            #expect(CalendarDay(day.date(timeZone: zone), timeZone: zone) == day)
+        }
+    }
+
+    @Test func exportsViewAsMarkdownTable() {
+        var view = table
+        view.hidden = [amount.id, due.id]
+        view.sort = ViewSort(propertyID: nil, ascending: false)
+        var entries = entries
+        entries[1].title = "A|B"
+        #expect(MarkdownExporter.table(for: Page(title: "Liste"), database: database, view: view, entries: entries) == """
+        # Liste
+
+        | Name | Status | Notiz |
+        | --- | --- | --- |
+        | C |  | 12 |
+        | B | Offen |  |
+        | A\\|B | Erledigt | Äpfel, Birnen |
+
+        """)
+    }
+
+    @Test func entriesStayOutOfTheSidebarButInSearch() {
+        var parent = Page(title: "DB")
+        parent.database = database
+        var entry = entries[1]
+        entry.parentID = parent.id
+        let tree = PageTree(pages: [parent, entry, Page(parentID: entry.id, title: "Tief")])
+        #expect(tree.roots.map(\.title) == ["DB"] && tree.roots[0].children.isEmpty && tree.roots[0].isDatabase)
+        #expect(tree.orphans.isEmpty && tree.cyclic.isEmpty)
+        #expect(PageSearch.hits(for: "birnen", in: [parent, entry]).map(\.pageID) == [entry.id])
+    }
+
+    @Test func thousandEntriesLoadAndSortQuickly() async throws {
+        let folder = try TemporaryFolder()
+        let store = folder.store()
+        _ = try await store.open()
+        for index in 0..<1000 {
+            var entry = Page(title: "Eintrag \(index)", position: Double(index))
+            entry.values = [amount.id: .number(Double(index * 7 % 1000)), status.id: .select(open.id)]
+            try PageCodec.encode(entry).write(to: folder.pageURL(entry.id))
+        }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let pages = try await store.load().pages.map(\.page)
+        let loaded = clock.now
+        var view = table
+        view.sort = ViewSort(propertyID: amount.id)
+        let rows = database.rows(pages, in: view)
+        print("MESSUNG laden \(loaded - start), sortieren \(clock.now - loaded)")
+        #expect(rows.count == 1000 && rows.first?.title == "Eintrag 0")
+        #expect(clock.now - start < .seconds(10))
+    }
+}

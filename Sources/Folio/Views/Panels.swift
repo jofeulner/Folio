@@ -1,0 +1,90 @@
+import AppKit
+import FolioCore
+import UniformTypeIdentifiers
+
+@MainActor
+enum Panels {
+    static func chooseWorkspace(for model: WorkspaceModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = L("Ordner auswählen")
+        panel.message = L("Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.open(folder: url) }
+    }
+
+    static func chooseImport(for model: WorkspaceModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.zip] + ["md", "markdown"].compactMap { UTType(filenameExtension: $0) }
+        panel.prompt = L("Auswählen")
+        panel.message = L("Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien.")
+        guard panel.runModal() == .OK else { return }
+        model.prepareImport(panel.urls)
+    }
+
+    /// Übergibt Inhalt und Dateiendung des gewählten Bildes.
+    static func chooseImage(for model: WorkspaceModel, _ use: @escaping @MainActor (Data, String) async -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.prompt = L("Bild auswählen")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await readImage(url, for: model, use) }
+    }
+
+    static func readImage(_ url: URL, for model: WorkspaceModel, _ use: @MainActor (Data, String) async -> Void) async {
+        let data = await Task.detached { try? Data(contentsOf: url) }.value
+        guard let data, NSImage(data: data) != nil else {
+            model.errorMessage = L("Diese Datei ist kein lesbares Bild.")
+            return
+        }
+        await use(data, url.pathExtension.isEmpty ? "img" : url.pathExtension)
+    }
+
+    static func exportMarkdown(_ id: UUID, from model: WorkspaceModel) {
+        guard let page = model.page(id) else { return }
+        let panel = NSSavePanel()
+        if let markdown = UTType(filenameExtension: "md") { panel.allowedContentTypes = [markdown] }
+        let name = displayTitle(page.title).components(separatedBy: CharacterSet(charactersIn: "/:\n<>")).joined(separator: "-")
+        panel.nameFieldStringValue = String(name.prefix(80)) + ".md"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do {
+                try await writeMarkdown(page, to: url, from: model)
+            } catch {
+                model.errorMessage = describe(error)
+            }
+        }
+    }
+
+    /// Bilder landen in einem Ordner neben der Datei. Vorhandene Dateien darin bleiben unberührt.
+    static func writeMarkdown(_ page: Page, to url: URL, from model: WorkspaceModel) async throws {
+        let folderName = url.deletingPathExtension().lastPathComponent
+            .components(separatedBy: CharacterSet(charactersIn: "<>")).joined(separator: "-") + "-Bilder"
+        let folder = url.deletingLastPathComponent().appending(path: folderName, directoryHint: .isDirectory)
+        for asset in Set(page.blocks.compactMap { $0.kind == .image ? $0.asset : nil }) {
+            let data = try await model.imageData(asset)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let target = folder.appending(path: asset)
+            if !FileManager.default.fileExists(atPath: target.path) { try data.write(to: target, options: .withoutOverwriting) }
+        }
+        if let database = page.database, let view = model.currentView(of: page.id) {
+            let table = MarkdownExporter.table(
+                for: page, database: database, view: view, entries: model.entries(of: page.id), index: model.pageIndex,
+                titleColumn: L("Name"), untitled: L("Ohne Titel")
+            )
+            return try Data(table.utf8).write(to: url, options: .atomic)
+        }
+        let properties = model.databasePage(of: page)?.database.map { database in
+            database.properties.map { (name: $0.name, text: database.text(of: $0, in: page, index: model.pageIndex)) }.filter { !$0.text.isEmpty }
+        } ?? []
+        let text = MarkdownExporter.markdown(
+            for: page, untitled: L("Ohne Titel"), assetFolder: folderName, properties: properties,
+            pageTitle: { model.page($0).map { displayTitle($0.title) } }
+        )
+        try Data(text.utf8).write(to: url, options: .atomic)
+    }
+}
