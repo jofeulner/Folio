@@ -8,6 +8,7 @@ struct BlockRow: View {
     let pageID: UUID
     let block: Block
     let number: Int?
+    var isSelected = false
     @State private var isHovering = false
     @State private var isMenuPresented = false
     @State private var dropEdge: Page.DropEdge?
@@ -20,14 +21,21 @@ struct BlockRow: View {
             .background(block.background.map { .theme(Theme.background($0)) } ?? Color.clear, in: .rect(cornerRadius: 4))
             .padding(.top, topSpacing)
             .padding(.leading, CGFloat(block.indent) * Theme.indent)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 3).fill(.theme(Theme.accent).opacity(0.18)).padding(.horizontal, -4).allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 controls
                     .padding(.top, topSpacing + controlOffset)
                     .offset(x: CGFloat(block.indent) * Theme.indent - Theme.gutter + 4)
             }
             .padding(.horizontal, Theme.gutter)
+            .background { BlockRowAnchor(pageID: pageID, blockID: block.id) }
             .contentShape(.rect)
             .onHover { isHovering = $0 }
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
             .overlay(alignment: dropEdge == .before ? .top : .bottom) {
                 if dropEdge != nil {
                     Rectangle().fill(.theme(Theme.accent)).frame(height: 3).padding(.horizontal, Theme.gutter)
@@ -38,6 +46,8 @@ struct BlockRow: View {
                 model: model, pageID: pageID, blockID: block.id, height: height, edge: $dropEdge
             ))
     }
+
+    private var selectedCount: Int { model.page(pageID).map { model.selectedBlockIDs(in: $0).count } ?? 0 }
 
     private var topSpacing: CGFloat {
         switch block.kind {
@@ -91,11 +101,12 @@ struct BlockRow: View {
         .overlay {
             GripHandle(onClick: { isMenuPresented = true }, onDrag: {
                 model.dragged = .block(block.id)
-                return block.text
+                let count = isSelected ? selectedCount : 1
+                return count > 1 ? L("Blöcke: \(String(count))") : block.text
             })
         }
         .popover(isPresented: $isMenuPresented, arrowEdge: .leading) {
-            BlockMenu(pageID: pageID, block: block) { isMenuPresented = false }
+            BlockMenu(pageID: pageID, block: block, isMultiple: isSelected && selectedCount > 1) { isMenuPresented = false }
         }
         .help(L("Ziehen zum Verschieben, klicken für Aktionen"))
         .accessibilityElement(children: .ignore)
@@ -198,8 +209,8 @@ struct BlockRow: View {
             .overlay(alignment: .topLeading) { languageMenu.padding(.leading, 14).padding(.top, 6) }
             .overlay(alignment: .topTrailing) {
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(block.text, forType: .string)
+                    BlockClipboard.pasteboard.clearContents()
+                    BlockClipboard.pasteboard.setString(block.text, forType: .string)
                 } label: {
                     Image(systemName: "doc.on.doc").font(.system(size: 12)).frame(width: 18, height: 18)
                 }
@@ -342,6 +353,11 @@ struct BlockRow: View {
             onPasteImage: { data in
                 Task { await model.insertImage(data, fileExtension: "png", after: block.id, of: pageID) }
             },
+            onPasteBlocks: style == .code || style == .caption ? nil : { model.paste(model.blocks(from: $0), into: block.id, atUTF16: $1, of: pageID) },
+            blockID: block.id,
+            onDragSelect: { model.dragSelection(from: block.id, to: $0, in: $1, of: pageID) },
+            onShiftClick: { model.extendSelection(from: $0, to: block.id, of: pageID) },
+            onCopy: model.addToClipboard,
             onOpenPage: model.openLinkedPage
         )
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }
@@ -403,50 +419,66 @@ private struct BlockMenu: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID
     let block: Block
+    /// Der Block gehört zu mehreren markierten, die Aktionen gelten für alle.
+    let isMultiple: Bool
     let close: () -> Void
 
     private var canConvert: Bool { block.kind.hasText && block.kind != .image }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if canConvert {
-                Menu {
-                    ForEach(BlockKind.allCases.filter { $0.hasText && $0 != .image }, id: \.self) { kind in
-                        Button(kind.label, systemImage: kind.symbol) { perform { model.setKind(kind, block: block.id, of: pageID) } }
-                    }
-                } label: { row(L("Umwandeln in"), "arrow.triangle.2.circlepath", hasSubmenu: true) }
-                .menuStyle(.button).buttonStyle(HoverButtonStyle(padding: 0)).menuIndicator(.hidden)
-                ColorMenu(
-                    onText: { color in perform { model.setColor(color, block: block.id, of: pageID) } },
-                    onBackground: { color in perform { model.setBackground(color, block: block.id, of: pageID) } }
-                ) { row(L("Farbe"), "paintbrush", hasSubmenu: true) }
-                Divider().padding(.vertical, 4)
-            }
-            if block.kind == .file, block.asset != nil {
-                action(L("Vorschau"), "eye", "") { Task { await model.previewFile(block) } }
-                action(L("Sichern unter …"), "square.and.arrow.down", "") { Panels.saveFile(block, from: model) }
-                Divider().padding(.vertical, 4)
-            }
-            if let table = block.table {
-                action(table.hasHeaderRow ? L("Kopfzeile ausschalten") : L("Kopfzeile einschalten"), "rectangle.topthird.inset.filled", "") {
-                    model.editTable(block.id, of: pageID) { $0.hasHeaderRow.toggle(); return nil }
-                }
-                action(table.hasHeaderColumn ? L("Kopfspalte ausschalten") : L("Kopfspalte einschalten"), "rectangle.leadingthird.inset.filled", "") {
-                    model.editTable(block.id, of: pageID) { $0.hasHeaderColumn.toggle(); return nil }
-                }
-                Divider().padding(.vertical, 4)
-            }
-            if block.kind != .page {
-                action(L("Duplizieren"), "plus.square.on.square", "⌘D") { model.duplicateBlock(block.id, of: pageID) }
-            }
-            action(L("Nach oben"), "arrow.up", "⇧⌘↑") { model.moveBlock(block.id, by: -1, of: pageID) }
-            action(L("Nach unten"), "arrow.down", "⇧⌘↓") { model.moveBlock(block.id, by: 1, of: pageID) }
-            action(block.kind == .page ? L("Verweis entfernen") : L("Löschen"), "trash", "") {
-                model.removeBlock(block.id, of: pageID)
-            }
+            if isMultiple { actionsForSelection } else { actions }
         }
         .padding(6)
         .frame(width: 230)
+    }
+
+    @ViewBuilder
+    private var actionsForSelection: some View {
+        action(L("Kopieren"), "doc.on.doc", "⌘C") { model.copySelectedBlocks() }
+        action(L("Duplizieren"), "plus.square.on.square", "⌘D") { model.duplicateSelectedBlocks() }
+        action(L("Nach oben"), "arrow.up", "⇧⌘↑") { model.moveSelectedBlocks(by: -1) }
+        action(L("Nach unten"), "arrow.down", "⇧⌘↓") { model.moveSelectedBlocks(by: 1) }
+        action(L("Löschen"), "trash", "⌫") { model.deleteSelectedBlocks() }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if canConvert {
+            Menu {
+                ForEach(BlockKind.allCases.filter { $0.hasText && $0 != .image }, id: \.self) { kind in
+                    Button(kind.label, systemImage: kind.symbol) { perform { model.setKind(kind, block: block.id, of: pageID) } }
+                }
+            } label: { row(L("Umwandeln in"), "arrow.triangle.2.circlepath", hasSubmenu: true) }
+            .menuStyle(.button).buttonStyle(HoverButtonStyle(padding: 0)).menuIndicator(.hidden)
+            ColorMenu(
+                onText: { color in perform { model.setColor(color, block: block.id, of: pageID) } },
+                onBackground: { color in perform { model.setBackground(color, block: block.id, of: pageID) } }
+            ) { row(L("Farbe"), "paintbrush", hasSubmenu: true) }
+            Divider().padding(.vertical, 4)
+        }
+        if block.kind == .file, block.asset != nil {
+            action(L("Vorschau"), "eye", "") { Task { await model.previewFile(block) } }
+            action(L("Sichern unter …"), "square.and.arrow.down", "") { Panels.saveFile(block, from: model) }
+            Divider().padding(.vertical, 4)
+        }
+        if let table = block.table {
+            action(table.hasHeaderRow ? L("Kopfzeile ausschalten") : L("Kopfzeile einschalten"), "rectangle.topthird.inset.filled", "") {
+                model.editTable(block.id, of: pageID) { $0.hasHeaderRow.toggle(); return nil }
+            }
+            action(table.hasHeaderColumn ? L("Kopfspalte ausschalten") : L("Kopfspalte einschalten"), "rectangle.leadingthird.inset.filled", "") {
+                model.editTable(block.id, of: pageID) { $0.hasHeaderColumn.toggle(); return nil }
+            }
+            Divider().padding(.vertical, 4)
+        }
+        if block.kind != .page {
+            action(L("Duplizieren"), "plus.square.on.square", "⌘D") { model.duplicateBlock(block.id, of: pageID) }
+        }
+        action(L("Nach oben"), "arrow.up", "⇧⌘↑") { model.moveBlock(block.id, by: -1, of: pageID) }
+        action(L("Nach unten"), "arrow.down", "⇧⌘↓") { model.moveBlock(block.id, by: 1, of: pageID) }
+        action(block.kind == .page ? L("Verweis entfernen") : L("Löschen"), "trash", "") {
+            model.removeBlock(block.id, of: pageID)
+        }
     }
 
     private func perform(_ action: () -> Void) {
@@ -536,7 +568,7 @@ private struct BlockDropDelegate: DropDelegate {
         }
         guard case .block(let source) = model.dragged else { return false }
         model.dragged = nil
-        return model.moveBlock(source, target, blockID, of: pageID)
+        return model.dropBlock(source, target, blockID, of: pageID)
     }
 }
 

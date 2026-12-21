@@ -230,6 +230,58 @@ struct PageEditingTests {
         #expect(caret == BlockCaret(blockID: page.blocks[2].id, utf16Offset: 1))
     }
 
+    /// Blöcke aus Einrückung und Text, etwa "1b".
+    private func outline(_ entries: String...) -> Page {
+        Page(blocks: entries.map { Block(kind: .bulleted, text: String($0.dropFirst()), indent: Int(String($0.first!))!) })
+    }
+    private func outline(of blocks: [Block]) -> [String] { blocks.map { "\($0.indent)\($0.text)" } }
+
+    @Test func rangeIncludesSubtreesOfBothEnds() {
+        let page = outline("0a", "1b", "2c", "0d", "1e", "0f")
+        func range(_ first: Int, _ last: Int) -> Range<Int>? { page.blockRange(from: page.blocks[first].id, to: page.blocks[last].id) }
+        #expect(range(0, 0) == 0..<3 && range(1, 1) == 1..<3 && range(2, 3) == 2..<5)
+        #expect(range(3, 0) == 0..<5 && range(5, 5) == 5..<6)
+        #expect(page.blockRange(from: UUID(), to: page.blocks[0].id) == nil)
+        #expect(outline(of: page.excerpt(1..<3)) == ["0b", "1c"])
+        // Beginnt der Bereich tiefer als er weitergeht, rückt nur der Anfang nach links.
+        #expect(outline(of: page.excerpt(2..<5)) == ["0c", "0d", "1e"])
+    }
+
+    @Test func severalBlocksMoveTogether() {
+        var page = outline("0a", "0b", "1c", "0d", "0e")
+        page.moveBlocks(1..<4, by: 1)
+        #expect(outline(of: page.blocks) == ["0a", "0e", "0b", "1c", "0d"])
+        #expect(page.moveBlocks(2..<5, by: 1) == false)
+        page.moveBlocks(2..<5, by: -1)
+        #expect(outline(of: page.blocks) == ["0a", "0b", "1c", "0d", "0e"])
+        #expect(page.moveBlocks(1..<4, .after, page.blocks[2].id) == false)
+        page.moveBlocks(3..<5, .before, page.blocks[2].id)
+        #expect(outline(of: page.blocks) == ["0a", "0b", "1d", "1e", "1c"])
+    }
+
+    @Test func severalBlocksIndentDuplicateAndDisappear() {
+        var page = outline("0a", "0b", "1c", "0d")
+        #expect(page.indentBlocks(0..<2) == false)
+        page.indentBlocks(1..<4)
+        #expect(outline(of: page.blocks) == ["0a", "1b", "2c", "1d"])
+        page.outdentBlocks(1..<4)
+        #expect(outline(of: page.blocks) == ["0a", "0b", "1c", "0d"] && page.outdentBlocks(3..<4) == false)
+        #expect(page.duplicateBlocks(1..<3) == 3..<5)
+        #expect(outline(of: page.blocks) == ["0a", "0b", "1c", "0b", "1c", "0d"] && Set(page.blocks.map(\.id)).count == 6)
+        page.removeBlocks(1..<5)
+        #expect(outline(of: page.blocks) == ["0a", "0d"])
+        #expect(page.insertBlocks([Block(text: "x"), Block(text: "y", indent: 1)], after: 0..<1) == 1..<3)
+        #expect(outline(of: page.blocks) == ["0a", "0x", "1y", "0d"])
+        page.removeBlocks(0..<4)
+        #expect(page.blocks.count == 1 && page.blocks[0].text.isEmpty)
+    }
+
+    @Test func blocksExportWithoutHeading() {
+        let bold = Block(kind: .bulleted, text: "fett", marks: [TextMark(start: 0, length: 4, style: .bold)])
+        #expect(MarkdownExporter.markdown(for: [bold, Block(kind: .bulleted, text: "b", indent: 1), Block(text: "Ende")])
+            == "- **fett**\n    - b\n\nEnde")
+    }
+
     @Test func duplicateGetsNewIDs() {
         var page = nested
         _ = page.duplicateBlock(page.blocks[0].id)

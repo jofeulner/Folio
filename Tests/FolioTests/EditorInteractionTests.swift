@@ -13,6 +13,8 @@ final class EditorInteractionTests {
 
     init() async throws {
         _ = NSApplication.shared
+        BlockClipboard.pasteboard = NSPasteboard(name: .init("FolioTests"))
+        BlockClipboard.pasteboard.clearContents()
         let workspace = folder.appending(path: "Workspace")
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         window = NSWindow(
@@ -248,6 +250,201 @@ final class EditorInteractionTests {
         let before = NSApp.windows.count
         try await click(point)
         #expect(NSApp.windows.count > before)
+    }
+
+    /// Seite mit fünf Blöcken, der zweite hat einen Unterblock und fetten Text.
+    private func makeNote() async throws -> (id: UUID, blocks: [Block]) {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let blocks = [
+            Block(text: "Eins"),
+            Block(kind: .bulleted, text: "Zwei fett", marks: [TextMark(start: 5, length: 4, style: .bold)]),
+            Block(kind: .bulleted, text: "Drei", indent: 1),
+            Block(kind: .divider), Block(kind: .task, text: "Vier"),
+        ]
+        model.mutate(id, .untracked) { $0.title = "Notiz"; $0.blocks = blocks }
+        try await settle()
+        return (id, blocks)
+    }
+
+    private func textView(_ text: String) throws -> GrowingTextView {
+        func find(_ view: NSView) -> GrowingTextView? {
+            if let field = view as? GrowingTextView, field.string == text { return field }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return try #require(window.contentView.flatMap(find))
+    }
+
+    private var pressed: NSView?
+
+    /// Stellt Mausereignisse selbst zu. Den ersten Klick in ein inaktives Fenster verwirft macOS.
+    private func mouse(_ type: NSEvent.EventType, _ point: NSPoint, _ flags: NSEvent.ModifierFlags = []) async throws {
+        let event = try #require(NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        switch type {
+        case .leftMouseDown:
+            pressed = window.contentView?.superview?.hitTest(point)
+            pressed?.mouseDown(with: event)
+        case .leftMouseDragged: pressed?.mouseDragged(with: event)
+        default: pressed?.mouseUp(with: event)
+        }
+        try await settle()
+    }
+
+    private func selectedTexts() -> [String] {
+        guard let page = model.selectedPageID.flatMap(model.page), let range = model.selectedRange(in: page) else { return [] }
+        return page.blocks[range].map(\.text)
+    }
+
+    @Test func draggingAcrossBlocksSelectsThem() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        _ = try await makeNote()
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        try await settle()
+        let first = try textView("Eins"), last = try textView("Vier")
+        let start = first.convert(NSPoint(x: 2, y: 8), to: nil)
+        try await mouse(.leftMouseDown, start)
+        #expect(window.firstResponder === first && model.blockSelection == nil)
+        // Im selben Block wird Text markiert.
+        try await mouse(.leftMouseDragged, NSPoint(x: start.x + 200, y: start.y))
+        #expect(first.selectedRange().length == 4 && model.blockSelection == nil)
+        try await mouse(.leftMouseDragged, last.convert(NSPoint(x: 20, y: 8), to: nil))
+        #expect(selectedTexts() == ["Eins", "Zwei fett", "Drei", "", "Vier"])
+        #expect(window.firstResponder is BlockSelectionKeys.KeyView && first.selectedRange().length == 0)
+        // Zurück im ersten Block markiert die Maus wieder Text, danach erneut Blöcke.
+        try await mouse(.leftMouseDragged, NSPoint(x: start.x + 200, y: start.y))
+        #expect(model.blockSelection == nil && first.selectedRange().length == 4)
+        let second = try textView("Zwei fett")
+        try await mouse(.leftMouseDragged, second.convert(NSPoint(x: 20, y: 8), to: nil))
+        try await mouse(.leftMouseUp, second.convert(NSPoint(x: 20, y: 8), to: nil))
+        #expect(selectedTexts() == ["Eins", "Zwei fett", "Drei"] && window.firstResponder is BlockSelectionKeys.KeyView)
+        try snapshot("selection")
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await settle()
+        try snapshot("selection-dark")
+
+        // ⇧Klick erweitert, ein einfacher Klick führt zurück in den Text.
+        let end = last.convert(NSPoint(x: 5, y: 8), to: nil)
+        try await mouse(.leftMouseDown, end, .shift)
+        try await mouse(.leftMouseUp, end, .shift)
+        #expect(selectedTexts().count == 5)
+        try await mouse(.leftMouseDown, end)
+        try await mouse(.leftMouseUp, end)
+        #expect(model.blockSelection == nil && window.firstResponder === last)
+
+        // Neben dem Text beginnt das Ziehen gleich mit ganzen Blöcken.
+        let margin = NSPoint(x: end.x + 0, y: second.convert(NSPoint(x: 0, y: 8), to: nil).y)
+        let edge = NSPoint(x: first.convert(first.bounds, to: nil).maxX + 30, y: margin.y)
+        try await mouse(.leftMouseDown, edge)
+        try await mouse(.leftMouseDragged, NSPoint(x: edge.x, y: edge.y - 5))
+        #expect(selectedTexts() == ["Zwei fett", "Drei"])
+        try await mouse(.leftMouseUp, edge)
+        window.orderOut(nil)
+    }
+
+    @Test func keyboardSelectsAndEditsBlocks() async throws {
+        let (id, blocks) = try await makeNote()
+        func texts() -> [String] { model.page(id)?.blocks.map(\.text) ?? [] }
+        func keys(_ selector: Selector) async throws {
+            try #require(window.firstResponder as? BlockSelectionKeys.KeyView).doCommand(by: selector)
+            try await settle()
+        }
+        model.focusBlock(blocks[0].id, of: id, at: 4)
+        try await settle()
+        try await press(#selector(NSResponder.moveDownAndModifySelection(_:)))
+        #expect(selectedTexts() == ["Eins", "Zwei fett", "Drei"])
+        try await keys(#selector(NSResponder.moveDownAndModifySelection(_:)))
+        #expect(selectedTexts().count == 4)
+        try await keys(#selector(NSResponder.moveUpAndModifySelection(_:)))
+        #expect(selectedTexts() == ["Eins", "Zwei fett", "Drei"])
+
+        let view = try #require(window.firstResponder as? BlockSelectionKeys.KeyView)
+        view.copy(nil)
+        #expect(BlockClipboard.pasteboard.string(forType: .string) == "Eins\n\n- Zwei **fett**\n    - Drei")
+        try await keys(#selector(NSResponder.deleteBackward(_:)))
+        #expect(texts() == ["", "Vier"] && model.blockSelection == nil)
+        #expect(try focusedView().string == "Vier")
+        model.undo()
+        try await settle()
+        #expect(model.page(id)?.blocks == blocks)
+
+        // Einfügen im Text behält Formatierung und Einrückung.
+        model.focusBlock(blocks[4].id, of: id, at: 4)
+        try await settle()
+        try focusedView().paste(nil)
+        try await settle()
+        let pasted = try #require(model.page(id)?.blocks)
+        #expect(pasted.map(\.text) == ["Eins", "Zwei fett", "Drei", "", "Vier", "Eins", "Zwei fett", "Drei"])
+        #expect(pasted[6].content == blocks[1].content && pasted[7].indent == 1 && Set(pasted.map(\.id)).count == 8)
+        model.undo()
+        try await settle()
+
+        // Esc markiert den Block, ⌘A im leeren oder ganz markierten Text alle.
+        model.focusBlock(blocks[4].id, of: id, at: 1)
+        try await settle()
+        try await press(#selector(NSResponder.cancelOperation(_:)))
+        #expect(selectedTexts() == ["Vier"])
+        try await keys(#selector(NSResponder.moveUp(_:)))
+        #expect(selectedTexts() == [""])
+        try await keys(#selector(NSResponder.moveDown(_:)))
+        try await keys(#selector(NSResponder.insertNewline(_:)))
+        #expect(try focusedView().string == "Vier" && model.blockSelection == nil)
+        try focusedView().selectAll(nil)
+        #expect(try focusedView().selectedRange().length == 4 && model.blockSelection == nil)
+        try focusedView().selectAll(nil)
+        try await settle()
+        #expect(selectedTexts().count == 5)
+        model.selectBlocks(from: blocks[1].id, to: blocks[1].id, of: id)
+        model.moveSelectedBlocks(by: -1)
+        try await settle()
+        #expect(texts() == ["Zwei fett", "Drei", "Eins", "", "Vier"] && selectedTexts() == ["Zwei fett", "Drei"])
+        model.duplicateSelectedBlocks()
+        #expect(texts() == ["Zwei fett", "Drei", "Zwei fett", "Drei", "Eins", "", "Vier"])
+        #expect(model.dropBlock(model.page(id)!.blocks[2].id, .after, blocks[4].id, of: id))
+        #expect(texts() == ["Zwei fett", "Drei", "Eins", "", "Vier", "Zwei fett", "Drei"])
+    }
+
+    @Test func multilineTextKeepsNativeSelection() async throws {
+        let (id, blocks) = try await makeNote()
+        model.mutate(id, .untracked) { $0.blocks[0].text = "a\nb\nc" }
+        model.focusBlock(blocks[0].id, of: id, at: 5)
+        try await settle()
+        // Nach oben markieren und zurück darf nicht in ganze Blöcke springen.
+        for _ in 0..<2 { try await press(#selector(NSResponder.moveUpAndModifySelection(_:))) }
+        #expect(try focusedView().selectedRange().length >= 4 && model.blockSelection == nil)
+        try await press(#selector(NSResponder.moveDownAndModifySelection(_:)))
+        #expect(model.blockSelection == nil)
+    }
+
+    @Test func copiedTextKeepsFormatting() async throws {
+        let (id, blocks) = try await makeNote()
+        model.focusBlock(blocks[1].id, of: id, at: 0)
+        try await settle()
+        try focusedView().setSelectedRange(NSRange(location: 3, length: 6))
+        try focusedView().copy(nil)
+        #expect(BlockClipboard.pasteboard.string(forType: .string) == "i fett")
+        model.focusBlock(blocks[0].id, of: id, at: 4)
+        try await settle()
+        try focusedView().paste(nil)
+        try await settle()
+        #expect(model.page(id)?.blocks[0].content == RichText("Einsi fett", marks: [TextMark(start: 6, length: 4, style: .bold)]))
+        // Im Titel bleibt nur der Text.
+        model.focusTitle(of: id)
+        try await settle()
+        try focusedView().paste(nil)
+        try await settle()
+        #expect(model.page(id)?.title == "Notizi fett")
+    }
+
+    @Test func blocksFromOtherWorkspaceComeWithoutFiles() throws {
+        var image = Block(kind: .image); image.asset = "x.png"
+        #expect(model.blocks(from: BlockClipboard(workspaceID: model.workspaceID, blocks: [image]))[0].asset == "x.png")
+        #expect(model.errorMessage == nil)
+        #expect(model.blocks(from: BlockClipboard(workspaceID: UUID(), blocks: [image]))[0].asset == nil)
+        #expect(model.errorMessage != nil)
     }
 
     @Test func clickInSidebarOpensPage() async throws {

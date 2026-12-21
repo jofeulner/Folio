@@ -23,6 +23,9 @@ enum EditorCommand: Equatable {
     case toggleChecked
     case toggleStyle(TextStyle, NSRange)
     case setLink(String, NSRange)
+    /// Vom Text zu ganzen Blöcken wechseln, mit dem Nachbarn darüber (-1) oder darunter (1).
+    case extendSelection(by: Int)
+    case selectAllBlocks
 }
 
 /// Markierter Text, zu dem die Formatleiste gehört.
@@ -32,6 +35,15 @@ struct TextSelection: Equatable {
     let range: NSRange
     /// Lage im Textfeld des Blocks.
     let rect: CGRect
+}
+
+/// Markierte Blöcke, alles zwischen zwei Enden samt Unterblöcken.
+struct BlockSelection: Equatable {
+    var pageID: UUID
+    var anchor: UUID
+    var head: UUID
+    /// Unterscheidet eine neue Markierung von einer geänderten.
+    let serial: Int
 }
 
 struct CellEdit: Equatable {
@@ -176,6 +188,12 @@ final class WorkspaceModel {
     /// Ziel zu den Seiten, die darauf verweisen.
     private(set) var linkSources: [UUID: Set<UUID>] = [:]
     private(set) var textSelection: TextSelection?
+    var blockSelection: BlockSelection?
+    @ObservationIgnored var selectionSerial = 0
+    /// Lage der Blockzeilen auf dem Bildschirm, für das Markieren mit der Maus.
+    @ObservationIgnored let blockRows = BlockRowRegistry()
+    /// Kennung des Ordners. Bilder und Dateien gibt es nur in ihrem eigenen.
+    private(set) var workspaceID: UUID?
     var linkRequest: LinkRequest?
     var isSidebarVisible = true
     @ObservationIgnored var dragged: DraggedItem?
@@ -251,6 +269,7 @@ final class WorkspaceModel {
             expandedPages = []
             clearSelection()
             workspaceWarning = nil
+            workspaceID = snapshot.workspaceID
             apply(snapshot)
             phase = .ready
         } catch {
@@ -344,6 +363,7 @@ final class WorkspaceModel {
         slashMenu = nil
         mentionMenu = nil
         textSelection = nil
+        blockSelection = nil
         linkRequest = nil
         reverseOffer = nil
     }
@@ -904,6 +924,7 @@ final class WorkspaceModel {
     }
 
     private func handle(_ command: EditorCommand, block blockID: UUID, page: Page) -> Bool {
+        if startBlockSelection(command, at: blockID, of: page) { return true }
         if let table = page.tableBlock(containing: blockID) { return handle(command, cell: blockID, in: table, page: page) }
         let id = page.id
         switch command {
@@ -926,14 +947,7 @@ final class WorkspaceModel {
                   let next = Self.firstField(in: visible[(index + 1)...]) else { return false }
             focus(next, of: id, at: 0)
         case .indent:
-            mutate(id) { page in
-                guard page.indent(blockID), let index = page.index(of: blockID) else { return }
-                // In einem zugeklappten Toggle wäre der Block sonst plötzlich unsichtbar.
-                for position in page.blocks[..<index].indices
-                where page.blocks[position].isCollapsed && page.subtree(at: position).contains(index) {
-                    page.blocks[position].isCollapsed = false
-                }
-            }
+            mutate(id) { $0.indent(blockID) }
         case .outdent: mutate(id) { $0.outdent(blockID) }
         case .moveBlock(let step): moveBlock(blockID, by: step, of: id)
         case .duplicate: duplicateBlock(blockID, of: id)
@@ -942,7 +956,7 @@ final class WorkspaceModel {
             toggleTask(blockID, of: id)
         case .toggleStyle(let style, let range): toggleStyle(style, in: range, block: blockID, of: id)
         case .setLink(let address, let range): setStyle(.link, value: address, in: range, block: blockID, of: id)
-        case .moveUp, .moveDown, .cancel: return false
+        case .moveUp, .moveDown, .cancel, .extendSelection, .selectAllBlocks: return false
         }
         return true
     }
@@ -960,7 +974,7 @@ final class WorkspaceModel {
     }
 
     /// Nach einem Konflikt kann eine Eingabe noch die ID des Originals tragen.
-    private func target(for id: UUID) -> UUID {
+    func target(for id: UUID) -> UUID {
         guard id != selectedPageID, let selectedPageID,
               conflicts.contains(where: { $0.originalID == id && $0.copyID == selectedPageID })
         else { return id }
@@ -1083,6 +1097,7 @@ final class WorkspaceModel {
         pages[id] = current.map(PageState.init)
         conflicts.append(ConflictNote(originalID: id, copyID: copyID))
         if selectedPageID == id { selectedPageID = copyID }
+        if blockSelection?.pageID == id { blockSelection?.pageID = copyID }
         if let request = focusRequest, request.pageID == id {
             focus(request.field, of: copyID, at: request.utf16Offset)
         }

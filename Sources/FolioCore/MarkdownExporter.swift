@@ -11,6 +11,18 @@ public enum MarkdownExporter {
         for (index, property) in properties.enumerated() {
             output += (index == 0 ? "\n\n" : "\n") + "- **\(singleLine(property.name)):** \(singleLine(property.text))"
         }
+        return output + body(page, untitled: untitled, assetFolder: assetFolder, pageTitle: pageTitle) + "\n"
+    }
+
+    /// Nur Blöcke, etwa für die Zwischenablage.
+    public static func markdown(
+        for blocks: [Block], untitled: String = "Ohne Titel", pageTitle: (UUID) -> String? = { _ in nil }
+    ) -> String {
+        String(body(Page(blocks: blocks), untitled: untitled, assetFolder: "Assets", pageTitle: pageTitle).drop { $0 == "\n" })
+    }
+
+    private static func body(_ page: Page, untitled: String, assetFolder: String, pageTitle: (UUID) -> String?) -> String {
+        var output = ""
         let numbers = page.listNumbers
         var previousWasList = false
         var ancestors: [Block] = []
@@ -44,7 +56,7 @@ public enum MarkdownExporter {
             output += (previousWasList && block.kind.isList ? "\n" : "\n\n") + padding + line
             previousWasList = block.kind.isList
         }
-        return output + "\n"
+        return output
     }
 
     /// Eine Ansicht als Tabelle, mit ihren Filtern, ihrer Sortierung und ihren sichtbaren Spalten.

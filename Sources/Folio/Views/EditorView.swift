@@ -8,6 +8,7 @@ struct EditorView: View {
 
     var body: some View {
         let numbers = page.listNumbers
+        let selected = model.selectedBlockIDs(in: page)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageCoverView(pageID: page.id, cover: page.cover)
@@ -23,7 +24,7 @@ struct EditorView: View {
                     }
                     .padding(.horizontal, Theme.gutter)
                     ForEach(page.visibleBlocks) { block in
-                        BlockRow(pageID: page.id, block: block, number: numbers[block.id])
+                        BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id))
                     }
                     Button { model.focusEnd(of: page.id) } label: {
                         Color.clear.frame(height: 260).contentShape(.rect)
@@ -42,6 +43,7 @@ struct EditorView: View {
                 if let anchor { EditorPopup(anchor: proxy[anchor], size: proxy.size) }
             }
         }
+        .background { BlockSelectionKeys(selection: selected.isEmpty ? nil : model.blockSelection, count: selected.count).accessibilityHidden(true) }
         .background(.theme(Theme.page))
         .onChange(of: page.id) { _, id in
             // Beim Wechsel in eine Konfliktkopie wird weitergeschrieben, die Stelle bleibt.

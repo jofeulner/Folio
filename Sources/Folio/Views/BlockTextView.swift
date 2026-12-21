@@ -126,6 +126,16 @@ struct BlockTextView: NSViewRepresentable {
     /// Im Finder kopierte Dateien.
     var onPasteFiles: (([URL]) -> Void)?
     var onPasteImage: ((Data) -> Void)?
+    /// In Folio kopierte Blöcke an der Cursorposition.
+    var onPasteBlocks: ((BlockClipboard, Int) -> Void)?
+    /// Block oder Zelle, zu der das Feld gehört. Nur damit lassen sich ganze Blöcke markieren.
+    var blockID: UUID?
+    /// Ziehen bis zu diesem Punkt im Fenster. Liefert true, sobald ganze Blöcke markiert sind.
+    var onDragSelect: ((NSPoint, NSWindow) -> Bool)?
+    /// ⇧Klick, ausgehend vom Feld mit dieser ID.
+    var onShiftClick: (UUID?) -> Bool = { _ in false }
+    /// Ergänzt die Zwischenablage um die Formatierung des kopierten Texts.
+    var onCopy: (RichText) -> Void = { _ in }
     var onOpenPage: (UUID) -> Void = { _ in }
 
     private var renderer: TextRenderer {
@@ -157,6 +167,11 @@ struct BlockTextView: NSViewRepresentable {
         view.onPasteCells = onPasteCells
         view.onPasteFiles = onPasteFiles
         view.onPasteImage = onPasteImage
+        view.onPasteBlocks = onPasteBlocks
+        view.blockID = blockID
+        view.onDragSelect = onDragSelect
+        view.onShiftClick = onShiftClick
+        view.onCopy = onCopy
         if let focus { view.requestFocus(focus) }
     }
 
@@ -222,7 +237,12 @@ struct BlockTextView: NSViewRepresentable {
         func textView(_ view: NSTextView, doCommandBy selector: Selector) -> Bool {
             guard let view = view as? GrowingTextView, !view.hasMarkedText() else { return false }
             let isShift = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
+            if view.selectedRange().length == 0 { view.selectionAnchor = view.selectedRange().location }
             switch selector {
+            case #selector(NSResponder.moveUpAndModifySelection(_:)):
+                return view.isSelectionAtEdge(-1) && parent.onCommand(.extendSelection(by: -1))
+            case #selector(NSResponder.moveDownAndModifySelection(_:)):
+                return view.isSelectionAtEdge(1) && parent.onCommand(.extendSelection(by: 1))
             case #selector(NSResponder.insertNewline(_:)):
                 // Im Codeblock umgekehrt: Return bricht um, ⇧Return verlässt den Block.
                 if parent.style != .title, isShift != (parent.style == .code) {
@@ -265,6 +285,17 @@ final class GrowingTextView: NSTextView {
     var onPasteCells: (String) -> Bool = { _ in false }
     var onPasteFiles: (([URL]) -> Void)?
     var onPasteImage: ((Data) -> Void)?
+    var onPasteBlocks: ((BlockClipboard, Int) -> Void)?
+    var blockID: UUID?
+    var onDragSelect: ((NSPoint, NSWindow) -> Bool)?
+    var onShiftClick: (UUID?) -> Bool = { _ in false }
+    var onCopy: (RichText) -> Void = { _ in }
+    /// Festes Ende der Markierung.
+    var selectionAnchor = 0
+    private var isDragSelecting = false
+    /// Verweis unter der gedrückten Maustaste. Loslassen öffnet ihn, Ziehen markiert.
+    private var pressedLink: (link: Any, index: Int, start: NSPoint)?
+    private let drag = SelectionDrag()
     private(set) var renderer = TextRenderer(style: .body)
     private var pendingFocus: FocusRequest?
 
@@ -496,10 +527,114 @@ final class GrowingTextView: NSTextView {
         return resigned
     }
 
-    // MARK: Einfügen und Zeichnen
+    // MARK: Markieren
+
+    /// Ob ⇧↑ oder ⇧↓ im Text nichts mehr dazunehmen kann.
+    func isSelectionAtEdge(_ step: Int) -> Bool {
+        let range = selectedRange()
+        if step < 0 { return range.location == 0 && (range.length == 0 || selectionAnchor != 0) }
+        let length = (string as NSString).length
+        return range.upperBound == length && (range.length == 0 || selectionAnchor != length)
+    }
+
+    /// Ist der Text schon ganz markiert, folgen alle Blöcke.
+    override func selectAll(_ sender: Any?) {
+        if selectedRange().length == (string as NSString).length, onCommand(.selectAllBlocks) { return }
+        super.selectAll(sender)
+    }
+
+    /// Den einfachen Klick führt Folio selbst, weil NSTextView beim Ziehen an seinem Rand endet.
+    override func mouseDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if flags == .shift, window?.firstResponder !== self,
+           onShiftClick((window?.firstResponder as? GrowingTextView)?.blockID) { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let index = characterIndexForInsertion(at: point)
+        let link = link(at: point)
+        // Markierten Text lässt AppKit ziehen, ein Verweis darin öffnet sich trotzdem.
+        guard onDragSelect != nil, event.clickCount == 1, flags.isEmpty, !hasMarkedText(),
+              link != nil || !NSLocationInRange(index, selectedRange()) else { return super.mouseDown(with: event) }
+        selectionAnchor = index
+        isDragSelecting = true
+        pressedLink = link.map { ($0.link, $0.index, event.locationInWindow) }
+        guard pressedLink == nil else { return }
+        window?.makeFirstResponder(self)
+        setSelectedRange(NSRange(location: index, length: 0))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard isDragSelecting else { return super.mouseDragged(with: event) }
+        if let start = pressedLink?.start {
+            guard hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 else { return }
+            pressedLink = nil
+            window?.makeFirstResponder(self)
+        }
+        drag.update(self, event) { [weak self] in self?.dragSelection(to: $0) }
+    }
+
+    private func dragSelection(to point: NSPoint) {
+        guard let window, let onDragSelect else { return }
+        if onDragSelect(point, window) { return setSelectedRange(NSRange(location: selectionAnchor, length: 0)) }
+        // Zurück im Ausgangsblock wird wieder Text markiert.
+        if window.firstResponder !== self { window.makeFirstResponder(self) }
+        let index = characterIndexForInsertion(at: convert(point, from: nil))
+        let start = min(selectionAnchor, (string as NSString).length)
+        setSelectedRange(NSRange(location: min(start, index), length: abs(index - start)), affinity: .downstream, stillSelecting: true)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard isDragSelecting else { return super.mouseUp(with: event) }
+        isDragSelecting = false
+        drag.stop()
+        if let pressedLink {
+            self.pressedLink = nil
+            _ = delegate?.textView?(self, clickedOnLink: pressedLink.link, at: pressedLink.index)
+            return
+        }
+        setSelectedRange(selectedRange())
+    }
+
+    private func link(at point: NSPoint) -> (link: Any, index: Int)? {
+        guard let layoutManager, let textContainer, let textStorage, textStorage.length > 0 else { return nil }
+        let glyph = layoutManager.glyphIndex(for: point, in: textContainer)
+        guard layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer).contains(point) else { return nil }
+        let index = layoutManager.characterIndexForGlyph(at: glyph)
+        return textStorage.attribute(.link, at: index, effectiveRange: nil).map { ($0, index) }
+    }
+
+    // MARK: Kopieren, Einfügen und Zeichnen
+
+    override func copy(_ sender: Any?) {
+        guard selectedRange().length > 0 else { return }
+        writeSelection(to: BlockClipboard.pasteboard, types: writablePasteboardTypes)
+        onCopy(content.slice(selectedRange().lowerBound..<selectedRange().upperBound))
+    }
+
+    override func cut(_ sender: Any?) {
+        guard selectedRange().length > 0 else { return }
+        copy(sender)
+        insertText("", replacementRange: selectedRange())
+    }
+
+    /// Liefert false, wenn der Inhalt nicht aus Folio stammt oder hier nur als reiner Text passt.
+    private func pasteFromFolio() -> Bool {
+        guard renderer.style != .title, renderer.style != .code, let clipboard = BlockClipboard.read() else { return false }
+        if clipboard.isInline {
+            let content = clipboard.blocks[0].content
+            // Eine Adresse über markiertem Text wird zum Link.
+            if selectedRange().length > 0, LinkAddress.url(content.text) != nil { return false }
+            insertText(renderer.render(content), replacementRange: selectedRange())
+            return true
+        }
+        guard let onPasteBlocks else { return false }
+        if selectedRange().length > 0 { insertText("", replacementRange: selectedRange()) }
+        onPasteBlocks(clipboard, selectedRange().location)
+        return true
+    }
 
     override func paste(_ sender: Any?) {
-        let pasteboard = NSPasteboard.general
+        if pasteFromFolio() { return }
+        let pasteboard = BlockClipboard.pasteboard
         if let onPasteFiles, let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             return onPasteFiles(urls)
         }

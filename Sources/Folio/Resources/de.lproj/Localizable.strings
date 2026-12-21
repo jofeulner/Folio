@@ -55,11 +55,13 @@
 "Bild auswählen" = "Bild auswählen";
 "Bild auswählen …" = "Bild auswählen …";
 "Bilder" = "Bilder";
+"Bilder und Dateien liegen in einem anderen Ordner und wurden nicht mitkopiert. Ihre Blöcke sind leer eingefügt." = "Bilder und Dateien liegen in einem anderen Ordner und wurden nicht mitkopiert. Ihre Blöcke sind leer eingefügt.";
 "Bildunterschrift" = "Bildunterschrift";
 "Blau" = "Blau";
 "Block darunter einfügen" = "Block darunter einfügen";
 "Blockaktionen" = "Blockaktionen";
 "Blockauswahl" = "Blockauswahl";
+"Blöcke: %@" = "Blöcke: %@";
 "Board" = "Board";
 "Braun" = "Braun";
 "Code" = "Code";
@@ -204,6 +206,7 @@
 "Kopfspalte einschalten" = "Kopfspalte einschalten";
 "Kopfzeile ausschalten" = "Kopfzeile ausschalten";
 "Kopfzeile einschalten" = "Kopfzeile einschalten";
+"Kopieren" = "Kopieren";
 "Kursiv" = "Kursiv";
 "Laden" = "Laden";
 "Leer" = "Leer";
@@ -216,6 +219,7 @@
 "Liste mit Nummern" = "Liste mit Nummern";
 "Lokal gespeichert" = "Lokal gespeichert";
 "Löschen" = "Löschen";
+"Markierte Blöcke: %@" = "Markierte Blöcke: %@";
 "Mehrfachauswahl" = "Mehrfachauswahl";
 "Mittlere Abschnittsüberschrift" = "Mittlere Abschnittsüberschrift";
 "nach" = "nach";

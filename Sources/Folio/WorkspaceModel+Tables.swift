@@ -68,7 +68,7 @@ extension WorkspaceModel {
         case .duplicate: duplicateBlock(block.id, of: id)
         case .toggleStyle(let style, let range): toggleStyle(style, in: range, block: cellID, of: id)
         case .setLink(let address, let range): setStyle(.link, value: address, in: range, block: cellID, of: id)
-        case .deleteBackwardAtStart, .toggleChecked, .moveUp, .moveDown, .cancel: return false
+        case .deleteBackwardAtStart, .toggleChecked, .moveUp, .moveDown, .cancel, .extendSelection, .selectAllBlocks: return false
         }
         return true
     }

@@ -36,7 +36,7 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
   - Test: `swift test --filter ImportTests`, `swift test --filter ImportModelTests`, `swift test --filter EditorInteractionTests`
   - Messung (Debug-Build): 1.000 Seiten lesen 1,8 s, schreiben 1,3 s
   - Offen, von Hand: Dateiauswahl, Hinweisliste, Abbrechen im Dialog, **ein echter Notion-Export**. Der Aufbau ist nur mit künstlichen Dateien geprüft.
-- [ ] L · Ausbau, in dieser Reihenfolge
+- [x] L · Ausbau, in dieser Reihenfolge
   - [x] Tabelle im Text ([Entwurf](docs/superpowers/specs/2026-12-21-text-table-design.md))
     - Test: `swift test --filter TextTableTests` und `swift test --filter EditorInteractionTests`
     - Offen, von Hand: Menüs an Zeile und Spalte, Einfügen aus Numbers oder Excel, breite Tabellen waagerecht scrollen, VoiceOver
@@ -46,7 +46,10 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
   - [x] Kalenderansicht für Datenbanken ([Entwurf](docs/superpowers/specs/2026-12-21-calendar-design.md))
     - Test: `swift test --filter DatabaseTests`, `swift test --filter DatabaseModelTests`, `swift test --filter EditorInteractionTests`
     - Offen, von Hand: Einträge auf einen anderen Tag ziehen, aus der Liste „Ohne Datum“ und zurück, Datumsspalte wählen, VoiceOver
-  - [ ] Markieren über mehrere Blöcke
+  - [x] Markieren über mehrere Blöcke ([Entwurf](docs/superpowers/specs/2026-12-21-block-selection-design.md))
+    - Test: `swift test --filter PageLogicTests`, `swift test --filter EditorInteractionTests`
+    - Offen, von Hand: Ziehen mit echter Maus samt Rollen am Seitenrand, markierte Blöcke am Griff ziehen, Doppelklick und Markieren im Text, Einfügen in andere Programme, VoiceOver
+- [ ] M · Absichern: wachsende Sicherungen, ungenutzte Dateien in Assets, sehr lange Seiten, VoiceOver
 
 ## Letzter geprüfter Stand
 21.12.2026, macOS 27.3, Xcode 27.3, Swift 6.4.4: `swift build` und `swift test` ohne Fehler. App-Start mit synthetischem Testordner geprüft, eine v1-Seite blieb beim Öffnen unverändert.
@@ -54,6 +57,6 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
 ## Nächste Schritte
 1. Offene Handprüfungen aus Etappe H, dazu Tests 1 und 2 aus docs/TESTING.md auf einem Mac.
 2. Etappe G: Tests 3 und 4 aus docs/TESTING.md auf zwei Macs mit einem Testordner in iCloud Drive. Beide Macs brauchen dieselbe Folio-Version (Format v7). Bei Textverlust Release blockieren.
-3. Import mit einem echten Notion-Export prüfen. Etappe L mit dem Markieren über mehrere Blöcke abschließen.
-4. Später: Umgang mit wachsenden Sicherungen und ungenutzten Dateien, Verhalten bei sehr langen Seiten messen.
+3. Import mit einem echten Notion-Export prüfen.
+4. Etappe M: Umgang mit wachsenden Sicherungen und ungenutzten Dateien, Verhalten bei sehr langen Seiten messen.
 5. Vor einer Veröffentlichung: Lizenz, App-Target mit Sandbox und Signierung, deutsche Systemmenüs im App-Bundle prüfen.

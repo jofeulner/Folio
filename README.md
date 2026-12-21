@@ -40,6 +40,7 @@ Aufbau und Gestaltung orientieren sich an Notion, für eine einzelne Person. Fol
 | ⌘B, ⌘I, ⌘U, ⇧⌘X, ⌘E | Fett, kursiv, unterstrichen, durchgestrichen, Code |
 | Tab, ⇧Tab | Block ein- und ausrücken |
 | ⇧⌘↑, ⇧⌘↓, ⌘D | Block verschieben, duplizieren |
+| ⇧↑, ⇧↓ am Textrand, Esc, zweimal ⌘A | Ganze Blöcke markieren: Nachbarn, aktuellen, alle |
 | ⌘Return | Aufgabe abhaken |
 | Return, ⇧Return | Neuer Block, Zeilenumbruch (im Codeblock umgekehrt) |
 
@@ -57,6 +58,8 @@ Im Codeblock wählst du oben links die Programmiersprache (19 zur Auswahl), dana
 
 **Importieren** (⇧⌘I) liest einen Notion-Export im Format „Markdown & CSV“ (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien. Nach einer Vorschau landet alles unter einer neuen Seite mit Bericht. Die Quelle bleibt unverändert.
 
+**Mehrere Blöcke** markierst du, indem du mit der Maus aus einem Block in einen anderen ziehst oder ⇧ klickst. Danach gelten Kopieren, Ausschneiden, Löschen, Duplizieren, Einrücken und Verschieben für alle. Beim Einfügen in Folio bleibt die Formatierung, andere Programme bekommen Markdown.
+
 Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Verschieben. Seiten lassen sich in der Seitenleiste ziehen. Folio merkt sich den Ordner nicht, du wählst ihn bei jedem Start. Es initialisiert nur leere Ordner.
 
 ## Umgang mit deinen Daten
@@ -72,12 +75,11 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 - Nur für eine Person: keine Freigaben, Kommentare oder gemeinsame Bearbeitung.
 - Datenbanken ohne Formeln und Import einzelner CSV-Dateien. Der Kalender kennt nur ganze Tage, keine Zeiträume und Uhrzeiten. Auswertungen rechnen nur über Zahlenspalten. Ein Sortierkriterium je Ansicht, alle Filter müssen zutreffen.
 - Anlegen von Seiten und Einträgen, Verschieben im Seitenbaum und Papierkorb lassen sich nicht mit ⌘Z zurücknehmen.
-- Beim Kopieren von Text gehen Seitenverweise und Formatierung verloren, es bleibt der Titel.
 - Angehängte Dateien: Änderungen in anderen Programmen kommen nicht zurück, ihr Inhalt wird nicht durchsucht, Ordner und Pakete gehen nur als ZIP. Große Dateien belegen Platz in iCloud.
 - Tabellen im Text: gleich breite Spalten, keine verbundenen Zellen, keine Bilder in Zellen.
 - Import: Tabellen mit mehr als 1.000 Zellen werden Codeblöcke. Dateien über 200 MB und solche, die keine Seite nennt, fehlen und stehen im Bericht. Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
-- Text lässt sich nicht über mehrere Blöcke hinweg markieren.
-- Formatierung geht beim Kopieren zwischen Blöcken verloren, Leerzeilen beim mehrzeiligen Einfügen.
+- Über mehrere Blöcke hinweg lassen sich nur ganze Blöcke markieren, nicht Teile eines Satzes.
+- Beim Einfügen von mehrzeiligem Text aus anderen Programmen gehen Leerzeilen verloren.
 - Ungelöste iCloud-Versionen werden angezeigt, aber nicht in Folio aufgelöst.
 - Markdown-Zeichen im Text werden beim Export nicht maskiert, Farben entfallen.
 - Keine Sandbox, keine Signierung. Eine Lizenz ist noch nicht festgelegt.

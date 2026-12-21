@@ -159,6 +159,10 @@ private struct TableCellView: View {
                 model.selectionChanged(selected.map { TextSelection(pageID: pageID, blockID: cell.id, range: $0.0, rect: $0.1) }, in: cell.id)
             },
             onPasteCells: { model.pasteCells($0, into: cell.id, of: pageID) },
+            blockID: cell.id,
+            onDragSelect: { model.dragSelection(from: cell.id, to: $0, in: $1, of: pageID) },
+            onShiftClick: { model.extendSelection(from: $0, to: cell.id, of: pageID) },
+            onCopy: model.addToClipboard,
             onOpenPage: model.openLinkedPage
         )
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }

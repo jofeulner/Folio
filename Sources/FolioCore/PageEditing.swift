@@ -12,6 +12,14 @@ public struct BlockCaret: Equatable, Sendable {
 }
 
 extension Block {
+    /// Kopie für eine zweite Stelle. IDs sind auf einer Seite eindeutig, auch die der Zellen.
+    public func withNewIDs() -> Block {
+        var copy = self
+        copy.id = UUID()
+        copy.table = table?.withNewIDs()
+        return copy
+    }
+
     public mutating func setKind(_ newKind: BlockKind) {
         checked = newKind == .task ? (checked ?? false) : nil
         if newKind == .code { content = RichText(text) }
@@ -150,18 +158,10 @@ extension Page {
 
     /// Rückt den Block samt Unterblöcken ein.
     @discardableResult
-    public mutating func indent(_ id: UUID) -> Bool {
-        guard let index = index(of: id), index > 0, blocks[index].indent <= blocks[index - 1].indent else { return false }
-        for position in subtree(at: index) { blocks[position].indent += 1 }
-        return true
-    }
+    public mutating func indent(_ id: UUID) -> Bool { index(of: id).map { indentBlocks(subtree(at: $0)) } ?? false }
 
     @discardableResult
-    public mutating func outdent(_ id: UUID) -> Bool {
-        guard let index = index(of: id), blocks[index].indent > 0 else { return false }
-        for position in subtree(at: index) { blocks[position].indent -= 1 }
-        return true
-    }
+    public mutating func outdent(_ id: UUID) -> Bool { index(of: id).map { outdentBlocks(subtree(at: $0)) } ?? false }
 
     // MARK: Blockbefehle
 
@@ -170,11 +170,70 @@ extension Page {
     /// Verschiebt einen Block samt Unterblöcken neben einen anderen.
     @discardableResult
     public mutating func moveBlock(_ id: UUID, _ edge: DropEdge, _ targetID: UUID) -> Bool {
-        guard let source = index(of: id), let target = index(of: targetID) else { return false }
-        let range = subtree(at: source)
-        guard !range.contains(target) else { return false }
+        index(of: id).map { moveBlocks(subtree(at: $0), edge, targetID) } ?? false
+    }
+
+    /// Tauscht den Block mit seinem sichtbaren Nachbarn auf derselben Ebene.
+    @discardableResult
+    public mutating func moveBlock(_ id: UUID, by step: Int) -> Bool {
+        index(of: id).map { moveBlocks(subtree(at: $0), by: step) } ?? false
+    }
+
+    public mutating func duplicateBlock(_ id: UUID) -> UUID? {
+        index(of: id).map { blocks[duplicateBlocks(subtree(at: $0)).lowerBound].id }
+    }
+
+    public mutating func removeBlock(_ id: UUID) {
+        if let index = index(of: id) { removeBlocks(subtree(at: index)) }
+    }
+
+    // MARK: Mehrere Blöcke
+
+    /// Alles zwischen zwei Blöcken, auch die Unterblöcke am Ende.
+    public func blockRange(from first: UUID, to last: UUID) -> Range<Int>? {
+        guard let first = index(of: first), let last = index(of: last) else { return nil }
+        let lower = min(first, last), upper = max(first, last)
+        // Nur der letzte Block der flachsten Ebene kann Unterblöcke hinter dem Ende haben.
+        let level = level(of: lower..<upper + 1)
+        guard let root = blocks[lower...upper].lastIndex(where: { $0.indent == level }) else { return nil }
+        return lower..<max(upper + 1, subtree(at: root).upperBound)
+    }
+
+    private func level(of range: Range<Int>) -> Int { blocks[range].map(\.indent).min() ?? 0 }
+
+    /// Kopie des Bereichs, die links bündig beginnt.
+    public func excerpt(_ range: Range<Int>) -> [Block] {
+        var copy = Page(blocks: Array(blocks[range]))
+        let level = level(of: range)
+        for index in copy.blocks.indices { copy.blocks[index].indent -= level }
+        copy.normalizeIndents()
+        return copy.blocks
+    }
+
+    @discardableResult
+    public mutating func indentBlocks(_ range: Range<Int>) -> Bool {
+        guard range.lowerBound > 0, blocks[range.lowerBound].indent <= blocks[range.lowerBound - 1].indent else { return false }
+        for index in range { blocks[index].indent += 1 }
+        // In einem zugeklappten Toggle wären die Blöcke sonst plötzlich unsichtbar.
+        for index in 0..<range.lowerBound where blocks[index].isCollapsed && subtree(at: index).contains(range.lowerBound) {
+            blocks[index].isCollapsed = false
+        }
+        return true
+    }
+
+    @discardableResult
+    public mutating func outdentBlocks(_ range: Range<Int>) -> Bool {
+        guard blocks[range].contains(where: { $0.indent > 0 }) else { return false }
+        for index in range { blocks[index].indent = max(blocks[index].indent - 1, 0) }
+        normalizeIndents()
+        return true
+    }
+
+    @discardableResult
+    public mutating func moveBlocks(_ range: Range<Int>, _ edge: DropEdge, _ targetID: UUID) -> Bool {
+        guard let target = index(of: targetID), !range.contains(target) else { return false }
         var moved = Array(blocks[range])
-        let shift = blocks[target].indent - blocks[source].indent
+        let shift = blocks[target].indent - level(of: range)
         for position in moved.indices { moved[position].indent += shift }
         blocks.removeSubrange(range)
         guard let newTarget = index(of: targetID) else { return false }
@@ -183,40 +242,47 @@ extension Page {
         return true
     }
 
-    /// Tauscht den Block mit seinem sichtbaren Nachbarn auf derselben Ebene.
     @discardableResult
-    public mutating func moveBlock(_ id: UUID, by step: Int) -> Bool {
-        guard let source = index(of: id) else { return false }
-        let level = blocks[source].indent
+    public mutating func moveBlocks(_ range: Range<Int>, by step: Int) -> Bool {
+        let level = level(of: range)
         if step > 0 {
-            let next = subtree(at: source).upperBound
+            let next = range.upperBound
             guard next < blocks.count, blocks[next].indent == level else { return false }
-            return moveBlock(id, .after, blocks[next].id)
+            return moveBlocks(range, .after, blocks[next].id)
         }
-        guard let previous = blocks[..<source].lastIndex(where: { $0.indent <= level }), blocks[previous].indent == level
+        guard let previous = blocks[..<range.lowerBound].lastIndex(where: { $0.indent <= level }), blocks[previous].indent == level
         else { return false }
-        return moveBlock(id, .before, blocks[previous].id)
+        return moveBlocks(range, .before, blocks[previous].id)
     }
 
-    public mutating func duplicateBlock(_ id: UUID) -> UUID? {
-        guard let index = index(of: id) else { return nil }
-        let range = subtree(at: index)
-        let copies = blocks[range].map { block in
-            var copy = block
-            copy.id = UUID()
-            copy.table = block.table?.withNewIDs()
-            return copy
-        }
-        blocks.insert(contentsOf: copies, at: range.upperBound)
-        return copies.first?.id
+    /// Liefert die Lage der Kopien.
+    @discardableResult
+    public mutating func duplicateBlocks(_ range: Range<Int>) -> Range<Int> {
+        blocks.insert(contentsOf: blocks[range].map { $0.withNewIDs() }, at: range.upperBound)
+        normalizeIndents()
+        return range.upperBound..<range.upperBound + range.count
     }
 
-    public mutating func removeBlock(_ id: UUID) {
-        guard let index = index(of: id) else { return }
-        blocks.removeSubrange(subtree(at: index))
+    public mutating func removeBlocks(_ range: Range<Int>) {
+        blocks.removeSubrange(range)
         if blocks.isEmpty { blocks = [Block()] }
         normalizeIndents()
     }
+
+    /// Fügt Blöcke auf der Ebene des Bereichs dahinter ein und liefert ihre Lage.
+    @discardableResult
+    public mutating func insertBlocks(_ new: [Block], after range: Range<Int>) -> Range<Int> {
+        let level = level(of: range)
+        blocks.insert(contentsOf: new.map { block in
+            var block = block
+            block.indent += level
+            return block
+        }, at: range.upperBound)
+        normalizeIndents()
+        return range.upperBound..<range.upperBound + new.count
+    }
+
+    // MARK: Einfügen
 
     /// Fügt nach dem Block und seinen Unterblöcken ein.
     public mutating func insert(_ block: Block, after id: UUID) {
