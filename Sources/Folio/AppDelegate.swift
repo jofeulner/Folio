@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Ohne App-Bundle, also bei "swift run", wäre Folio sonst ein Hintergrundprozess.
         NSApp.setActivationPolicy(.regular)
+        if let icon = Self.icon { NSApp.applicationIconImage = icon }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -16,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await model.open(folder: URL(filePath: path), backupRoot: backups) }
         }
     }
+
+    /// Ohne App-Bundle kennt macOS das Symbol nicht. Vorlage ist Folio.png im Projektordner.
+    static var icon: NSImage? { Bundle.module.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) }
 
     /// Ordnerwahl über die Befehlszeile, für Entwicklung und Tests.
     private static func argument(_ name: String) -> String? {

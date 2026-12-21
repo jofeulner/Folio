@@ -447,6 +447,11 @@ final class EditorInteractionTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test func appIconComesInAllSizes() throws {
+        let icon = try #require(AppDelegate.icon)
+        #expect(Set(icon.representations.map(\.pixelsWide)).isSuperset(of: [16, 32, 128, 256, 512, 1024]))
+    }
+
     @Test func clickInSidebarOpensPage() async throws {
         await model.createPage()
         let first = try #require(model.selectedPageID)
