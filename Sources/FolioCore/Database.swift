@@ -57,6 +57,41 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
     }
 }
 
+/// Monat des gregorianischen Kalenders, passend zu CalendarDay.
+public struct CalendarMonth: Hashable, Sendable {
+    public let year: Int, month: Int
+
+    public init(_ day: CalendarDay) { (year, month) = (day.year, day.month) }
+
+    private init(index: Int) { (year, month) = (index / 12, index % 12 + 1) }
+
+    /// Bleibt innerhalb der Jahre 1 bis 9999, die ein Datum haben kann.
+    public func adding(_ months: Int) -> CalendarMonth {
+        CalendarMonth(index: min(max(year * 12 + month - 1 + months, 12), 9999 * 12 + 11))
+    }
+
+    public func contains(_ day: CalendarDay) -> Bool { day.year == year && day.month == month }
+    public var firstDay: CalendarDay { CalendarDay(year: year, month: month, day: 1)! }
+
+    /// Volle Wochen mit den Randtagen der Nachbarmonate. firstWeekday wie bei Calendar, 1 ist Sonntag.
+    /// nil steht für Tage außerhalb der gültigen Jahre.
+    public func weeks(firstWeekday: Int) -> [[CalendarDay?]] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let first = firstDay.date(timeZone: .gmt)
+        let lead = (calendar.component(.weekday, from: first) - firstWeekday + 7) % 7
+        let count = calendar.range(of: .day, in: .month, for: first)!.count
+        return stride(from: -lead, to: count, by: 7).map { start in
+            (start..<start + 7).map { offset in
+                if (0..<count).contains(offset) { return CalendarDay(year: year, month: month, day: offset + 1) }
+                let day = CalendarDay(calendar.date(byAdding: .day, value: offset, to: first)!, timeZone: .gmt)
+                let neighbor = adding(offset < 0 ? -1 : 1)
+                return neighbor != self && neighbor.contains(day) ? day : nil
+            }
+        }
+    }
+}
+
 /// Wert einer Eigenschaft. In der Datei ein Objekt mit genau einem Feld, etwa {"number": 3}.
 public enum PropertyValue: Hashable, Codable, Sendable {
     case text(String)
@@ -234,7 +269,7 @@ public struct ViewFilter: Identifiable, Hashable, Codable, Sendable {
 }
 
 public struct SavedView: Identifiable, Hashable, Codable, Sendable {
-    public enum Layout: String, Codable, Sendable, CaseIterable { case table, board }
+    public enum Layout: String, Codable, Sendable, CaseIterable { case table, board, calendar }
 
     public static let titleColumn = "title"
 
@@ -245,6 +280,8 @@ public struct SavedView: Identifiable, Hashable, Codable, Sendable {
     /// Spaltenbreiten nach Eigenschafts-ID, für den Titel unter "title".
     public var widths: [String: Double]?
     public var groupBy: UUID?
+    /// Datumsspalte des Kalenders.
+    public var dateBy: UUID?
     public var sort: ViewSort?
     public var filters: [ViewFilter]?
 
@@ -440,6 +477,20 @@ public struct Database: Hashable, Codable, Sendable {
         view.groupBy.flatMap(property).flatMap { $0.kind == .select ? $0 : nil } ?? properties.first { $0.kind == .select }
     }
 
+    /// Ohne eigene Wahl gilt die erste Datumsspalte.
+    public func dateProperty(of view: SavedView) -> DatabaseProperty? {
+        view.dateBy.flatMap(property).flatMap { $0.kind == .date ? $0 : nil } ?? properties.first { $0.kind == .date }
+    }
+
+    /// Einträge des Kalenders nach Tag. Die Reihenfolge der Ansicht bleibt erhalten.
+    public func days(_ rows: [Page], by property: DatabaseProperty) -> (dated: [CalendarDay: [Page]], undated: [Page]) {
+        var dated: [CalendarDay: [Page]] = [:], undated: [Page] = []
+        for page in rows {
+            if case .date(let day) = value(of: property, in: page) { dated[day, default: []].append(page) } else { undated.append(page) }
+        }
+        return (dated, undated)
+    }
+
     // MARK: Aufbau ändern
 
     /// Entfernt nur die Spalte. Die Werte bleiben in den Einträgen.
@@ -451,6 +502,7 @@ public struct Database: Hashable, Codable, Sendable {
             views[index].filters?.removeAll { $0.propertyID == id }
             if views[index].sort?.propertyID == id { views[index].sort = nil }
             if views[index].groupBy == id { views[index].groupBy = nil }
+            if views[index].dateBy == id { views[index].dateBy = nil }
         }
     }
 
@@ -507,6 +559,7 @@ public struct Database: Hashable, Codable, Sendable {
             // Bedingungen des alten Typs ergeben für den neuen keinen Sinn.
             database.views[position].filters?.removeAll { $0.propertyID == id }
             if kind != .select, database.views[position].groupBy == id { database.views[position].groupBy = nil }
+            if kind != .date, database.views[position].dateBy == id { database.views[position].dateBy = nil }
         }
         return Conversion(database: database, values: values, unconvertible: unconvertible)
     }
@@ -542,7 +595,7 @@ public struct Database: Hashable, Codable, Sendable {
             for option in items(property["options"]) { try check(option, ["id", "name", "color"]) }
         }
         for view in items(object["views"]) {
-            try check(view, ["id", "name", "layout", "hidden", "widths", "groupBy", "sort", "filters"])
+            try check(view, ["id", "name", "layout", "hidden", "widths", "groupBy", "dateBy", "sort", "filters"])
             if let sort = view["sort"] as? [String: Any] { try check(sort, ["propertyID", "ascending"]) }
             for filter in items(view["filters"]) { try check(filter, ["id", "propertyID", "condition", "value"]) }
         }

@@ -138,6 +138,39 @@ final class DatabaseModelTests {
         #expect(model.page(b)?.values[status.id] == nil)
     }
 
+    @Test func calendarCreatesAndMovesEntries() async throws {
+        let model = await openModel()
+        let (id, _) = try await newDatabase(model)
+        let day = try #require(CalendarDay("2026-12-21")), other = try #require(CalendarDay("2027-01-04"))
+        model.addView(.calendar, to: id)
+        // Ohne Datumsspalte geschieht nichts.
+        await model.createEntry(on: day, in: id)
+        #expect(model.entries(of: id).isEmpty)
+        model.addProperty(.date, to: id)
+        let date = try #require(model.page(id)?.database?.properties.last?.id)
+
+        await model.createEntry(on: day, in: id)
+        let entry = try #require(model.entries(of: id).first?.id)
+        #expect(model.page(entry)?.values[date] == .date(day) && model.cellEdit?.pageID == entry && model.selectedPageID == id)
+        model.cellEdit?.text = "Termin"
+        // Ein Klick auf einen anderen Tag beendet nur die Eingabe.
+        await model.createEntry(on: other, in: id)
+        #expect(model.entries(of: id).map(\.title) == ["Termin"] && model.cellEdit == nil)
+
+        model.moveToDay(entry, other, in: id)
+        #expect(model.page(entry)?.values[date] == .date(other))
+        model.undo()
+        #expect(model.page(entry)?.values[date] == .date(day))
+        model.moveToDay(entry, nil, in: id)
+        #expect(model.page(entry)?.values[date] == nil && model.rows(of: id).map(\.id) == [entry])
+        model.undo()
+
+        #expect(await model.flushAll().isEmpty)
+        let again = await openModel()
+        #expect(again.page(id)?.database?.views.last?.layout == .calendar)
+        #expect(again.page(entry)?.values[date] == .date(day))
+    }
+
     @Test func newEntryMatchesFilterOrOpens() async throws {
         let model = await openModel()
         let (id, status) = try await newDatabase(model)

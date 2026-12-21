@@ -181,6 +181,8 @@ final class WorkspaceModel {
     @ObservationIgnored var dragged: DraggedItem?
     /// Gewählte Ansicht je Datenbank. Bewusst nicht in der Datei, sonst gäbe es beim Umschalten Konflikte.
     var selectedViews: [UUID: UUID] = [:]
+    /// Aufgeschlagener Monat je Kalenderansicht. Ohne Eintrag gilt der heutige.
+    var calendarMonths: [UUID: CalendarMonth] = [:]
     /// Zelle, in der gerade getippt wird.
     var cellEdit: CellEdit?
     @ObservationIgnored var stepGroup: UUID?

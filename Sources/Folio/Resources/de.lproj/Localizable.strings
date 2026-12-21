@@ -6,6 +6,7 @@
 "%@ öffnen" = "%@ öffnen";
 "%@ Rückverweise" = "%@ Rückverweise";
 "%@ von %@ Seiten" = "%@ von %@ Seiten";
+"%@ weitere" = "%@ weitere";
 "1 Rückverweis" = "1 Rückverweis";
 "Abbrechen" = "Abbrechen";
 "Abschnitte optisch trennen" = "Abschnitte optisch trennen";
@@ -28,6 +29,7 @@
 "Anzahl %@" = "Anzahl %@";
 "Anzahl: %@" = "Anzahl: %@";
 "Auch in der Zieldatenbank anzeigen?" = "Auch in der Zieldatenbank anzeigen?";
+"Auf heute setzen" = "Auf heute setzen";
 "Auf keiner Seite verwendet, nicht übernommen." = "Auf keiner Seite verwendet, nicht übernommen.";
 "Auf oberste Ebene verschieben" = "Auf oberste Ebene verschieben";
 "Aufgabe" = "Aufgabe";
@@ -81,12 +83,16 @@
 "Datenbank" = "Datenbank";
 "Datenbanken" = "Datenbanken";
 "Datum" = "Datum";
+"Datum anlegen" = "Datum anlegen";
+"Datum aus" = "Datum aus";
+"Datum entfernen" = "Datum entfernen";
 "Datum wählen" = "Datum wählen";
 "Dazu gehörende Unterseiten: %@." = "Dazu gehörende Unterseiten: %@.";
 "Dein Entwurf ist noch geöffnet." = "Dein Entwurf ist noch geöffnet.";
 "Der Dateiname des Bildes ist ungültig." = "Der Dateiname des Bildes ist ungültig.";
 "Der Import ist gescheitert, die übrigen Seiten fehlen: %@" = "Der Import ist gescheitert, die übrigen Seiten fehlen: %@";
 "Der Import wurde abgebrochen. Die übrigen Seiten fehlen." = "Der Import wurde abgebrochen. Die übrigen Seiten fehlen.";
+"Der Kalender braucht ein Datum" = "Der Kalender braucht ein Datum";
 "Der Ordner „Pages“ fehlt oder ist noch nicht verfügbar. Folio legt ihn nicht neu an, damit keine Seiten verdeckt werden." = "Der Ordner „Pages“ fehlt oder ist noch nicht verfügbar. Folio legt ihn nicht neu an, damit keine Seiten verdeckt werden.";
 "Der Papierkorb ist leer." = "Der Papierkorb ist leer.";
 "Der Workspace ist noch nicht vollständig aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut." = "Der Workspace ist noch nicht vollständig aus iCloud geladen. Der Download wurde angefordert. Versuche es danach erneut.";
@@ -182,6 +188,7 @@
 "ist nicht angehakt" = "ist nicht angehakt";
 "ist nicht leer" = "ist nicht leer";
 "Jetzt sichern" = "Jetzt sichern";
+"Kalender" = "Kalender";
 "Kein Filter aktiv." = "Kein Filter aktiv.";
 "Kein gültiges JSON." = "Kein gültiges JSON.";
 "Keine Seite ausgewählt" = "Keine Seite ausgewählt";
@@ -202,6 +209,7 @@
 "Leer" = "Leer";
 "Leere Aufgabe" = "Leere Aufgabe";
 "Lege eine Eigenschaft vom Typ „Auswahl“ an. Jeder Wert wird zu einer Spalte." = "Lege eine Eigenschaft vom Typ „Auswahl“ an. Jeder Wert wird zu einer Spalte.";
+"Lege eine Eigenschaft vom Typ „Datum“ an. Sie bestimmt, wo ein Eintrag steht." = "Lege eine Eigenschaft vom Typ „Datum“ an. Sie bestimmt, wo ein Eintrag steht.";
 "Link" = "Link";
 "Link öffnen" = "Link öffnen";
 "Liste" = "Liste";
@@ -215,6 +223,7 @@
 "Nach oben" = "Nach oben";
 "Nach rechts" = "Nach rechts";
 "Nach unten" = "Nach unten";
+"Nächster Monat" = "Nächster Monat";
 "Name" = "Name";
 "Nein" = "Nein";
 "Neu" = "Neu";
@@ -223,6 +232,7 @@
 "Neue Seite" = "Neue Seite";
 "Neue Unterseite" = "Neue Unterseite";
 "Neuer Eintrag" = "Neuer Eintrag";
+"Neuer Eintrag am %@" = "Neuer Eintrag am %@";
 "Neuer Name" = "Neuer Name";
 "Nicht alle Änderungen konnten gespeichert werden." = "Nicht alle Änderungen konnten gespeichert werden.";
 "Nicht lesbare Dateien" = "Nicht lesbare Dateien";
@@ -234,6 +244,7 @@
 "Nummerierte Liste" = "Nummerierte Liste";
 "Offen" = "Offen";
 "Öffnen" = "Öffnen";
+"Ohne Datum: %@" = "Ohne Datum: %@";
 "Ohne Namen" = "Ohne Namen";
 "Ohne Titel" = "Ohne Titel";
 "Ohne Wert" = "Ohne Wert";
@@ -317,6 +328,7 @@
 "Verweis entfernen" = "Verweis entfernen";
 "Violett" = "Violett";
 "vor" = "vor";
+"Voriger Monat" = "Voriger Monat";
 "Vorschau" = "Vorschau";
 "Vorschau öffnen" = "Vorschau öffnen";
 "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive." = "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive.";

@@ -147,8 +147,20 @@ extension RollupFunction {
 }
 
 extension SavedView.Layout {
-    var label: String { self == .table ? L("Tabelle") : L("Board") }
-    var symbol: String { self == .table ? "tablecells" : "rectangle.split.3x1" }
+    var label: String {
+        switch self {
+        case .table: L("Tabelle")
+        case .board: L("Board")
+        case .calendar: L("Kalender")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .table: "tablecells"
+        case .board: "rectangle.split.3x1"
+        case .calendar: "calendar"
+        }
+    }
 }
 
 extension FilterCondition {

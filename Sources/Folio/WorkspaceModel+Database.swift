@@ -142,6 +142,21 @@ extension WorkspaceModel {
         if view.sort == nil, let target, target != entry { movePage(entry, .before(target)) }
     }
 
+    /// Setzt oder entfernt das Datum eines Eintrags im Kalender.
+    func moveToDay(_ entry: UUID, _ day: CalendarDay?, in id: UUID) {
+        guard let database = page(id)?.database, let view = currentView(of: id), let property = database.dateProperty(of: view),
+              page(entry)?.parentID == id else { return }
+        commitCell()
+        setValue(day.map(PropertyValue.date), of: property.id, in: entry)
+    }
+
+    /// Klick auf einen freien Tag. Wird gerade ein Titel getippt, beendet der Klick nur die Eingabe.
+    func createEntry(on day: CalendarDay, in id: UUID) async {
+        if cellEdit != nil { return commitCell() }
+        guard let database = page(id)?.database, let view = currentView(of: id), let property = database.dateProperty(of: view) else { return }
+        await createEntry(in: id, values: [property.id: .date(day)])
+    }
+
     // MARK: Aufbau
 
     /// Fasst Änderungen an mehreren Seiten zu einem Schritt für ⌘Z zusammen.

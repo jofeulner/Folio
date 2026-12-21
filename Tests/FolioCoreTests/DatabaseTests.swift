@@ -47,7 +47,7 @@ struct DatabaseTests {
     @Test(arguments: [
         ("\"number\" : 10", "\"number\" : \"10\""), ("\"number\" : 10", "\"formula\" : 10"),
         ("\"number\" : 10", "\"number\" : 10, \"text\" : \"x\""), ("2026-12-21", "2026-02-30"),
-        ("\"schemaVersion\" : 3", "\"schemaVersion\" : 2"), ("\"layout\" : \"board\"", "\"layout\" : \"calendar\""),
+        ("\"schemaVersion\" : 3", "\"schemaVersion\" : 2"), ("\"layout\" : \"board\"", "\"layout\" : \"timeline\""),
         ("\"layout\" : \"board\"", "\"layout\" : \"board\", \"neu\" : 1"),
     ])
     func rejectsInvalidDatabases(old: String, new: String) throws {
@@ -58,6 +58,70 @@ struct DatabaseTests {
         let broken = text.replacingOccurrences(of: old, with: new)
         #expect(broken != text)
         #expect(throws: PageFormatError.self) { try PageCodec.decode(Data(broken.utf8)) }
+    }
+
+    @Test func calendarNeedsVersionSeven() throws {
+        var page = Page(title: "DB")
+        page.database = database
+        var calendar = SavedView(name: "Kalender", layout: .calendar)
+        calendar.dateBy = due.id
+        page.database?.views.append(calendar)
+        #expect(page.schemaVersion == 7)
+        let data = try PageCodec.encode(page)
+        #expect(try PageCodec.decode(data) == page)
+        // Ältere Programme erkennen an der Versionsnummer, dass sie die Seite nicht anfassen dürfen.
+        let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 7", with: "\"schemaVersion\" : 6")
+        #expect(throws: PageFormatError.self) { try PageCodec.decode(Data(old.utf8)) }
+    }
+
+    @Test func calendarSplitsRowsByDay() throws {
+        let view = SavedView(name: "K", layout: .calendar)
+        #expect(database.dateProperty(of: view) == due)
+        let (dated, undated) = database.days(database.rows(entries, in: view), by: due)
+        #expect(dated.mapValues { $0.map(\.title) } == [CalendarDay("2026-12-21")!: ["B"]])
+        #expect(undated.map(\.title) == ["A", "C"])
+
+        var changed = database
+        let second = DatabaseProperty(name: "Start", kind: .date)
+        changed.properties.append(second)
+        changed.views.append(view)
+        changed.views[2].dateBy = second.id
+        #expect(changed.dateProperty(of: changed.views[2]) == second)
+        #expect(changed.converting(second.id, to: .text, entries: []).database.views[2].dateBy == nil)
+        changed.removeProperty(second.id)
+        #expect(changed.views[2].dateBy == nil && changed.dateProperty(of: changed.views[2]) == due)
+        changed.removeProperty(due.id)
+        #expect(changed.dateProperty(of: changed.views[2]) == nil)
+    }
+
+    @Test func monthsConsistOfFullWeeks() throws {
+        func weeks(_ day: String, _ firstWeekday: Int) throws -> [[String?]] {
+            CalendarMonth(try #require(CalendarDay(day))).weeks(firstWeekday: firstWeekday).map { $0.map { $0?.iso } }
+        }
+        // Der 1. Dezember 2026 ist ein Dienstag.
+        let december = try weeks("2026-12-21", 2)
+        #expect(december.count == 5 && december[0][0] == "2026-11-30" && december[0][1] == "2026-12-01" && december[4][6] == "2027-01-03")
+        #expect(try weeks("2026-12-21", 1)[0][0] == "2026-11-29")
+        // Februar 2027 beginnt am Montag und füllt genau vier Wochen, August 2026 braucht sechs.
+        #expect(try weeks("2027-02-01", 2).count == 4)
+        #expect(try weeks("2026-08-01", 2).count == 6)
+        #expect(try weeks("2028-02-01", 2).joined().contains("2028-02-29"))
+        for month in 1...12 {
+            for start in 1...7 {
+                let days = CalendarMonth(CalendarDay(year: 2026, month: month, day: 1)!).weeks(firstWeekday: start).joined().compactMap { $0 }
+                #expect(days.count % 7 == 0 && days == days.sorted() && Set(days).count == days.count)
+            }
+        }
+    }
+
+    @Test func monthsStayInsideValidYears() throws {
+        let december = CalendarMonth(CalendarDay("2026-12-21")!)
+        #expect(december.adding(1).firstDay.iso == "2027-01-01" && december.adding(-12).firstDay.iso == "2025-12-01")
+        let first = december.adding(-1_000_000), last = december.adding(1_000_000)
+        #expect(first.firstDay.iso == "0001-01-01" && last.firstDay.iso == "9999-12-01")
+        for month in [first, last] {
+            for start in 1...7 { #expect(month.weeks(firstWeekday: start).joined().compactMap { $0 }.filter(month.contains).count == 31) }
+        }
     }
 
     @Test func rejectsMissingViewsAndDuplicateIDs() throws {

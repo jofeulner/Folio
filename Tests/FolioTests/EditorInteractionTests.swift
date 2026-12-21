@@ -524,6 +524,73 @@ final class EditorInteractionTests {
         try snapshot("entry")
     }
 
+    @Test func calendarRendersAndReactsToClicks() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 1400, height: 900))
+        let id = try await makeDatabase()
+        model.addView(.calendar, to: id)
+        let view = try #require(model.currentView(of: id))
+        let property = try #require(model.page(id)?.database?.dateProperty(of: view)?.id)
+        // Ohne Datumsspalte erklärt die Ansicht, was fehlt.
+        model.changeDatabase(id) { $0.removeProperty(property) }
+        try await settle()
+        try snapshot("calendar-empty")
+        model.undo()
+        let day = try #require(CalendarDay("2026-12-16"))
+        for entry in model.entries(of: id) { model.setValue(nil, of: property, in: entry.id) }
+        let month = CalendarMonth(day)
+        model.calendarMonths[view.id] = month
+        let entries = model.rows(of: id).map(\.id)
+        // Einer bleibt ohne Datum, damit die Liste am Rand steht.
+        for entry in entries.dropFirst() { model.setValue(.date(CalendarDay("2026-12-09")!), of: property, in: entry) }
+        try await settle()
+
+        let weeks = month.weeks(firstWeekday: Calendar.current.firstWeekday)
+        // Beim Einblenden begrenzt macOS das Fenster auf die Höhe des Bildschirms, deshalb erst danach messen.
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        try await settle()
+        let size = try #require(window.contentView).bounds.size
+        func point(_ day: CalendarDay, y: CGFloat) throws -> NSPoint {
+            let row = try #require(weeks.firstIndex { $0.contains(day) }), column = try #require(weeks[row].firstIndex(of: day))
+            let left: CGFloat = 248 + 54, width = size.width - 54 - 192 - left, top = tableTop + 44 + 24
+            let height = max(100, ((size.height - top - 12) / CGFloat(weeks.count)).rounded(.down))
+            return NSPoint(x: left + (CGFloat(column) + 0.5) * width / 7, y: size.height - top - CGFloat(row) * height - y)
+        }
+        // Freier Platz im Tag legt an, das Textfeld nimmt sofort Eingaben.
+        try await click(try point(day, y: 70))
+        let new = try #require(model.cellEdit?.pageID)
+        #expect(!entries.contains(new) && model.page(new)?.values[property] == .date(day))
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.insertText("Zahnarzt", replacementRange: editor.selectedRange())
+        try snapshot("calendar-edit")
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        try await settle()
+        #expect(model.page(new)?.title == "Zahnarzt" && model.cellEdit == nil)
+        // Ein voller Tag zeigt nur so viele Einträge, wie hineinpassen.
+        for _ in 0..<7 { await model.createEntry(in: id, values: [property: .date(CalendarDay("2026-12-22")!)]) }
+        model.cancelCell()
+        try await settle()
+        try snapshot("calendar")
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await settle()
+        try snapshot("calendar-dark")
+        // Ein Klick auf den Eintrag öffnet ihn, statt einen neuen anzulegen.
+        let count = model.entries(of: id).count
+        try await click(try point(day, y: 4 + 22 + 2 + 11))
+        #expect(model.entries(of: id).count == count)
+        #expect(model.selectedPageID == new)
+        model.select(id)
+        try await settle()
+        // „weitere“ und der Monatswechsel legen ebenfalls nichts an.
+        try await click(try point(#require(CalendarDay("2026-12-22")), y: 4 + 22 + 2 + 2 * 24 + 10))
+        #expect(model.entries(of: id).count == count && model.selectedPageID == id)
+        for child in window.childWindows ?? [] { child.close() }
+        try await settle()
+        try await click(NSPoint(x: size.width - 54 - 12, y: size.height - tableTop - 22))
+        #expect(model.calendarMonths[view.id] == month.adding(1) && model.entries(of: id).count == count)
+    }
+
     /// Unterkante der Werkzeugleiste: Kopfzeile, Symbol, Titel, Leiste, Linie.
     private var tableTop: CGFloat {
         func find(_ view: NSView) -> GrowingTextView? {

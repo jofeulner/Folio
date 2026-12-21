@@ -45,7 +45,9 @@ Aufbau und Gestaltung orientieren sich an Notion, für eine einzelne Person. Fol
 
 Im Codeblock wählst du oben links die Programmiersprache (19 zur Auswahl), danach wird der Code eingefärbt. Beim Einfügen und Exportieren von Markdown bleibt die Sprache erhalten. Die Hervorhebung folgt einfachen Regeln und ersetzt keinen Parser.
 
-**Datenbanken** legst du über `/Datenbank` oder das Plus neben „Seiten“ an. Tabelle und Board zeigen dieselben Einträge, jede Ansicht hat eigene Filter, Sortierung und sichtbare Spalten. Jeder Eintrag ist eine Seite mit Eigenschaften. Spalten verschiebst, sortierst und änderst du über ihren Kopf. Das Export-Kommando schreibt die aktuelle Ansicht als Markdown-Tabelle.
+**Datenbanken** legst du über `/Datenbank` oder das Plus neben „Seiten“ an. Tabelle, Board und Kalender zeigen dieselben Einträge, jede Ansicht hat eigene Filter, Sortierung und sichtbare Spalten. Jeder Eintrag ist eine Seite mit Eigenschaften. Spalten verschiebst, sortierst und änderst du über ihren Kopf. Das Export-Kommando schreibt die aktuelle Ansicht als Markdown-Tabelle.
+
+**Der Kalender** zeigt einen Monat. Ein Klick auf einen Tag legt einen Eintrag an, Ziehen verschiebt ihn. Einträge ohne Datum stehen rechts daneben. Gibt es mehrere Datumsspalten, wählst du unter „Eigenschaften“, welche gilt.
 
 **Tabellen im Text** fügst du mit `/Tabelle` ein, für alles, was keine Datenbank braucht. Tab springt zur nächsten Zelle und legt am Ende eine Zeile an, Return geht eine Zeile tiefer, ⇧Return bricht um. Zeilen und Spalten fügst du über die Leisten am Rand an, die kleinen Griffe an Zeile und Spalte öffnen weitere Aktionen. Kopfzeile und Kopfspalte schaltest du im Menü des Blockgriffs um. Zellen aus Numbers oder Excel lassen sich in eine Zelle einfügen, Markdown-Tabellen direkt in den Text.
 
@@ -68,7 +70,7 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 ## Grenzen
 
 - Nur für eine Person: keine Freigaben, Kommentare oder gemeinsame Bearbeitung.
-- Datenbanken ohne Formeln, Kalender und Import einzelner CSV-Dateien. Auswertungen rechnen nur über Zahlenspalten. Ein Sortierkriterium je Ansicht, alle Filter müssen zutreffen.
+- Datenbanken ohne Formeln und Import einzelner CSV-Dateien. Der Kalender kennt nur ganze Tage, keine Zeiträume und Uhrzeiten. Auswertungen rechnen nur über Zahlenspalten. Ein Sortierkriterium je Ansicht, alle Filter müssen zutreffen.
 - Anlegen von Seiten und Einträgen, Verschieben im Seitenbaum und Papierkorb lassen sich nicht mit ⌘Z zurücknehmen.
 - Beim Kopieren von Text gehen Seitenverweise und Formatierung verloren, es bleibt der Titel.
 - Angehängte Dateien: Änderungen in anderen Programmen kommen nicht zurück, ihr Inhalt wird nicht durchsucht, Ordner und Pakete gehen nur als ZIP. Große Dateien belegen Platz in iCloud.

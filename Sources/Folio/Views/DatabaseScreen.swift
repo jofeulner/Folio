@@ -21,10 +21,15 @@ struct DatabaseScreen: View {
                 }
                 .padding(.horizontal, Theme.gutter)
                 Rectangle().fill(.theme(Theme.line)).frame(height: 1)
-                switch view.layout {
-                case .table: DatabaseTable(pageID: page.id, database: database, view: view, rows: rows, total: entries.count)
-                case .board: DatabaseBoard(pageID: page.id, database: database, view: view, rows: rows)
+                Group {
+                    switch view.layout {
+                    case .table: DatabaseTable(pageID: page.id, database: database, view: view, rows: rows, total: entries.count)
+                    case .board: DatabaseBoard(pageID: page.id, database: database, view: view, rows: rows)
+                    case .calendar: DatabaseCalendar(pageID: page.id, database: database, view: view, rows: rows)
+                    }
                 }
+                // Der Hinweis auf eine fehlende Spalte füllt die Fläche sonst nicht, und der Kopf rutscht in die Mitte.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(.theme(Theme.page))
         }
@@ -62,7 +67,7 @@ private struct DatabaseToolbar: View {
                 .popover(isPresented: $isFilterPresented, arrowEdge: .bottom) { FilterEditor(pageID: pageID, database: database, view: view) }
             sortMenu
             visibilityMenu
-            Button { Task { await model.createEntry(in: pageID, opensEntry: view.layout == .board) } } label: {
+            Button { Task { await model.createEntry(in: pageID, opensEntry: opensNewEntry) } } label: {
                 Text(verbatim: L("Neu")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                     .padding(.horizontal, 10).frame(height: 26)
                     .background(.theme(Theme.accent), in: .rect(cornerRadius: 5))
@@ -84,6 +89,9 @@ private struct DatabaseToolbar: View {
             Button(L("Abbrechen"), role: .cancel) {}
         }
     }
+
+    /// Im Board und ohne Datumsspalte gäbe es kein Feld für den Titel.
+    private var opensNewEntry: Bool { view.layout == .board || view.layout == .calendar && database.dateProperty(of: view) == nil }
 
     private func tab(_ item: SavedView) -> some View {
         Button {
@@ -135,6 +143,15 @@ private struct DatabaseToolbar: View {
                             $0.hidden = ($0.hidden ?? []).filter { $0 != property.id } + (isVisible ? [] : [property.id])
                         }
                     })
+                }
+            }
+            if view.layout == .calendar {
+                Section(L("Datum aus")) {
+                    ForEach(database.properties.filter { $0.kind == .date }) { property in
+                        Toggle(property.name, isOn: Binding { database.dateProperty(of: view)?.id == property.id } set: { _ in
+                            model.changeView(pageID) { $0.dateBy = property.id }
+                        })
+                    }
                 }
             }
             if view.layout == .board {

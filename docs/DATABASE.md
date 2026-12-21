@@ -1,4 +1,9 @@
-# Persistenzformat v6
+# Persistenzformat v7
+Nur Datenbanken mit einer Kalenderansicht werden als schemaVersion 7 geschrieben, alle anderen Seiten behalten ihre Version. Einträge ändern ihr Format nicht. Ältere Folio-Stände zeigen v7-Seiten als unbekannte Version an und lassen sie unverändert.
+
+- **views**: `layout` kann auch `calendar` sein. `dateBy` nennt optional die Datumsspalte, sonst gilt die erste.
+
+## Persistenzformat v6
 Nur Seiten mit einem Dateiblock werden als schemaVersion 6 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v6-Seiten als unbekannte Version an und lassen sie unverändert.
 
 - Blocktyp **file**: `text` ist der ursprüngliche Dateiname, `asset` der Name unter `Assets/`, `fileSize` optional die Größe in Byte. Ohne `asset` ist noch keine Datei gewählt.

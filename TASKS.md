@@ -43,7 +43,9 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
   - [x] Dateianhänge ([Entwurf](docs/superpowers/specs/2026-12-21-attachments-design.md))
     - Test: `swift test --filter FileWorkspaceStoreTests`, `swift test --filter WorkspaceModelTests`, `swift test --filter ImportTests`
     - Offen, von Hand: Dateiauswahl, Ziehen und Einfügen aus dem Finder, Vorschaufenster, „Sichern unter …“, große Dateien, noch nicht geladene Dateien in iCloud
-  - [ ] Kalenderansicht für Datenbanken
+  - [x] Kalenderansicht für Datenbanken ([Entwurf](docs/superpowers/specs/2026-12-21-calendar-design.md))
+    - Test: `swift test --filter DatabaseTests`, `swift test --filter DatabaseModelTests`, `swift test --filter EditorInteractionTests`
+    - Offen, von Hand: Einträge auf einen anderen Tag ziehen, aus der Liste „Ohne Datum“ und zurück, Datumsspalte wählen, VoiceOver
   - [ ] Markieren über mehrere Blöcke
 
 ## Letzter geprüfter Stand
@@ -51,7 +53,7 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
 
 ## Nächste Schritte
 1. Offene Handprüfungen aus Etappe H, dazu Tests 1 und 2 aus docs/TESTING.md auf einem Mac.
-2. Etappe G: Tests 3 und 4 aus docs/TESTING.md auf zwei Macs mit einem Testordner in iCloud Drive. Beide Macs brauchen dieselbe Folio-Version (Format v6). Bei Textverlust Release blockieren.
-3. Import mit einem echten Notion-Export prüfen. Etappe L mit der Kalenderansicht fortsetzen.
+2. Etappe G: Tests 3 und 4 aus docs/TESTING.md auf zwei Macs mit einem Testordner in iCloud Drive. Beide Macs brauchen dieselbe Folio-Version (Format v7). Bei Textverlust Release blockieren.
+3. Import mit einem echten Notion-Export prüfen. Etappe L mit dem Markieren über mehrere Blöcke abschließen.
 4. Später: Umgang mit wachsenden Sicherungen und ungenutzten Dateien, Verhalten bei sehr langen Seiten messen.
 5. Vor einer Veröffentlichung: Lizenz, App-Target mit Sandbox und Signierung, deutsche Systemmenüs im App-Bundle prüfen.

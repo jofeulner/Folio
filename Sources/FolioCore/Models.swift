@@ -120,8 +120,9 @@ public struct PageCover: Hashable, Codable, Sendable {
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
     /// Datenbanken und Einträge mit Werten brauchen Version 3, mit Verknüpfungen Version 4.
-    /// Tabellen im Text brauchen Version 5, Dateien Version 6.
+    /// Tabellen im Text brauchen Version 5, Dateien Version 6, Kalender Version 7.
     public var schemaVersion: Int {
+        if database?.views.contains(where: { $0.layout == .calendar || $0.dateBy != nil }) == true { return 7 }
         if blocks.contains(where: { $0.kind == .file }) { return 6 }
         if blocks.contains(where: { $0.table != nil }) { return 5 }
         if database?.properties.contains(where: { !$0.kind.isBasic }) == true || values.values.contains(where: { $0.kind == .relation }) {
