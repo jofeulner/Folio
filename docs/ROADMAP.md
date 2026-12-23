@@ -7,7 +7,7 @@ Editor, databases, links, import, conflict copies and local backups. See the [ch
 ## 0.3 · Planned, in this order
 1. **Version history:** view earlier versions of a page from the existing local backups and restore them. *Done.*
 2. **Find on page** with ⌘F. *Done.*
-3. **Duplicate pages** including subpages and entries *(done)*, then **templates**, including templates for database entries.
+3. **Duplicate pages** including subpages and entries, and **templates**, including templates for database entries. *Done.*
 4. **List and gallery** as further database views.
 5. **Several sort criteria, AND/OR filters and totals** below the table.
 6. **CSV import and export** for single databases.

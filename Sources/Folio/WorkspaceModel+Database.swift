@@ -15,7 +15,7 @@ extension WorkspaceModel {
         entry.parentID.flatMap(page).flatMap { $0.database == nil ? nil : $0 }
     }
 
-    func entries(of id: UUID) -> [Page] { drafts.filter { $0.parentID == id && $0.trashedAt == nil } }
+    func entries(of id: UUID) -> [Page] { drafts.filter { $0.parentID == id && $0.trashedAt == nil && !$0.isTemplate } }
 
     func currentView(of id: UUID) -> SavedView? {
         guard let views = page(id)?.database?.views else { return nil }
@@ -247,9 +247,9 @@ extension WorkspaceModel {
 
     // MARK: Relations
 
-    /// Databases outside the trash, by title.
+    /// Databases outside the trash and templates, by title.
     var databases: [Page] {
-        drafts.filter { $0.database != nil && !isInTrash($0.id) }.sorted {
+        drafts.filter { $0.database != nil && !isInTrash($0.id) && !templateIDs.contains($0.id) }.sorted {
             let order = $0.title.localizedStandardCompare($1.title)
             return order == .orderedSame ? $0.id.uuidString < $1.id.uuidString : order == .orderedAscending
         }
@@ -298,12 +298,12 @@ extension WorkspaceModel {
 
     /// Number of entries whose value would no longer be shown after changing the type.
     func unconvertibleCount(_ property: UUID, to kind: PropertyKind, in id: UUID) -> Int {
-        page(id)?.database?.converting(property, to: kind, entries: entries(of: id)).unconvertible ?? 0
+        page(id)?.database?.converting(property, to: kind, entries: entries(of: id) + templates(of: id)).unconvertible ?? 0
     }
 
     func convertProperty(_ property: UUID, to kind: PropertyKind, in id: UUID) {
         commitCell()
-        guard let conversion = page(id)?.database?.converting(property, to: kind, entries: entries(of: id)) else { return }
+        guard let conversion = page(id)?.database?.converting(property, to: kind, entries: entries(of: id) + templates(of: id)) else { return }
         grouped {
             changeDatabase(id) { $0 = conversion.database }
             for (entry, value) in conversion.values { setValue(value, of: property, in: entry) }

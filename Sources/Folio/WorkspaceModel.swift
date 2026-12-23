@@ -197,6 +197,8 @@ final class WorkspaceModel {
     /// Explicitly deleted pages, most recently deleted first.
     private(set) var trash: [Page] = []
     private var trashedIDs: Set<UUID> = []
+    /// Templates and their subpages.
+    private(set) var templateIDs: Set<UUID> = []
     private(set) var problems: [PageProblem] = []
     private(set) var selectedPageID: UUID?
     private(set) var focusRequest: FocusRequest?
@@ -461,14 +463,43 @@ final class WorkspaceModel {
 
     /// Copies a page including subpages and entries and places it right after the original.
     func duplicatePage(_ id: UUID) async {
-        guard phase == .ready, !isDuplicating, let store, let original = page(id), !isInTrash(id) else { return }
+        guard phase == .ready, !isDuplicating, let original = page(id), !isInTrash(id) else { return }
         commitCell()
         let title = Page.conflictTitle(for: page(id)?.title ?? original.title, suffix: L("Kopie"))
         var copies = Page.duplicates(of: id, title: title, in: drafts)
         guard let top = copies.first, let move = PageTree.move(top.id, .after(id), in: drafts + [top]) else { return }
         copies[0].position = move.positions[top.id] ?? top.position
-        isDuplicating = true
         for (sibling, position) in move.positions where sibling != top.id { mutate(sibling, .untracked) { $0.position = position } }
+        // Continue in the copy, unless something else was opened in the meantime.
+        if await write(copies), selectedPageID == id { select(top.id) }
+    }
+
+    /// Creates a page, or an entry in the database of the template.
+    func createPage(fromTemplate id: UUID) async {
+        guard phase == .ready, !isDuplicating, page(id)?.isTemplate == true, !isInTrash(id) else { return }
+        commitCell()
+        guard let template = page(id) else { return }
+        var copies = Page.duplicates(of: id, title: template.title, in: drafts)
+        guard var top = copies.first else { return }
+        top.isTemplate = false
+        if let database = databasePage(of: template) {
+            // Values of the template take precedence over those from the filters of the view.
+            if let view = currentView(of: database.id) { top.values = database.database?.defaults(for: view).merging(top.values) { $1 } ?? top.values }
+        } else {
+            top.parentID = nil
+        }
+        top.position = PageTree.move(top.id, .lastChild(of: top.parentID), in: drafts)?.positions[top.id] ?? 0
+        copies[0] = top
+        let previous = selectedPageID
+        guard await write(copies), selectedPageID == previous else { return }
+        select(top.id)
+        focusTitle(of: top.id)
+    }
+
+    /// Writes the copies, the topmost first. Returns whether at least that one exists.
+    private func write(_ copies: [Page]) async -> Bool {
+        guard let store else { return false }
+        isDuplicating = true
         var written: [LoadedPage] = []
         do {
             for copy in copies {
@@ -488,8 +519,7 @@ final class WorkspaceModel {
             reloadsAfterDuplicating = false
             scheduleReload()
         }
-        // Continue in the copy, unless something else was opened in the meantime.
-        if selectedPageID == id, !written.isEmpty { select(top.id) }
+        return !written.isEmpty
     }
 
     var drafts: [Page] { pages.values.map(\.draft) }
@@ -518,6 +548,7 @@ final class WorkspaceModel {
         linkSources = Backlinks.index(all)
         tree = PageTree(pages: all)
         trashedIDs = PageTree.trashedIDs(in: all)
+        templateIDs = PageTree.templateIDs(in: all)
         trash = all.filter { $0.trashedAt != nil }.sorted { ($0.trashedAt!, $0.id.uuidString) > ($1.trashedAt!, $1.id.uuidString) }
     }
 
@@ -553,7 +584,7 @@ final class WorkspaceModel {
     /// Swaps the page with the previous or next one on the same level.
     func movePage(_ id: UUID, by step: Int) {
         guard let page = page(id) else { return }
-        let siblings = drafts.filter { $0.parentID == page.parentID && !trashedIDs.contains($0.id) }.sorted(by: PageTree.precedes)
+        let siblings = drafts.filter { $0.parentID == page.parentID && !trashedIDs.contains($0.id) && $0.isTemplate == page.isTemplate }.sorted(by: PageTree.precedes)
         guard let index = siblings.firstIndex(where: { $0.id == id }), siblings.indices.contains(index + step) else { return }
         let target = siblings[index + step].id
         movePage(id, step < 0 ? .before(target) : .after(target))
@@ -1112,7 +1143,7 @@ final class WorkspaceModel {
         state.generation += 1
         pages[id] = state
         let after = state.draft
-        if after.title != before.title || after.icon != before.icon || after.isFavorite != before.isFavorite
+        if after.title != before.title || after.icon != before.icon || after.isFavorite != before.isFavorite || after.isTemplate != before.isTemplate
             || after.position != before.position || after.parentID != before.parentID || after.trashedAt != before.trashedAt {
             rebuildTree()
         } else if after.linkTargets != before.linkTargets {

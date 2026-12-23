@@ -35,7 +35,7 @@ public enum PageCodec {
         switch object["schemaVersion"] as? Int {
         case 1:
             page = try LegacyPage.decode(data, object: object)
-        case let version? where (2...7).contains(version):
+        case let version? where (2...8).contains(version):
             try rejectUnknown(object, allowed: version > 2 ? Page.fieldNames : Page.fieldNames.subtracting(["database", "values"]))
             if let database = object["database"] as? [String: Any] {
                 try Database.rejectUnknown(in: database) { try rejectUnknown($0, allowed: $1) }

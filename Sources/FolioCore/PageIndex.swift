@@ -31,13 +31,16 @@ public struct PageIndex: Sendable {
     public func title(_ id: UUID) -> String { pages[id].map { $0.title.isEmpty ? untitled : $0.title } ?? "" }
 
     public func entries(of database: UUID) -> [Page] {
-        pages.values.filter { $0.parentID == database }.sorted(by: PageTree.precedes)
+        pages.values.filter { $0.parentID == database && !$0.isTemplate }.sorted(by: PageTree.precedes)
     }
 
     /// Entries from `ids` that exist in the database.
     func known(_ ids: [UUID], in database: UUID?) -> [UUID] {
         var seen: Set<UUID> = []
-        return ids.filter { pages[$0] != nil && pages[$0]?.parentID == database && seen.insert($0).inserted }
+        return ids.filter { id in
+            guard let page = pages[id] else { return false }
+            return page.parentID == database && !page.isTemplate && seen.insert(id).inserted
+        }
     }
 
     func linking(to id: UUID, by property: DatabaseProperty) -> [UUID] {

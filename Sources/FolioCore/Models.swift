@@ -123,8 +123,9 @@ public struct PageCover: Hashable, Codable, Sendable {
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
     /// Databases and entries with values need version 3, with relations version 4.
-    /// Tables in the text need version 5, files version 6, calendars version 7.
+    /// Tables in the text need version 5, files version 6, calendars version 7, templates version 8.
     public var schemaVersion: Int {
+        if isTemplate { return 8 }
         if database?.views.contains(where: { $0.layout == .calendar || $0.dateBy != nil }) == true { return 7 }
         if blocks.contains(where: { $0.kind == .file }) { return 6 }
         if blocks.contains(where: { $0.table != nil }) { return 5 }
@@ -141,6 +142,8 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
     public var icon: String?
     public var cover: PageCover?
     public var isFavorite: Bool
+    /// Pattern for new pages. In a database it is not an entry but a pattern for entries.
+    public var isTemplate = false
     /// Order among siblings. Title and ID break ties.
     public var position: Double
     public var trashedAt: Date?
@@ -176,7 +179,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case schemaVersion, id, parentID, title, revision, icon, cover, favorite, position, trashedAt, blocks, database, values
+        case schemaVersion, id, parentID, title, revision, icon, cover, favorite, template, position, trashedAt, blocks, database, values
     }
 
     static let fieldNames = Set(CodingKeys.allCases.map(\.rawValue))
@@ -190,6 +193,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
         icon = try container.decodeIfPresent(String.self, forKey: .icon)
         cover = try container.decodeIfPresent(PageCover.self, forKey: .cover)
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
+        isTemplate = try container.decodeIfPresent(Bool.self, forKey: .template) ?? false
         position = try container.decodeIfPresent(Double.self, forKey: .position) ?? 0
         trashedAt = try container.decodeIfPresent(Date.self, forKey: .trashedAt)
         blocks = try container.decode([Block].self, forKey: .blocks)
@@ -214,6 +218,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
         try container.encodeIfPresent(icon, forKey: .icon)
         try container.encodeIfPresent(cover, forKey: .cover)
         if isFavorite { try container.encode(true, forKey: .favorite) }
+        if isTemplate { try container.encode(true, forKey: .template) }
         try container.encode(position, forKey: .position)
         try container.encodeIfPresent(trashedAt, forKey: .trashedAt)
         try container.encode(blocks, forKey: .blocks)

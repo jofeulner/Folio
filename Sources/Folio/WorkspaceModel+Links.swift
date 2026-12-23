@@ -76,7 +76,7 @@ extension WorkspaceModel {
             guard let range = title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) else { return nil }
             return range.lowerBound == title.startIndex ? 0 : 1
         }
-        let hits = drafts.filter { $0.id != id && !isInTrash($0.id) }.compactMap { page in rank(page.title).map { (page, $0) } }
+        let hits = drafts.filter { $0.id != id && !isInTrash($0.id) && !templateIDs.contains($0.id) }.compactMap { page in rank(page.title).map { (page, $0) } }
             .sorted { left, right in
                 if left.1 != right.1 { return left.1 < right.1 }
                 let order = left.0.title.localizedStandardCompare(right.0.title)

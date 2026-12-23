@@ -1333,4 +1333,29 @@ final class EditorInteractionTests {
         let rows = try await accessibilityTree().filter { $0.name == "Gipfel" && $0.actions.count > 1 }
         #expect(rows.count == 2)
     }
+
+    @Test func templatesAppearInSidebarAndDatabase() async throws {
+        window.setContentSize(NSSize(width: 1280, height: 720))
+        window.appearance = NSAppearance(named: .aqua)
+        await model.createPage()
+        let page = try #require(model.selectedPageID)
+        model.updateTitle("Protokoll", of: page)
+        model.setIcon("📝", of: page)
+        model.setTemplate(true, page)
+        try await settle()
+        try snapshot("template")
+        let names = try await accessibilityTree().map(\.name)
+        #expect(names.contains("Vorlagen") && names.contains("Protokoll"))
+        let database = try await makeDatabase()
+        await model.createTemplate(in: database)
+        let template = try #require(model.selectedPageID)
+        try await settle()
+        #expect(try focusedView().content.text == "Neue Vorlage")
+        try snapshot("template-entry")
+        model.select(database)
+        try await settle()
+        try snapshot("template-database")
+        #expect(model.rows(of: database).count == 3 && !model.rows(of: database).contains { $0.id == template })
+        #expect(try await accessibilityTree().contains { $0.name == "Vorlagen" && $0.role.contains("Button") })
+    }
 }

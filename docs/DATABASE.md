@@ -1,4 +1,9 @@
-# Persistence format v7
+# Persistence format v8
+Only templates are written as schemaVersion 8; all other pages keep their version, including pages created from a template. Older Folio builds show v8 pages as an unknown version and leave them unchanged.
+
+- **template**: `true` marks a page as a template. Its subpages belong to it and do not carry the mark themselves. A template whose parent is a database is a pattern for entries and not an entry.
+
+## Persistence format v7
 Only databases with a calendar view are written as schemaVersion 7; all other pages keep their version. The format of entries does not change. Older Folio builds show v7 pages as an unknown version and leave them unchanged.
 
 - **views**: `layout` can also be `calendar`. `dateBy` optionally names the date property, otherwise the first one applies.

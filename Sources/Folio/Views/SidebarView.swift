@@ -49,6 +49,14 @@ struct SidebarView: View {
                 Menu {
                     Button(L("Neue Seite"), systemImage: "doc.text") { Task { await model.createPage() } }
                     Button(L("Neue Datenbank"), systemImage: "tablecells") { Task { await model.createDatabase() } }
+                    if !model.tree.templates.isEmpty {
+                        Menu(L("Neue Seite aus Vorlage"), systemImage: "doc.on.doc") {
+                            ForEach(model.tree.templates) { template in
+                                Button(displayTitle(template.title)) { Task { await model.createPage(fromTemplate: template.id) } }
+                            }
+                        }
+                        .disabled(model.isDuplicating)
+                    }
                     Divider()
                     Button(L("Importieren …"), systemImage: "square.and.arrow.down") { Panels.chooseImport(for: model) }
                 } label: {
@@ -60,6 +68,7 @@ struct SidebarView: View {
                 .padding(.trailing, 4)
             }
             ForEach(model.tree.roots) { PageRow(node: $0, level: 0) }
+            section(L("Vorlagen"), model.tree.templates)
             section(L("Elternseite fehlt"), model.tree.orphans)
             section(L("Zyklische Zuordnung"), model.tree.cyclic)
             if !model.problems.isEmpty {
@@ -139,6 +148,15 @@ struct PageActions: View {
             }
             Button(L("Duplizieren"), systemImage: "plus.square.on.square") { Task { await model.duplicatePage(pageID) } }
                 .disabled(model.isDuplicating)
+            if page.isTemplate {
+                Button(model.databasePage(of: page) == nil ? L("Neue Seite aus Vorlage") : L("Neuer Eintrag aus Vorlage"), systemImage: "doc.badge.plus") {
+                    Task { await model.createPage(fromTemplate: pageID) }
+                }
+                .disabled(model.isDuplicating)
+            }
+            Button(page.isTemplate ? L("Nicht mehr als Vorlage verwenden") : L("Als Vorlage verwenden"), systemImage: "doc.on.doc") {
+                model.setTemplate(!page.isTemplate, pageID)
+            }
             Divider()
             Button(L("Nach oben"), systemImage: "arrow.up") { model.movePage(pageID, by: -1) }
             Button(L("Nach unten"), systemImage: "arrow.down") { model.movePage(pageID, by: 1) }

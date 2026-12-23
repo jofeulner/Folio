@@ -2,6 +2,7 @@
 "%@ von %@" = "%@ von %@";
 "%@, %@ von %@" = "%@, %@ von %@";
 "Alle Zwischenstände" = "Alle Zwischenstände";
+"Als Vorlage verwenden" = "Als Vorlage verwenden";
 "Andere Seiten sind nicht gespeichert" = "Andere Seiten sind nicht gespeichert";
 "Auf der Seite suchen" = "Auf der Seite suchen";
 "Ausdünnen …" = "Ausdünnen …";
@@ -38,12 +39,18 @@
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.";
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken.";
 "Nächster Treffer" = "Nächster Treffer";
+"Neue Einträge aus dieser Vorlage übernehmen Inhalt und Werte." = "Neue Einträge aus dieser Vorlage übernehmen Inhalt und Werte.";
+"Neue Seite aus Vorlage" = "Neue Seite aus Vorlage";
+"Neue Seiten aus dieser Vorlage übernehmen Inhalt und Unterseiten." = "Neue Seiten aus dieser Vorlage übernehmen Inhalt und Unterseiten.";
+"Neue Vorlage" = "Neue Vorlage";
+"Neuer Eintrag aus Vorlage" = "Neuer Eintrag aus Vorlage";
 "Nicht geprüft" = "Nicht geprüft";
+"Nicht mehr als Vorlage verwenden" = "Nicht mehr als Vorlage verwenden";
 "Noch keine früheren Fassungen" = "Noch keine früheren Fassungen";
 "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten." = "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten.";
 "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache." = "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache.";
 "Schließen" = "Schließen";
-"Seite wird dupliziert …" = "Seite wird dupliziert …";
+"Seite wird kopiert …" = "Seite wird kopiert …";
 "Seite zeigen" = "Seite zeigen";
 "Sicherungen auf diesem Mac" = "Sicherungen auf diesem Mac";
 "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung." = "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung.";
@@ -60,6 +67,9 @@
 "Versionsverlauf …" = "Versionsverlauf …";
 "Versionsverlauf" = "Versionsverlauf";
 "Vorheriger Treffer" = "Vorheriger Treffer";
+"Vorlage bearbeiten" = "Vorlage bearbeiten";
+"Vorlage" = "Vorlage";
+"Vorlagen" = "Vorlagen";
 "Weiterarbeiten" = "Weiterarbeiten";
 "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert." = "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert.";
 "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht." = "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht.";

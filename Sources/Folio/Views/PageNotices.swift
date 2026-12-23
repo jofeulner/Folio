@@ -18,6 +18,17 @@ struct PageNotices: View {
                     DeleteButton(pageID: pageID)
                 }
             }
+            if let page = model.page(pageID), page.isTemplate, !model.isInTrash(pageID) {
+                let isEntry = model.databasePage(of: page) != nil
+                notice(
+                    L("Vorlage"),
+                    isEntry ? L("Neue Einträge aus dieser Vorlage übernehmen Inhalt und Werte.") : L("Neue Seiten aus dieser Vorlage übernehmen Inhalt und Unterseiten."),
+                    symbol: "doc.on.doc"
+                ) {
+                    Button(isEntry ? L("Neuer Eintrag aus Vorlage") : L("Neue Seite aus Vorlage")) { Task { await model.createPage(fromTemplate: pageID) } }
+                        .disabled(model.isDuplicating)
+                }
+            }
             if case .failed(let message) = model.status(of: pageID) {
                 notice(L("Speichern fehlgeschlagen"), message + " " + L("Dein Entwurf ist noch geöffnet."), symbol: "xmark.octagon") {
                     Button(L("Erneut versuchen")) { Task { await model.flush(pageID) } }

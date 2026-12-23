@@ -5,6 +5,7 @@
 - Version history: view earlier versions of a page and restore them
 - Find on page with ⌘F, including table cells and collapsed toggles
 - Duplicate pages including subpages and database entries
+- Templates for pages and database entries, stored in the new format version 8. Earlier versions of Folio cannot open templates; all other pages keep their format.
 - Fixed: a favorite on the top level was missing from the page tree in the sidebar
 - "Über Folio" shows the version, copyright, license and a link to the repository
 

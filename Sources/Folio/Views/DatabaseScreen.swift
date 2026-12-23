@@ -75,6 +75,7 @@ private struct DatabaseToolbar: View {
             .buttonStyle(.plain)
             .help(L("Neuer Eintrag"))
             .accessibilityLabel(L("Neuer Eintrag"))
+            templateMenu
         }
         .font(.system(size: 13))
         .foregroundStyle(.theme(Theme.secondaryText))
@@ -88,6 +89,27 @@ private struct DatabaseToolbar: View {
             }
             Button(L("Abbrechen"), role: .cancel) {}
         }
+    }
+
+    private var templateMenu: some View {
+        let templates = model.templates(of: pageID)
+        return Menu {
+            if !templates.isEmpty {
+                Section(L("Neuer Eintrag aus Vorlage")) {
+                    ForEach(templates) { template in
+                        Button(displayTitle(template.title)) { Task { await model.createPage(fromTemplate: template.id) } }
+                    }
+                }
+                Menu(L("Vorlage bearbeiten")) {
+                    ForEach(templates) { template in Button(displayTitle(template.title)) { model.select(template.id) } }
+                }
+            }
+            Button(L("Neue Vorlage"), systemImage: "plus") { Task { await model.createTemplate(in: pageID) } }
+        } label: { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 16, height: 18) }
+            .menuStyle(.button).buttonStyle(HoverButtonStyle()).menuIndicator(.hidden).fixedSize()
+            .disabled(model.isDuplicating)
+            .help(L("Vorlagen"))
+            .accessibilityLabel(L("Vorlagen"))
     }
 
     /// In the board and without a date property there would be no field for the title.

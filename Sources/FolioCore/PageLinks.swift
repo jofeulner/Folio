@@ -49,9 +49,9 @@ extension Page {
 }
 
 public enum Backlinks {
-    /// Target to linking pages. Without trash, self links and the page block of the parent page.
+    /// Target to linking pages. Without trash, templates, self links and the page block of the parent page.
     public static func index(_ pages: [Page]) -> [UUID: Set<UUID>] {
-        let hidden = PageTree.trashedIDs(in: pages)
+        let hidden = PageTree.trashedIDs(in: pages).union(PageTree.templateIDs(in: pages))
         let parents = Dictionary(pages.map { ($0.id, $0.parentID) }) { first, _ in first }
         var result: [UUID: Set<UUID>] = [:]
         for page in pages where !hidden.contains(page.id) {
