@@ -40,7 +40,7 @@ struct SidebarView: View {
         LazyVStack(alignment: .leading, spacing: 1) {
             if !model.tree.favorites.isEmpty {
                 header(L("Favoriten"))
-                ForEach(model.tree.favorites) { PageRow(node: $0, level: 0, isMovable: false) }
+                ForEach(model.tree.favorites, id: \.favoriteID) { PageRow(node: $0, level: 0, isMovable: false) }
                 Color.clear.frame(height: 14)
             }
             HStack {
@@ -114,6 +114,11 @@ struct SidebarToggle: View {
         .help(L("Seitenleiste ein- oder ausblenden"))
         .accessibilityLabel(L("Seitenleiste ein- oder ausblenden"))
     }
+}
+
+private extension PageNode {
+    /// A lazy stack shows only one of two rows with the same ID, and a favorite is also in the page tree.
+    var favoriteID: String { "favorite-\(id)" }
 }
 
 /// Actions of a page, in the context menu and the top bar.

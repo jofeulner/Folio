@@ -1251,4 +1251,16 @@ final class EditorInteractionTests {
         try await settle { !self.isMarked(inner.id, at: 0) }
         #expect(isMarked(inner.id, at: 3) && !isMarked(inner.id, at: 0))
     }
+
+    @Test func favoriteAlsoStaysInThePageTree() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        model.updateTitle("Gipfel", of: id)
+        await model.createPage(parentID: id)
+        await model.createPage()
+        model.toggleFavorite(id)
+        try await settle()
+        let rows = try await accessibilityTree().filter { $0.name == "Gipfel" && $0.actions.count > 1 }
+        #expect(rows.count == 2)
+    }
 }
