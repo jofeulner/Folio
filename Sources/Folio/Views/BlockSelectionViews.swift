@@ -15,11 +15,21 @@ final class BlockRowRegistry {
             let frame = view.convert(view.bounds, to: nil)
             return max(frame.minY - point.y, point.y - frame.maxY, 0)
         }
-        return rows.allObjects.filter { $0.window === window }.min { distance($0) < distance($1) }?.blockID
+        return shown(in: window).min { distance($0) < distance($1) }?.blockID
     }
 
+    /// Rollt zu einer Zeile, die es in der Oberfläche gerade nicht gibt.
+    var scrollToMissing: (UUID) -> Void = { _ in }
+
+    /// SwiftUI hält verschwundene Zeilen eine Weile versteckt vor. Sie zählen nicht.
+    private func shown(in window: NSWindow?) -> [BlockRowAnchor.AnchorView] {
+        rows.allObjects.filter { $0.window != nil && $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
+    }
+
+    func contains(_ id: UUID) -> Bool { rows.allObjects.contains { $0.blockID == id && $0.window != nil && !$0.isHiddenOrHasHiddenAncestor } }
+
     func reveal(_ id: UUID, in window: NSWindow?) {
-        guard let view = rows.allObjects.first(where: { $0.blockID == id && $0.window === window }) else { return }
+        guard let view = shown(in: window).first(where: { $0.blockID == id }) else { return scrollToMissing(id) }
         view.scrollToVisible(view.bounds)
     }
 }
@@ -28,27 +38,45 @@ final class BlockRowRegistry {
 @MainActor
 final class SelectionDrag {
     private var timer: Timer?
+    /// Hält die Ausgangszeile fest, auch wenn sie beim Rollen aus der Oberfläche verschwindet.
+    private var origin: NSView?
     private var last: NSEvent?
-    private var action: ((NSPoint) -> Void)?
+    private var action: ((NSPoint, NSWindow) -> Void)?
 
-    func update(_ view: NSView, _ event: NSEvent, action: @escaping (NSPoint) -> Void) {
+    func update(_ view: NSView, _ event: NSEvent, action: @escaping (NSPoint, NSWindow) -> Void) {
+        guard let window = view.window else { return }
         last = event
         self.action = action
-        action(event.locationInWindow)
+        action(event.locationInWindow, window)
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self, weak view] _ in
+        origin = view
+        let content = view.enclosingScrollView?.documentView
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self, weak content, weak window] _ in
             MainActor.assumeIsolated {
-                guard let self, let view, let last = self.last, NSEvent.pressedMouseButtons & 1 == 1 else { self?.stop(); return }
-                if view.autoscroll(with: last) { self.action?(last.locationInWindow) }
+                guard let self, let origin = self.origin, let content, let window, NSEvent.pressedMouseButtons & 1 == 1 else { self?.stop(); return }
+                // Eine verschwundene Zeile bekommt keine Mausereignisse mehr, also selbst nachsehen.
+                let isGone = origin.window == nil || origin.isHiddenOrHasHiddenAncestor
+                if isGone { self.last = Self.drag(in: window) }
+                guard let last = self.last else { return }
+                if content.autoscroll(with: last) || isGone { self.action?(last.locationInWindow, window) }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
+    private static func drag(in window: NSWindow) -> NSEvent? {
+        NSEvent.mouseEvent(
+            with: .leftMouseDragged, location: window.mouseLocationOutsideOfEventStream, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        )
+    }
+
     func stop() {
         timer?.invalidate()
         timer = nil
+        origin = nil
         last = nil
         action = nil
     }
@@ -90,8 +118,8 @@ struct BlockRowAnchor: NSViewRepresentable {
 
         override func mouseDragged(with event: NSEvent) {
             guard let start, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 else { return }
-            drag.update(self, event) { [weak self] point in
-                guard let self, let window, let pageID, let blockID else { return }
+            drag.update(self, event) { [weak self] point, window in
+                guard let self, let pageID, let blockID else { return }
                 _ = model?.dragSelection(from: blockID, to: point, in: window, includesStart: true, of: pageID)
             }
         }

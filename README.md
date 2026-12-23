@@ -80,6 +80,7 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 - Tabellen im Text: gleich breite Spalten, keine verbundenen Zellen, keine Bilder in Zellen.
 - Import: Tabellen mit mehr als 1.000 Zellen werden Codeblöcke. Dateien über 200 MB und solche, die keine Seite nennt, fehlen und stehen im Bericht. Verknüpfungen und Formeln aus Notion werden Text. Mit einem echten Notion-Export noch nicht geprüft.
 - Über mehrere Blöcke hinweg lassen sich nur ganze Blöcke markieren, nicht Teile eines Satzes.
+- Markierter Text in einem Block verliert seine Markierung, wenn der Block weit aus dem Bild rollt. Die Schreibmarke bleibt.
 - Beim Einfügen von mehrzeiligem Text aus anderen Programmen gehen Leerzeilen verloren.
 - Ungelöste iCloud-Versionen werden angezeigt, aber nicht in Folio aufgelöst.
 - Markdown-Zeichen im Text werden beim Export nicht maskiert, Farben entfallen.

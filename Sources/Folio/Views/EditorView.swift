@@ -9,6 +9,20 @@ struct EditorView: View {
     var body: some View {
         let numbers = page.listNumbers
         let selected = model.selectedBlockIDs(in: page)
+        ScrollViewReader { proxy in
+            editor(numbers, selected)
+                .onChange(of: page.id) { _, id in
+                    // Beim Wechsel in eine Konfliktkopie wird weitergeschrieben, die Stelle bleibt.
+                    if model.conflict(for: id)?.copyID != id { scroll.scrollTo(edge: .top) }
+                }
+                .onChange(of: model.focusRequest) { _, request in
+                    if let request, request.scrolls, let row = model.row(of: request), !model.blockRows.contains(row) { proxy.scrollTo(row) }
+                }
+                .onAppear { model.blockRows.scrollToMissing = { proxy.scrollTo($0) } }
+        }
+    }
+
+    private func editor(_ numbers: [UUID: Int], _ selected: Set<UUID>) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageCoverView(pageID: page.id, cover: page.cover)
@@ -23,8 +37,12 @@ struct EditorView: View {
                         }
                     }
                     .padding(.horizontal, Theme.gutter)
-                    ForEach(page.visibleBlocks) { block in
-                        BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id))
+                    // Nur sichtbare Zeilen: Auf langen Seiten kostete sonst jedes Zeichen das Layout aller Blöcke.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(page.visibleBlocks) { block in
+                            BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id))
+                                .onAppear { model.rowAppeared(block.id) }
+                        }
                     }
                     Button { model.focusEnd(of: page.id) } label: {
                         Color.clear.frame(height: 260).contentShape(.rect)
@@ -44,11 +62,8 @@ struct EditorView: View {
             }
         }
         .background { BlockSelectionKeys(selection: selected.isEmpty ? nil : model.blockSelection, count: selected.count).accessibilityHidden(true) }
+        .background { CaretKeeper(caret: model.parkedCaret).accessibilityHidden(true) }
         .background(.theme(Theme.page))
-        .onChange(of: page.id) { _, id in
-            // Beim Wechsel in eine Konfliktkopie wird weitergeschrieben, die Stelle bleibt.
-            if model.conflict(for: id)?.copyID != id { scroll.scrollTo(edge: .top) }
-        }
     }
 }
 

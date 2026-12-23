@@ -646,6 +646,138 @@ final class EditorInteractionTests {
         #expect(model.importPhase == nil && model.drafts.contains { $0.title == "Notiz" })
     }
 
+    private func openLongPage(_ count: Int = 400) async throws -> (id: UUID, blocks: [Block]) {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let blocks = (0..<count).map { Block(text: "Block \($0)") }
+        model.mutate(id) { $0.blocks = blocks }
+        try await settle()
+        return (id, blocks)
+    }
+
+    private func scrollView() throws -> NSScrollView {
+        func find(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(find) }
+        return try #require(window.contentView.map(find)?.max { $0.frame.width < $1.frame.width })
+    }
+
+    private func isVisible(_ view: NSView) throws -> Bool {
+        let area = try scrollView()
+        return area.convert(area.bounds, to: nil).intersects(view.convert(view.bounds, to: nil))
+    }
+
+    @Test func distantBlockTakesFocusAndText() async throws {
+        let (id, blocks) = try await openLongPage()
+        for index in [300, 399, 0] {
+            model.focus(.block(blocks[index].id), of: id)
+            try await settle { (window.firstResponder as? GrowingTextView)?.blockID == blocks[index].id }
+            try await settle()
+            #expect(try focusedView().blockID == blocks[index].id)
+            #expect(try isVisible(focusedView()))
+            try type("!")
+            #expect(model.page(id)?.blocks[index].text == "Block \(index)!")
+        }
+    }
+
+    @Test func arrowKeysCrossTheVisibleEdge() async throws {
+        let (id, blocks) = try await openLongPage()
+        model.focus(.block(blocks[0].id), of: id, at: 0)
+        try await settle()
+        for index in 1...60 {
+            try focusedView().doCommand(by: #selector(NSResponder.moveDown(_:)))
+            try await settle { (window.firstResponder as? GrowingTextView)?.blockID == blocks[index].id }
+            try #require(try focusedView().blockID == blocks[index].id)
+        }
+        try await settle()
+        #expect(try isVisible(focusedView()))
+    }
+
+    @Test func typingAfterScrollingAwayIsKept() async throws {
+        let (id, blocks) = try await openLongPage()
+        model.focus(.block(blocks[2].id), of: id)
+        try await settle()
+        let area = try scrollView()
+        for step in 1...10 {
+            area.contentView.scroll(to: NSPoint(x: 0, y: CGFloat(step) * 800))
+            area.reflectScrolledClipView(area.contentView)
+            try await settle()
+        }
+        for character in ["!", "?"] {
+            window.sendEvent(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: character, charactersIgnoringModifiers: character,
+                isARepeat: false, keyCode: 0
+            )))
+        }
+        try await settle { model.page(id)?.blocks[2].text == "Block 2!?" }
+        #expect(model.page(id)?.blocks[2].text == "Block 2!?")
+        #expect(try focusedView().blockID == blocks[2].id && isVisible(focusedView()))
+        #expect(model.parkedCaret == nil)
+    }
+
+    @Test func scrollingBackRestoresCaret() async throws {
+        let (id, blocks) = try await openLongPage()
+        model.focus(.block(blocks[2].id), of: id, at: 3)
+        try await settle()
+        let area = try scrollView()
+        for y in [800, 1600, 2400, 4800, 8000, 4800, 2400, 1600, 800, 0] {
+            area.contentView.scroll(to: NSPoint(x: 0, y: y))
+            area.reflectScrolledClipView(area.contentView)
+            try await settle()
+            if y == 8000 { #expect(model.parkedCaret?.blockID == blocks[2].id) }
+        }
+        #expect(try focusedView().blockID == blocks[2].id)
+        #expect(try focusedView().selectedRange().location == 3)
+        #expect(area.contentView.bounds.minY == 0)
+    }
+
+    @Test func extendingSelectionScrollsAlong() async throws {
+        let (id, blocks) = try await openLongPage()
+        model.focus(.block(blocks[0].id), of: id)
+        try await settle()
+        try focusedView().doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        try await settle()
+        let keys = try #require(window.firstResponder as? BlockSelectionKeys.KeyView)
+        for _ in 0..<60 {
+            keys.doCommand(by: #selector(NSResponder.moveDownAndModifySelection(_:)))
+            try await settle { false }
+        }
+        #expect(model.blockSelection?.head == blocks[60].id)
+        #expect(try scrollView().contentView.bounds.minY > 500)
+    }
+
+    @Test(arguments: [200, 1000, 3000]) func measuresLongPages(count: Int) async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        let kinds: [BlockKind] = [.paragraph, .paragraph, .heading2, .bulleted, .task, .paragraph, .numbered, .quote]
+        let blocks = (0..<count).map { index in
+            Block(kind: kinds[index % kinds.count], text: "Block \(index) mit etwas Text, der über eine Zeile hinausgeht, damit der Umbruch mitgemessen wird.",
+                  checked: kinds[index % kinds.count] == .task ? false : nil)
+        }
+        let clock = ContinuousClock()
+        let opening = clock.measure {
+            model.mutate(id) { $0.blocks = blocks }
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+        try await settle()
+        model.focus(.block(blocks[count / 2].id), of: id)
+        try await settle()
+        let typing = try clock.measure {
+            for _ in 0..<10 {
+                try type("x")
+                window.contentView?.layoutSubtreeIfNeeded()
+            }
+        }
+        let splitting = clock.measure {
+            _ = model.handle(.insertNewline(utf16Offset: 5), in: .block(blocks[count / 2].id), of: id)
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+        let modelOnly = clock.measure {
+            for index in 0..<10 { model.updateContent(RichText("Text \(index)"), block: blocks[1].id, of: id) }
+        }
+        let saving = await clock.measure { _ = await model.flushAll() }
+        print("MESSUNG Seite \(count): öffnen \(opening), Zeichen \(typing / 10), Return \(splitting), nur Modell \(modelOnly / 10), sichern \(saving)")
+    }
+
     @Test func storageDialogRendersAndCloses() async throws {
         window.appearance = NSAppearance(named: .aqua)
         await model.measureStorage()

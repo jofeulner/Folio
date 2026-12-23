@@ -358,7 +358,8 @@ struct BlockRow: View {
             onDragSelect: { model.dragSelection(from: block.id, to: $0, in: $1, of: pageID) },
             onShiftClick: { model.extendSelection(from: $0, to: block.id, of: pageID) },
             onCopy: model.addToClipboard,
-            onOpenPage: model.openLinkedPage
+            onOpenPage: model.openLinkedPage,
+            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: block.id, utf16Offset: $0)) }
         )
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }
     }

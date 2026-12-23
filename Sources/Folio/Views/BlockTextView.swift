@@ -137,6 +137,8 @@ struct BlockTextView: NSViewRepresentable {
     /// Ergänzt die Zwischenablage um die Formatierung des kopierten Texts.
     var onCopy: (RichText) -> Void = { _ in }
     var onOpenPage: (UUID) -> Void = { _ in }
+    /// Die Zeile verschwindet beim Rollen, während sie den Fokus hat. Wert: Lage der Schreibmarke.
+    var onFocusedRemoval: (Int) -> Void = { _ in }
 
     private var renderer: TextRenderer {
         TextRenderer(style: style, color: color, language: language, unavailablePages: unavailablePages)
@@ -172,6 +174,7 @@ struct BlockTextView: NSViewRepresentable {
         view.onDragSelect = onDragSelect
         view.onShiftClick = onShiftClick
         view.onCopy = onCopy
+        view.onFocusedRemoval = onFocusedRemoval
         if let focus { view.requestFocus(focus) }
     }
 
@@ -275,7 +278,7 @@ struct BlockTextView: NSViewRepresentable {
     }
 }
 
-final class GrowingTextView: NSTextView {
+final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     var placeholder = "" { didSet { if placeholder != oldValue { needsDisplay = true } } }
     var showsPlaceholderAlways = false { didSet { if showsPlaceholderAlways != oldValue { needsDisplay = true } } }
     var onFocusLost: () -> Void = {}
@@ -297,7 +300,10 @@ final class GrowingTextView: NSTextView {
     private var pressedLink: (link: Any, index: Int, start: NSPoint)?
     private let drag = SelectionDrag()
     private(set) var renderer = TextRenderer(style: .body)
+    var onFocusedRemoval: (Int) -> Void = { _ in }
     private var pendingFocus: FocusRequest?
+    /// Höhe je Breite, gültig bis zur nächsten Textänderung.
+    private var heights: [CGFloat: CGFloat] = [:]
 
     static func make() -> GrowingTextView {
         // TextKit 1, weil Höhe und Zeilenlage synchron gebraucht werden.
@@ -307,6 +313,7 @@ final class GrowingTextView: NSTextView {
         storage.addLayoutManager(layout)
         layout.addTextContainer(container)
         let view = GrowingTextView(frame: .zero, textContainer: container)
+        storage.delegate = view
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false
         view.textContainerInset = .zero
@@ -330,6 +337,7 @@ final class GrowingTextView: NSTextView {
 
     func show(_ content: RichText, with renderer: TextRenderer) {
         self.renderer = renderer
+        heights = [:]
         let selection = selectedRange()
         textStorage?.setAttributedString(renderer.render(content))
         isAutomaticQuoteSubstitutionEnabled = renderer.style != .code && NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
@@ -446,14 +454,30 @@ final class GrowingTextView: NSTextView {
 
     // MARK: Größe und Zeilenlage
 
+    /// SwiftUI fragt bei jeder Änderung der Seite alle Blöcke, oft mit mehreren Breiten. Ohne die gemerkten
+    /// Höhen würde jedes Mal der Text aller Blöcke neu gesetzt.
     func height(forWidth width: CGFloat) -> CGFloat {
+        if let height = heights[width] { return height }
         guard let layoutManager, let textContainer else { return 0 }
         if textContainer.size.width != width {
             textContainer.size = NSSize(width: width, height: .greatestFiniteMagnitude)
         }
         layoutManager.ensureLayout(for: textContainer)
         let line = layoutManager.defaultLineHeight(for: renderer.style.font)
-        return ceil(max(layoutManager.usedRect(for: textContainer).height, line))
+        let height = ceil(max(layoutManager.usedRect(for: textContainer).height, line))
+        // Eine Probe mit anderer Breite darf den sichtbaren Umbruch nicht ändern.
+        if bounds.width > 0, bounds.width != width {
+            textContainer.size = NSSize(width: bounds.width, height: .greatestFiniteMagnitude)
+        }
+        if heights.count >= 8 { heights = [:] }
+        heights[width] = height
+        return height
+    }
+
+    func textStorage(
+        _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int
+    ) {
+        heights = [:]
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -496,18 +520,24 @@ final class GrowingTextView: NSTextView {
         DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() }
     }
 
+    /// SwiftUI versteckt Zeilen außerhalb des Bildes, bevor es sie entfernt.
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        if pendingFocus != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() } }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if pendingFocus != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() } }
     }
 
     private func applyPendingFocus() {
-        guard let request = pendingFocus, let window else { return }
+        guard let request = pendingFocus, let window, !isHiddenOrHasHiddenAncestor else { return }
         pendingFocus = nil
         window.makeFirstResponder(self)
         let length = (string as NSString).length
         setSelectedRange(NSRange(location: min(request.utf16Offset ?? length, length), length: 0))
-        scrollRangeToVisible(selectedRange())
+        if request.scrolls { scrollRangeToVisible(selectedRange()) }
         onFocusApplied(request.serial)
     }
 
@@ -519,6 +549,7 @@ final class GrowingTextView: NSTextView {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
+            if isHiddenOrHasHiddenAncestor || window == nil { onFocusedRemoval(selectedRange().location) }
             needsDisplay = true
             setSelectedRange(NSRange(location: selectedRange().location, length: 0))
             let onFocusLost = onFocusLost
@@ -569,12 +600,13 @@ final class GrowingTextView: NSTextView {
             pressedLink = nil
             window?.makeFirstResponder(self)
         }
-        drag.update(self, event) { [weak self] in self?.dragSelection(to: $0) }
+        drag.update(self, event) { [weak self] in self?.dragSelection(to: $0, in: $1) }
     }
 
-    private func dragSelection(to point: NSPoint) {
-        guard let window, let onDragSelect else { return }
+    private func dragSelection(to point: NSPoint, in window: NSWindow) {
+        guard let onDragSelect else { return }
         if onDragSelect(point, window) { return setSelectedRange(NSRange(location: selectionAnchor, length: 0)) }
+        guard self.window === window, !isHiddenOrHasHiddenAncestor else { return }
         // Zurück im Ausgangsblock wird wieder Text markiert.
         if window.firstResponder !== self { window.makeFirstResponder(self) }
         let index = characterIndexForInsertion(at: convert(point, from: nil))

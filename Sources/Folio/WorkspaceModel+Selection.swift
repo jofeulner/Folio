@@ -32,7 +32,7 @@ extension WorkspaceModel {
     }
 
     /// Block einer Tabellenzelle, sonst der Block selbst.
-    private func root(of field: UUID, in page: Page) -> UUID? {
+    func root(of field: UUID, in page: Page) -> UUID? {
         page.index(of: field) != nil ? field : page.tableBlock(containing: field)?.id
     }
 

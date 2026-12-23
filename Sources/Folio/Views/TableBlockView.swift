@@ -163,7 +163,8 @@ private struct TableCellView: View {
             onDragSelect: { model.dragSelection(from: cell.id, to: $0, in: $1, of: pageID) },
             onShiftClick: { model.extendSelection(from: $0, to: cell.id, of: pageID) },
             onCopy: model.addToClipboard,
-            onOpenPage: model.openLinkedPage
+            onOpenPage: model.openLinkedPage,
+            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: cell.id, utf16Offset: $0)) }
         )
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }
         .padding(.horizontal, 10)

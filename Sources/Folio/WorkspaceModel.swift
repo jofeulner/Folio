@@ -131,6 +131,8 @@ struct FocusRequest: Equatable {
     /// nil setzt den Cursor ans Ende.
     let utf16Offset: Int?
     let serial: Int
+    /// false, wenn der Fokus still zurückkehrt, während die Seite gerade rollt.
+    var scrolls = true
 }
 
 enum SlashOption: Hashable {
@@ -191,6 +193,7 @@ final class WorkspaceModel {
     private(set) var linkSources: [UUID: Set<UUID>] = [:]
     private(set) var textSelection: TextSelection?
     var blockSelection: BlockSelection?
+    var parkedCaret: ParkedCaret?
     @ObservationIgnored var selectionSerial = 0
     /// Lage der Blockzeilen auf dem Bildschirm, für das Markieren mit der Maus.
     @ObservationIgnored let blockRows = BlockRowRegistry()
@@ -367,6 +370,7 @@ final class WorkspaceModel {
         mentionMenu = nil
         textSelection = nil
         blockSelection = nil
+        parkedCaret = nil
         linkRequest = nil
         reverseOffer = nil
     }
@@ -968,9 +972,9 @@ final class WorkspaceModel {
         return true
     }
 
-    func focus(_ field: EditorField, of id: UUID, at offset: Int? = nil) {
+    func focus(_ field: EditorField, of id: UUID, at offset: Int? = nil, scrolls: Bool = true) {
         focusSerial += 1
-        focusRequest = FocusRequest(pageID: id, field: field, utf16Offset: offset, serial: focusSerial)
+        focusRequest = FocusRequest(pageID: id, field: field, utf16Offset: offset, serial: focusSerial, scrolls: scrolls)
     }
 
     func focusTitle(of id: UUID) { focus(.title, of: id) }
