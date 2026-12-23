@@ -467,4 +467,19 @@ final class DatabaseModelTests {
         #expect(await model.flushAll().isEmpty)
         #expect(try await savedEntries(of: id).first { $0.id == entry }?.blocks.last?.text.contains("getippt") == true)
     }
+
+    @Test func relationOfACopyLeavesTheReverseColumnOfTheOriginal() async throws {
+        let model = await openModel()
+        let (tasks, projects, relation, reverse) = try await linked(model)
+        await model.duplicatePage(tasks)
+        let copy = try #require(model.selectedPageID)
+        #expect(copy != tasks && model.page(copy)?.database?.property(relation.id) != nil)
+        #expect(model.reverseColumn(of: relation.id, in: copy) == nil)
+        model.addReverse(ReverseOffer(databaseID: copy, relationID: relation.id, targetID: projects))
+        let second = try #require(model.reverseColumn(of: relation.id, in: copy))
+        #expect(second.propertyID != reverse.id)
+        model.removeProperty(relation.id, from: copy)
+        #expect(model.page(projects)?.database?.property(reverse.id) == reverse)
+        #expect(model.page(projects)?.database?.property(second.propertyID) == nil)
+    }
 }

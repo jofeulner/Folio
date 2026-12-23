@@ -124,6 +124,6 @@ final class ImportModelTests {
         let data = try Data(contentsOf: target)
         // Without the byte order mark Excel shows broken umlauts.
         #expect(data.starts(with: [0xEF, 0xBB, 0xBF]))
-        #expect(String(decoding: data.dropFirst(3), as: UTF8.self) == "Name;Betrag;Bezahlt\r\nMiete Januar;1250,5;Yes\r\n")
+        #expect(String(decoding: data.dropFirst(3), as: UTF8.self) == "Name;Betrag;Bezahlt\r\nMiete Januar;\"1250,5\";Yes\r\n")
     }
 }

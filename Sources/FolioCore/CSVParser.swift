@@ -2,20 +2,36 @@ import Foundation
 
 /// Comma-separated values according to RFC 4180, including line breaks inside quotes.
 enum CSVParser {
-    /// The most frequent candidate in the first row outside quotes. Spreadsheets also write semicolons and tabs.
-    static func separator(of text: String) -> Unicode.Scalar {
-        var counts: [Unicode.Scalar: Int] = [:], isQuoted = false
-        for scalar in text.unicodeScalars {
-            if scalar == "\"" { isQuoted.toggle() } else if !isQuoted {
-                if scalar == "\n" { break }
-                counts[scalar, default: 0] += 1
-            }
+    /// Splits a file whose separator is unknown. Spreadsheets also write semicolons and tabs.
+    static func detect(_ text: String) -> (rows: [[String]], separator: Unicode.Scalar?) {
+        // Hint that Excel understands and that is not part of the table.
+        if let hint = text.prefixMatch(of: /"?sep=(.)"?\r?(\n|$)/), let scalar = hint.1.unicodeScalars.first {
+            return (rows(String(text[hint.range.upperBound...]), separator: scalar), scalar)
         }
-        let candidates: [Unicode.Scalar] = [",", ";", "\t"]
-        return candidates.reduce(",") { counts[$1, default: 0] > counts[$0, default: 0] ? $1 : $0 }
+        let separator = separator(of: text)
+        return (rows(text, separator: separator), separator)
     }
 
-    static func rows(_ text: String, separator: Unicode.Scalar = ",") -> [[String]] {
+    /// nil if the header contains none: then there is a single column, whatever the texts below contain.
+    private static func separator(of text: String) -> Unicode.Scalar? {
+        // The beginning is enough. Its last row may be cut off.
+        let isLong = text.unicodeScalars.count > 50_000
+        let start = isLong ? String(String.UnicodeScalarView(text.unicodeScalars.prefix(50_000))) : text
+        var best: (separator: Unicode.Scalar, score: (Int, Double, Int))?
+        for candidate in [",", ";", "\t"] as [Unicode.Scalar] {
+            var sample = rows(start, separator: candidate)
+            if isLong, sample.count > 1 { sample.removeLast() }
+            guard let header = sample.first, header.count > 1 else { continue }
+            // A comma followed by a space usually belongs to a text.
+            let tight = header.dropFirst().count { $0.first != " " }
+            let consistent = Double(sample.count { $0.count == header.count }) / Double(sample.count)
+            let score = (min(tight, 1), consistent, tight)
+            if best.map({ $0.score < score }) ?? true { best = (candidate, score) }
+        }
+        return best?.separator
+    }
+
+    static func rows(_ text: String, separator: Unicode.Scalar? = ",") -> [[String]] {
         var rows: [[String]] = [], row: [String] = [], field = ""
         var isQuoted = false
         // Unicode scalars, because Swift otherwise reads "\r\n" as one character.
@@ -43,7 +59,7 @@ enum CSVParser {
             } else {
                 switch scalar {
                 case "\"" where field.isEmpty: isQuoted = true
-                case separator:
+                case _ where scalar == separator:
                     row.append(field)
                     field = ""
                 case "\r": break
@@ -58,9 +74,12 @@ enum CSVParser {
     }
 }
 
+/// How a file writes decimals.
+enum DecimalStyle { case dot, comma, unknown }
+
 /// Infers property types. Only if every value fits without loss, otherwise it stays text.
 enum ColumnInference {
-    static func column(named name: String, values: [String], decimalComma: Bool = false) -> (property: DatabaseProperty, values: [PropertyValue?]) {
+    static func column(named name: String, values: [String], decimals: DecimalStyle = .dot) -> (property: DatabaseProperty, values: [PropertyValue?]) {
         let trimmed = values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let filled = trimmed.filter { !$0.isEmpty }
         func plain(_ kind: PropertyKind, _ convert: (String) -> PropertyValue?) -> (DatabaseProperty, [PropertyValue?])? {
@@ -73,10 +92,14 @@ enum ColumnInference {
         }
         guard !filled.isEmpty else { return text() }
         if filled.count == values.count, let result = plain(.checkbox, { ["Yes": true, "No": false][$0].map(PropertyValue.checkbox) }) { return result }
-        if decimalComma, let result = plain(.number, { commaNumber($0).map(PropertyValue.number) }) {
-            return isAmbiguous(filled) ? text() : result
+        let dots = plain(.number, { number($0).map(PropertyValue.number) })
+        let commas = decimals == .dot ? nil : plain(.number, { commaNumber($0).map(PropertyValue.number) })
+        switch (commas, dots) {
+        case (let commas?, let dots?) where decimals == .unknown && commas.1 != dots.1: return text()
+        case (let commas?, _): return isAmbiguous(filled) || hasUnevenZeros(filled.map(swapped)) ? text() : commas
+        case (nil, let dots?): return hasUnevenZeros(filled) ? text() : dots
+        case (nil, nil): break
         }
-        if let result = plain(.number, { number($0).map(PropertyValue.number) }) { return result }
         if let result = plain(.date, { date($0).map(PropertyValue.date) }) { return result }
         if let result = plain(.url, { InlineMarkdown.isWebAddress($0) && !$0.hasPrefix("mailto") ? .url($0) : nil }) { return result }
 
@@ -109,16 +132,22 @@ enum ColumnInference {
         return new.id
     }
 
-    /// No leading zeros and at most 15 digits, otherwise phone numbers or identifiers would break.
+    /// No leading zeros and at most 15 significant digits, otherwise phone numbers or identifiers would break.
     static func number(_ text: String) -> Double? {
         guard text.wholeMatch(of: /-?(0|[1-9][0-9]*|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]+)?/) != nil,
-              text.filter(\.isNumber).count <= 15 else { return nil }
+              text.filter(\.isNumber).drop(while: { $0 == "0" }).count <= 15 else { return nil }
         return Double(text.replacingOccurrences(of: ",", with: ""))
     }
 
     /// The same with a decimal comma and dots between thousands.
-    static func commaNumber(_ text: String) -> Double? {
-        number(String(text.map { $0 == "," ? "." : ($0 == "." ? "," : $0) }))
+    static func commaNumber(_ text: String) -> Double? { number(swapped(text)) }
+
+    private static func swapped(_ text: String) -> String { String(text.map { $0 == "," ? "." : ($0 == "." ? "," : $0) }) }
+
+    /// "1.1" next to "1.10" are versions or chapters, not amounts. As numbers they would become equal.
+    private static func hasUnevenZeros(_ values: [String]) -> Bool {
+        let decimals = values.compactMap { value in value.firstIndex(of: ".").map { value[value.index(after: $0)...] } }
+        return Set(decimals.map(\.count)).count > 1 && decimals.contains { $0.last == "0" }
     }
 
     /// "1.250" can be 1250 or 1.25. A decimal comma or a second dot elsewhere in the column settles it.

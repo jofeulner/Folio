@@ -185,7 +185,7 @@ extension WorkspaceModel {
     // MARK: Structure
 
     /// Combines changes to several pages into one undo step.
-    private func grouped(_ body: () -> Void) {
+    func grouped(_ body: () -> Void) {
         let outer = stepGroup
         stepGroup = outer ?? UUID()
         body()
@@ -264,9 +264,10 @@ extension WorkspaceModel {
         reverseOffer = ReverseOffer(databaseID: id, relationID: property.id, targetID: target)
     }
 
+    /// Copies of a database keep the property IDs, so the reverse column must also point to this database.
     func reverseColumn(of relation: UUID, in id: UUID) -> (databaseID: UUID, propertyID: UUID)? {
         guard let property = page(id)?.database?.property(relation), property.kind == .relation, let target = property.databaseID,
-              let reverse = page(target)?.database?.properties.first(where: { $0.kind == .reverse && $0.relationID == relation })
+              let reverse = page(target)?.database?.properties.first(where: { $0.kind == .reverse && $0.relationID == relation && $0.databaseID == id })
         else { return nil }
         return (target, reverse.id)
     }

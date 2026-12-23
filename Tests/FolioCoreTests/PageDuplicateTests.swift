@@ -75,4 +75,15 @@ struct PageDuplicateTests {
         #expect(Page.duplicates(of: one.id, title: "Kopie", in: [one, two]).isEmpty)
         #expect(Page.duplicates(of: UUID(), title: "Kopie", in: [one]).isEmpty)
     }
+
+    @Test func parentsComeBeforeTheirChildren() {
+        var pages = [Page(title: "0")]
+        for index in 1..<40 { pages.append(Page(parentID: pages[(index - 1) / 2].id, title: "\(index)")) }
+        var known: Set<UUID> = []
+        for (index, copy) in Page.duplicates(of: pages[0].id, title: "Kopie", in: pages.shuffled()).enumerated() {
+            #expect(index == 0 || copy.parentID.map(known.contains) == true)
+            known.insert(copy.id)
+        }
+        #expect(known.count == 40)
+    }
 }

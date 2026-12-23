@@ -1,7 +1,7 @@
 import Foundation
 
 extension Page {
-    /// Copies of a page and everything below it, the page itself first. Subpages in the trash are left out.
+    /// Copies of a page and everything below it, parents before their children. Subpages in the trash are left out.
     /// Links, relations and database references within the copied part lead to the copies, all others stay.
     /// Images and files are shared with the original.
     public static func duplicates(of id: UUID, title: String, in pages: [Page]) -> [Page] {
@@ -24,7 +24,15 @@ extension Page {
         }
         var top = copy(original)
         top.title = title
-        let below = ids.subtracting([id]).compactMap { byID[$0] }.map { page in
+        // An interrupted copy must not leave pages without a parent.
+        let children = Dictionary(grouping: ids.subtracting([id]).compactMap { byID[$0] }) { $0.parentID }
+        var ordered: [Page] = [], level = [id]
+        while !level.isEmpty {
+            let next = level.flatMap { children[$0] ?? [] }
+            ordered += next
+            level = next.map(\.id)
+        }
+        let below = ordered.map { page in
             var child = copy(page)
             child.parentID = page.parentID.flatMap { copies[$0] }
             return child

@@ -313,6 +313,12 @@ public struct SavedView: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
+    /// The choice between all and one condition disappears with the second filter.
+    public mutating func removeFilters(where matches: (ViewFilter) -> Bool) {
+        filters?.removeAll(where: matches)
+        if (filters ?? []).count < 2 { matchAny = nil }
+    }
+
     public mutating func setTotal(_ total: ColumnTotal?, for property: UUID) {
         var all = totals ?? [:]
         all[property.uuidString] = total
@@ -578,7 +584,7 @@ public struct Database: Hashable, Codable, Sendable {
         for index in views.indices {
             views[index].hidden?.removeAll { $0 == id }
             views[index].widths?[id.uuidString] = nil
-            views[index].filters?.removeAll { $0.propertyID == id }
+            views[index].removeFilters { $0.propertyID == id }
             views[index].sorts.removeAll { $0.propertyID == id }
             views[index].setTotal(nil, for: id)
             if views[index].groupBy == id { views[index].groupBy = nil }
@@ -637,7 +643,7 @@ public struct Database: Hashable, Codable, Sendable {
         database.properties[index] = new
         for position in database.views.indices {
             // Conditions of the old type make no sense for the new one.
-            database.views[position].filters?.removeAll { $0.propertyID == id }
+            database.views[position].removeFilters { $0.propertyID == id }
             if let total = database.views[position].totals?[id.uuidString], !ColumnTotal.available(for: kind).contains(total) {
                 database.views[position].setTotal(nil, for: id)
             }

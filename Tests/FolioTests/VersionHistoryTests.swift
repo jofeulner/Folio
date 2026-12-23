@@ -119,4 +119,28 @@ final class VersionHistoryTests {
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: directory).appending(path: "versions.png"))
     }
+
+    @Test func restoringADatabaseConvertsTheEntriesBack() async throws {
+        let model = WorkspaceModel(saveDelay: .seconds(600))
+        await model.open(store: store(), name: "Test")
+        await model.createDatabase()
+        let id = try #require(model.selectedPageID)
+        model.addProperty(.text, to: id)
+        let property = try #require(model.page(id)?.database?.properties.last)
+        await model.createEntry(in: id)
+        let entry = try #require(model.entries(of: id).first?.id)
+        model.setValue(.text("12"), of: property.id, in: entry)
+        #expect(await model.flushAll().isEmpty)
+        try await Task.sleep(for: .milliseconds(5))
+        model.convertProperty(property.id, to: .number, in: id)
+        #expect(model.page(entry)?.values[property.id] == .number(12))
+        await model.showVersions(of: id)
+        #expect(model.versionHistory?.preview?.database?.property(property.id)?.kind == .text)
+        await model.restoreSelectedVersion()
+        #expect(model.page(id)?.database?.property(property.id)?.kind == .text && model.page(entry)?.values[property.id] == .text("12"))
+        #expect(await model.flushAll().isEmpty)
+        // Both pages belong to the same step.
+        model.undo()
+        #expect(model.page(id)?.database?.property(property.id)?.kind == .number && model.page(entry)?.values[property.id] == .number(12))
+    }
 }

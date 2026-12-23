@@ -327,8 +327,7 @@ struct FilterEditor: View {
             Spacer(minLength: 0)
             Button {
                 model.changeView(pageID) {
-                    $0.filters?.removeAll { $0.id == filter.id }
-                    if ($0.filters ?? []).count < 2 { $0.matchAny = nil }
+                    $0.removeFilters { $0.id == filter.id }
                 }
             } label: { Image(systemName: "xmark") }
                 .buttonStyle(HoverButtonStyle())

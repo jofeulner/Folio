@@ -142,8 +142,16 @@ private struct ThumbnailImage: View {
         .task(id: name) {
             image = nil
             isMissing = false
-            let data = try? await model.imageData(name)
-            let small = await Task.detached { data.flatMap { Thumbnail.image(from: $0, maxPixels: 700) } }.value
+            var data: Data?
+            while data == nil, !Task.isCancelled {
+                do { data = try await model.imageData(name) } catch {
+                    isMissing = true
+                    // The request started the download from iCloud. Everything else will not change by waiting.
+                    guard error as? WorkspaceError == .pageNotDownloaded else { return }
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+            let small = await Task.detached { [data] in data.flatMap { Thumbnail.image(from: $0, maxPixels: 700) } }.value
             guard !Task.isCancelled else { return }
             image = small
             isMissing = small == nil

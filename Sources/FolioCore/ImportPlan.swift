@@ -247,6 +247,13 @@ private final class Reader {
             case "md", "markdown": texts.append(url)
             case "csv":
                 let base = url.deletingPathExtension().lastPathComponent
+                // Only Notion writes two files for one database. Otherwise each chosen file counts.
+                if chosenTables.contains(url), split(base).id == nil, !base.hasSuffix("_all") || split(String(base.dropLast(4))).id == nil {
+                    let node = Node(source: .database(url), name: base, path: relative(url))
+                    nodes[key(url)] = node
+                    result.append(node)
+                    continue
+                }
                 tables[base.hasSuffix("_all") ? String(base.dropLast(4)) : base, default: []].append(url)
             case "html" where url.lastPathComponent == "index.html": break // Table of contents from Notion
             default: addAsset(url)
@@ -264,7 +271,7 @@ private final class Reader {
             let (name, id) = split(base)
             // "_all" contains all entries, the other file only those of the first view.
             let best = variants.first { $0.deletingPathExtension().lastPathComponent.hasSuffix("_all") } ?? variants[0]
-            guard id != nil || variants.count > 1 || chosenTables.contains(best) else { addAsset(best); continue }
+            guard id != nil || variants.count > 1 else { addAsset(best); continue }
             let node = Node(source: .database(best), name: name, path: relative(best))
             for url in variants { nodes[key(url)] = node }
             add(node, base, id)
@@ -335,8 +342,8 @@ private final class Reader {
             return
         }
         // Notion always writes commas.
-        let separator = chosenTables.contains(url) ? CSVParser.separator(of: text) : ","
-        var rows = CSVParser.rows(text, separator: separator)
+        var (rows, separator) = chosenTables.contains(url) ? CSVParser.detect(text) : (CSVParser.rows(text), ",")
+        let decimals: DecimalStyle = separator == ";" ? .comma : (separator == "\t" ? .unknown : .dot)
         var names = rows.isEmpty ? [] : Array(rows.removeFirst().dropFirst())
         // Cells beyond the header get a column without a name instead of being dropped.
         let width = rows.map { ($0.lastIndex { !$0.isEmpty } ?? 0) }.max() ?? 0
@@ -394,7 +401,7 @@ private final class Reader {
 
         var properties: [DatabaseProperty] = []
         for (index, name) in names.enumerated() {
-            let column = ColumnInference.column(named: name, values: entries.map { $0.values[index] }, decimalComma: separator == ";")
+            let column = ColumnInference.column(named: name, values: entries.map { $0.values[index] }, decimals: decimals)
             properties.append(column.property)
             for (entry, value) in zip(entries, column.values) { entry.node.values[column.property.id] = value }
         }

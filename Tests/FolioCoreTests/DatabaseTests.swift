@@ -362,4 +362,13 @@ struct DatabaseTests {
         database.removeProperty(amount.id)
         #expect(database.views[0].sorts.isEmpty && database.views[0].totals == nil)
     }
+
+    @Test func leftoverMatchModeDisappearsWithTheFilters() {
+        var database = database
+        database.views[0].filters = [ViewFilter(propertyID: status.id, condition: .isEmpty), ViewFilter(propertyID: amount.id, condition: .isEmpty)]
+        database.views[0].matchAny = true
+        #expect(database.converting(amount.id, to: .text, entries: entries).database.views[0].matchAny == nil)
+        database.removeProperty(status.id)
+        #expect(database.views[0].matchAny == nil && database.views[0].filters?.count == 1)
+    }
 }
