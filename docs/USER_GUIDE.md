@@ -28,6 +28,8 @@ In a code block, choose the programming language at the top left (19 available) 
 
 **Databases** are created with `/Datenbank` or the plus button next to "Seiten". Table, list, board, gallery and calendar show the same entries; each view has its own filters, sorting and visible properties. Every entry is a page with properties. Move, sort and change properties through their column header. The export command writes the current view as a Markdown table.
 
+**Sorting, filters and totals:** "Sortieren" takes several criteria; if values are equal, the next row decides. With two or more filters, choose whether all conditions must match or one is enough. Below each table column, "Berechnen" appears when you point at it and offers sum, average, smallest and largest value for numbers, checked boxes, and filled or empty values. Totals only include the entries the filters show. Folio versions before 0.3 cannot open a database that uses several sort criteria, "Eine Bedingung genügt" or totals.
+
 **List and gallery** open an entry with a click. The list shows as many values as fit next to the title. The gallery shows the cover of each entry, otherwise the first image in its text. Hide values you do not need under "Eigenschaften". Folio versions before 0.3 cannot open a database that has one of these views; its entries stay readable.
 
 **The calendar** shows one month. Clicking a day creates an entry, dragging moves it. Entries without a date are listed on the right. If there are several date properties, choose the one to use under "Eigenschaften".
@@ -67,7 +69,7 @@ A plus button and a grip appear to the left of each block: click for actions, dr
 
 - The version history only knows versions replaced on this Mac, and none that "Speicher aufräumen …" has deleted. Permanently deleted pages cannot be restored there. For a database it covers columns and views; entries have their own history.
 - For one person only: no sharing, comments or collaborative editing.
-- Databases have no formulas, and individual CSV files cannot be imported. The calendar only knows whole days, no periods or times. Rollups only calculate over number properties. One sort criterion per view, and all filters must match.
+- Databases have no formulas, and individual CSV files cannot be imported. The calendar only knows whole days, no periods or times. Rollups only calculate over number properties. Filters cannot be grouped, so "all" or "one is enough" applies to the whole view.
 - Creating pages and entries, moving in the page tree and the trash cannot be undone with ⌘Z.
 - Attached files: changes made in other apps do not come back, their content is not searched, folders and packages only work as ZIP. Large files take up space in iCloud.
 - Tables in the text: columns of equal width, no merged cells, no images in cells.

@@ -278,4 +278,88 @@ struct DatabaseTests {
         page.cover = PageCover(preset: "ocean")
         #expect(page.previewImage == PageCover(preset: "ocean"))
     }
+
+    // MARK: Several criteria
+
+    @Test func furtherCriteriaDecideTies() {
+        var view = table, entries = entries, twin = Page(title: "D", position: 4)
+        twin.values = [status.id: .select(done.id), amount.id: .number(3)]
+        entries.append(twin)
+        func titles() -> String { database.rows(entries, in: view).map(\.title).joined() }
+        view.sorts = [ViewSort(propertyID: status.id), ViewSort(propertyID: amount.id)]
+        #expect(view.sort == ViewSort(propertyID: status.id) && view.thenBy == [ViewSort(propertyID: amount.id)])
+        #expect(titles() == "BDAC")
+        view.sorts = [ViewSort(propertyID: status.id), ViewSort(propertyID: nil, ascending: true)]
+        #expect(titles() == "BADC")
+        // A criterion without a property is skipped, the next one still applies.
+        view.sorts = [ViewSort(propertyID: UUID()), ViewSort(propertyID: nil, ascending: false)]
+        #expect(titles() == "DCBA")
+        view.sorts = [ViewSort(propertyID: nil)]
+        #expect(view.thenBy == nil)
+        view.sorts = []
+        #expect(view.sort == nil && view.thenBy == nil && titles() == "ABCD")
+    }
+
+    @Test func oneMatchingConditionCanBeEnough() {
+        var view = table
+        let isOpen = ViewFilter(propertyID: status.id, condition: .equals, value: .select(open.id))
+        let isTwelve = ViewFilter(propertyID: note.id, condition: .equals, value: .text("12"))
+        view.filters = [isOpen, isTwelve]
+        func titles() -> String { database.rows(entries, in: view).map(\.title).joined() }
+        #expect(titles() == "")
+        view.matchAny = true
+        #expect(titles() == "BC")
+        // One value is enough for a new entry to stay visible.
+        #expect(database.defaults(for: view) == [status.id: .select(open.id)])
+        // A condition that is not filled in yet must not make everything visible.
+        view.filters = [isOpen, ViewFilter(propertyID: note.id, condition: .contains), ViewFilter(propertyID: note.id, condition: .contains, value: .text(""))]
+        #expect(titles() == "B")
+        view.filters = [ViewFilter(propertyID: status.id, condition: .equals), ViewFilter(propertyID: UUID(), condition: .isEmpty)]
+        #expect(titles() == "ABC")
+    }
+
+    @Test func totalsCalculateOverRows() {
+        let done = DatabaseProperty(name: "Fertig", kind: .checkbox)
+        var database = database, entries = entries
+        database.properties.append(done)
+        entries[1].values[done.id] = .checkbox(true)
+        entries[2].values[done.id] = .checkbox(false)
+        func total(_ total: ColumnTotal, _ property: DatabaseProperty) -> Double? { database.total(total, of: property, in: entries) }
+        #expect([.sum, .average, .min, .max].map { total($0, amount) } == [19.5, 9.75, 9.5, 10])
+        #expect(total(.filled, amount) == 2 && total(.empty, amount) == 1 && total(.filled, status) == 2)
+        #expect(total(.checked, done) == 1)
+        #expect(total(.sum, note) == nil && database.total(.sum, of: amount, in: []) == nil && database.total(.filled, of: amount, in: []) == 0)
+        #expect(ColumnTotal.available(for: .text) == [.filled, .empty] && ColumnTotal.available(for: .checkbox) == [.checked])
+        #expect(ColumnTotal.available(for: .rollup).contains(.sum))
+    }
+
+    @Test func severalCriteriaNeedVersionEight() throws {
+        let changes: [(inout SavedView) -> Void] = [
+            { $0.sorts = [ViewSort(propertyID: nil), ViewSort(propertyID: amount.id, ascending: false)] },
+            { $0.matchAny = true }, { $0.totals = [amount.id.uuidString: .sum] },
+        ]
+        for change in changes {
+            var page = Page(title: "DB")
+            page.database = database
+            #expect(page.schemaVersion == 3)
+            change(&page.database!.views[0])
+            #expect(page.schemaVersion == 8)
+            let data = try PageCodec.encode(page)
+            #expect(try PageCodec.decode(data) == page)
+            let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 8", with: "\"schemaVersion\" : 7")
+            #expect(throws: PageFormatError.invalidValue("schemaVersion")) { try PageCodec.decode(Data(old.utf8)) }
+        }
+    }
+
+    @Test func columnChangesCleanSortsAndTotals() {
+        var database = database
+        database.views[0].sorts = [ViewSort(propertyID: status.id), ViewSort(propertyID: amount.id)]
+        database.views[0].totals = [status.id.uuidString: .filled, amount.id.uuidString: .sum]
+        let converted = database.converting(amount.id, to: .text, entries: entries).database
+        #expect(converted.views[0].totals == [status.id.uuidString: .filled])
+        database.removeProperty(status.id)
+        #expect(database.views[0].sorts == [ViewSort(propertyID: amount.id)] && database.views[0].totals == [amount.id.uuidString: .sum])
+        database.removeProperty(amount.id)
+        #expect(database.views[0].sorts.isEmpty && database.views[0].totals == nil)
+    }
 }

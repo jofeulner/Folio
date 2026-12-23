@@ -232,6 +232,19 @@ public struct ViewSort: Hashable, Codable, Sendable {
     }
 }
 
+/// Calculation below a table column, over the visible entries.
+public enum ColumnTotal: String, Codable, Sendable, CaseIterable {
+    case filled, empty, checked, sum, average, min, max
+
+    public static func available(for kind: PropertyKind) -> [ColumnTotal] {
+        switch kind {
+        case .number, .rollup: [.sum, .average, .min, .max, .filled, .empty]
+        case .checkbox: [.checked]
+        default: [.filled, .empty]
+        }
+    }
+}
+
 public enum FilterCondition: String, Codable, Sendable, CaseIterable {
     case contains, equals, notEquals, greater, less, isEmpty, isNotEmpty, isChecked, isNotChecked
 
@@ -283,7 +296,33 @@ public struct SavedView: Identifiable, Hashable, Codable, Sendable {
     /// Date property of the calendar.
     public var dateBy: UUID?
     public var sort: ViewSort?
+    /// Further criteria for entries that are equal in `sort`.
+    public var thenBy: [ViewSort]?
     public var filters: [ViewFilter]?
+    /// true: one matching condition is enough. Otherwise all must match.
+    public var matchAny: Bool?
+    /// Calculations by property ID.
+    public var totals: [String: ColumnTotal]?
+
+    /// All sort criteria, the most important first.
+    public var sorts: [ViewSort] {
+        get { (sort.map { [$0] } ?? []) + (thenBy ?? []) }
+        set {
+            sort = newValue.first
+            thenBy = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+        }
+    }
+
+    public mutating func setTotal(_ total: ColumnTotal?, for property: UUID) {
+        var all = totals ?? [:]
+        all[property.uuidString] = total
+        totals = all.isEmpty ? nil : all
+    }
+
+    /// Lists, galleries and several criteria are unknown to versions before 0.3.
+    var needsVersionEight: Bool {
+        layout == .list || layout == .gallery || thenBy != nil || matchAny != nil || totals != nil
+    }
 
     public init(id: UUID = UUID(), name: String, layout: Layout, groupBy: UUID? = nil) {
         self.id = id
@@ -349,30 +388,33 @@ public struct Database: Hashable, Codable, Sendable {
     // MARK: Entries of a view
 
     public func rows(_ entries: [Page], in view: SavedView, index: PageIndex = .empty) -> [Page] {
-        let filters = view.filters ?? []
-        let visible = entries.filter { entry in filters.allSatisfy { matches(entry, $0, index: index) } }.sorted(by: PageTree.precedes)
-        guard let sort = view.sort else { return visible }
-        if let id = sort.propertyID {
-            guard let property = property(id) else { return visible }
-            let keyed = visible.enumerated().map { (offset: $0.offset, page: $0.element, key: sortKey(property, $0.element, index)) }
-            // Empty values come last in both directions.
-            return keyed.sorted { left, right in
-                switch (left.key, right.key) {
-                case (nil, nil): return left.offset < right.offset
+        let filters = (view.filters ?? []).filter(isEffective)
+        let visible = entries.filter { entry in
+            if view.matchAny == true, !filters.isEmpty { return filters.contains { matches(entry, $0, index: index) } }
+            return filters.allSatisfy { matches(entry, $0, index: index) }
+        }.sorted(by: PageTree.precedes)
+        let criteria = view.sorts.compactMap { sort -> (property: DatabaseProperty?, ascending: Bool)? in
+            guard let id = sort.propertyID else { return (nil, sort.ascending) }
+            return property(id).map { ($0, sort.ascending) }
+        }
+        guard !criteria.isEmpty else { return visible }
+        let keyed = visible.enumerated().map { offset, page in
+            (offset: offset, page: page, keys: criteria.map { $0.property.map { sortKey($0, page, index) } ?? .text(page.title) })
+        }
+        return keyed.sorted { left, right in
+            for (position, criterion) in criteria.enumerated() {
+                switch (left.keys[position], right.keys[position]) {
+                case (nil, nil): continue
+                // Empty values come last in both directions.
                 case (nil, _): return false
                 case (_, nil): return true
                 case (let a?, let b?):
                     let order = a.compare(b)
-                    if order == .orderedSame { return left.offset < right.offset }
-                    return order == (sort.ascending ? .orderedAscending : .orderedDescending)
+                    if order != .orderedSame { return order == (criterion.ascending ? .orderedAscending : .orderedDescending) }
                 }
-            }.map(\.page)
-        }
-        return visible.enumerated().sorted {
-            let order = $0.element.title.localizedStandardCompare($1.element.title)
-            if order == .orderedSame { return $0.offset < $1.offset }
-            return order == (sort.ascending ? .orderedAscending : .orderedDescending)
-        }.map(\.element)
+            }
+            return left.offset < right.offset
+        }.map(\.page)
     }
 
     private enum SortKey {
@@ -401,6 +443,19 @@ public struct Database: Hashable, Codable, Sendable {
         case .date(let day): .number(Double(day.year * 10_000 + day.month * 100 + day.day))
         case .checkbox(let isOn): .number(isOn ? 1 : 0)
         case .relation(let ids): ids.first.map { .text(index.title($0)) }
+        }
+    }
+
+    /// Whether a condition is filled in and fits its property.
+    private func isEffective(_ filter: ViewFilter) -> Bool {
+        if let id = filter.propertyID {
+            guard let property = property(id), FilterCondition.available(for: property.kind).contains(filter.condition) else { return false }
+        }
+        guard filter.condition.needsValue else { return true }
+        return switch filter.value {
+        case nil, .multiSelect, .checkbox, .relation: false
+        case .text(let text), .url(let text): !text.isEmpty
+        case .number, .date, .select: true
         }
     }
 
@@ -460,8 +515,32 @@ public struct Database: Hashable, Codable, Sendable {
             case (.equals, let value?) where value.kind == property.kind: result[id] = value
             default: break
             }
+            if view.matchAny == true, !result.isEmpty { break }
         }
         return result
+    }
+
+    /// nil if there is nothing to calculate.
+    public func total(_ total: ColumnTotal, of property: DatabaseProperty, in rows: [Page], index: PageIndex = .empty) -> Double? {
+        let values = rows.compactMap { value(of: property, in: $0, index: index) }
+        switch total {
+        case .filled: return Double(values.count)
+        case .empty: return Double(rows.count - values.count)
+        case .checked: return Double(values.count { $0 == .checkbox(true) })
+        case .sum, .average, .min, .max: break
+        }
+        let numbers = values.compactMap { value -> Double? in
+            if case .number(let number) = value { return number }
+            return nil
+        }
+        guard !numbers.isEmpty else { return nil }
+        let sum = numbers.reduce(0, +)
+        return switch total {
+        case .average: sum / Double(numbers.count)
+        case .min: numbers.min()
+        case .max: numbers.max()
+        default: sum
+        }
     }
 
     /// Columns of the board. The first one collects entries without a value.
@@ -500,7 +579,8 @@ public struct Database: Hashable, Codable, Sendable {
             views[index].hidden?.removeAll { $0 == id }
             views[index].widths?[id.uuidString] = nil
             views[index].filters?.removeAll { $0.propertyID == id }
-            if views[index].sort?.propertyID == id { views[index].sort = nil }
+            views[index].sorts.removeAll { $0.propertyID == id }
+            views[index].setTotal(nil, for: id)
             if views[index].groupBy == id { views[index].groupBy = nil }
             if views[index].dateBy == id { views[index].dateBy = nil }
         }
@@ -558,6 +638,9 @@ public struct Database: Hashable, Codable, Sendable {
         for position in database.views.indices {
             // Conditions of the old type make no sense for the new one.
             database.views[position].filters?.removeAll { $0.propertyID == id }
+            if let total = database.views[position].totals?[id.uuidString], !ColumnTotal.available(for: kind).contains(total) {
+                database.views[position].setTotal(nil, for: id)
+            }
             if kind != .select, database.views[position].groupBy == id { database.views[position].groupBy = nil }
             if kind != .date, database.views[position].dateBy == id { database.views[position].dateBy = nil }
         }
@@ -595,8 +678,9 @@ public struct Database: Hashable, Codable, Sendable {
             for option in items(property["options"]) { try check(option, ["id", "name", "color"]) }
         }
         for view in items(object["views"]) {
-            try check(view, ["id", "name", "layout", "hidden", "widths", "groupBy", "dateBy", "sort", "filters"])
+            try check(view, ["id", "name", "layout", "hidden", "widths", "groupBy", "dateBy", "sort", "thenBy", "filters", "matchAny", "totals"])
             if let sort = view["sort"] as? [String: Any] { try check(sort, ["propertyID", "ascending"]) }
+            for sort in items(view["thenBy"]) { try check(sort, ["propertyID", "ascending"]) }
             for filter in items(view["filters"]) { try check(filter, ["id", "propertyID", "condition", "value"]) }
         }
     }

@@ -1431,4 +1431,68 @@ final class EditorInteractionTests {
         try await settle()
         try snapshot("list-narrow")
     }
+
+    // MARK: Several criteria
+
+    @Test func activeViewTabStaysVisible() async throws {
+        window.setContentSize(NSSize(width: 860, height: 720))
+        let id = try await makeDatabase()
+        model.addView(.gallery, to: id)
+        model.addView(.list, to: id)
+        func tabs() throws -> NSScrollView {
+            func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+            let content = try #require(window.contentView)
+            return try #require(all(content).compactMap { $0 as? NSScrollView }.first {
+                $0.frame.height <= 40 && ($0.documentView?.frame.width ?? 0) > $0.frame.width
+            })
+        }
+        try await settle()
+        try snapshot("tabs-last")
+        #expect(try tabs().documentVisibleRect.minX > 100)
+        model.selectedViews[id] = try #require(model.page(id)?.database?.views.first?.id)
+        try await settle()
+        #expect(try tabs().documentVisibleRect.minX < 1)
+    }
+
+    @Test func totalsAndCriteriaAreShown() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 1500, height: 720))
+        let id = try await makeDatabase()
+        let properties = try #require(model.page(id)?.database?.properties)
+        let number = try #require(properties.first { $0.kind == .number }), check = try #require(properties.first { $0.kind == .checkbox })
+        model.changeView(id) {
+            $0.totals = [number.id.uuidString: .average, check.id.uuidString: .checked]
+            $0.sorts = [ViewSort(propertyID: check.id, ascending: false), ViewSort(propertyID: nil)]
+            $0.filters = [
+                ViewFilter(propertyID: number.id, condition: .greater, value: .number(320)),
+                ViewFilter(propertyID: nil, condition: .contains, value: .text("Zauber")),
+            ]
+            $0.matchAny = true
+        }
+        #expect(model.rows(of: id).map(\.title) == ["Momo", "Der Zauberberg", "Die Vermessung der Welt"])
+        try await settle()
+        try snapshot("totals")
+        let tree = try await accessibilityTree()
+        expectNamedControls(tree, "Summen")
+        #expect(tree.contains { $0.name == "Berechnung für \(number.name)" && $0.value == "Durchschnitt 350" })
+        #expect(tree.contains { $0.name == "Berechnung für \(check.name)" && $0.value == "Angehakt 1" })
+        #expect(tree.contains { $0.name == "Berechnung für Status" && $0.value == "Keine" })
+        // Totals only count what the filter shows.
+        model.changeView(id) { $0.filters?.removeLast() }
+        #expect(model.rows(of: id).count == 2)
+        #expect(try await accessibilityTree().contains { $0.value == "Durchschnitt 375" })
+        model.changeView(id) { $0.filters?.append(ViewFilter(propertyID: nil, condition: .contains, value: .text("Welt"))) }
+        let database = try #require(model.page(id)?.database)
+        window.setContentSize(NSSize(width: 560, height: 260))
+        window.contentView = NSHostingView(rootView: SortEditor(pageID: id, database: database, view: database.views[0]).environment(model))
+        let sorts = try await accessibilityTree()
+        expectNamedControls(sorts, "Sortieren")
+        #expect(sorts.contains { $0.name == "Sortierung hinzufügen" } && sorts.count { $0.name == "Sortierung entfernen" } == 2)
+        try snapshot("sort-editor")
+        window.contentView = NSHostingView(rootView: FilterEditor(pageID: id, database: database, view: database.views[0]).environment(model))
+        let filters = try await accessibilityTree()
+        expectNamedControls(filters, "Filter")
+        #expect(filters.contains { $0.name.contains("Treffer") || $0.value.contains("Eine Bedingung") })
+        try snapshot("filter-editor")
+    }
 }

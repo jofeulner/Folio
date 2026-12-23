@@ -1,8 +1,8 @@
 # Persistence format v8
-Only templates and databases with a list or gallery view are written as schemaVersion 8; all other pages keep their version, including entries and pages created from a template. Older Folio builds show v8 pages as an unknown version and leave them unchanged.
+Only templates and databases with a list or gallery view, several sort criteria, "one condition is enough" or totals are written as schemaVersion 8; all other pages keep their version, including entries and pages created from a template. Older Folio builds show v8 pages as an unknown version and leave them unchanged.
 
 - **template**: `true` marks a page as a template. Its subpages belong to it and do not carry the mark themselves. A template whose parent is a database is a pattern for entries and not an entry.
-- **views**: `layout` can also be `list` or `gallery`. Neither has fields of its own.
+- **views**: `layout` can also be `list` or `gallery`. Neither has fields of its own. `thenBy` lists further sort criteria after `sort`, in the same format. `matchAny: true` shows entries that match at least one filter; without the field all must match. `totals` maps property IDs to filled, empty, checked, sum, average, min or max. The results are not stored.
 
 ## Persistence format v7
 Only databases with a calendar view are written as schemaVersion 7; all other pages keep their version. The format of entries does not change. Older Folio builds show v7 pages as an unknown version and leave them unchanged.

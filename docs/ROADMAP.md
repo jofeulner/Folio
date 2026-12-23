@@ -9,10 +9,10 @@ Editor, databases, links, import, conflict copies and local backups. See the [ch
 2. **Find on page** with ⌘F. *Done.*
 3. **Duplicate pages** including subpages and entries, and **templates**, including templates for database entries. *Done.*
 4. **List and gallery** as further database views. *Done.*
-5. **Several sort criteria, AND/OR filters and totals** below the table.
+5. **Several sort criteria, AND/OR filters and totals** below the table. *Done.*
 6. **CSV import and export** for single databases.
 
-Items 3 and 4 use format version 8, item 5 probably needs a new one too. All Macs then need the same Folio version.
+Items 3 to 5 use format version 8. All Macs then need the same Folio version.
 
 ## Later
 - Formulas, timeline, dates with times and periods, columns, table of contents, databases inside a page, PDF export

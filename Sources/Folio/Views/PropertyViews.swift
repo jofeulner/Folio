@@ -442,7 +442,7 @@ struct PropertyMenuButton: View {
             HStack(spacing: 6) {
                 Image(systemName: property.kind.symbol).font(.system(size: 12)).frame(width: 16).accessibilityHidden(true)
                 Text(verbatim: property.name.isEmpty ? L("Ohne Namen") : property.name).font(.system(size: 13)).lineLimit(1)
-                if let sort = view?.sort, sort.propertyID == property.id {
+                if let sort = view?.sorts.first(where: { $0.propertyID == property.id }) {
                     Image(systemName: sort.ascending ? "arrow.up" : "arrow.down").font(.system(size: 10))
                 }
                 Spacer(minLength: 0)
@@ -487,9 +487,9 @@ struct PropertyMenuButton: View {
                 }
             }
             if view != nil {
-                action(L("Aufsteigend sortieren"), "arrow.up") { model.changeView(databaseID) { $0.sort = ViewSort(propertyID: property.id) } }
+                action(L("Aufsteigend sortieren"), "arrow.up") { model.changeView(databaseID) { $0.sorts = [ViewSort(propertyID: property.id)] } }
                 action(L("Absteigend sortieren"), "arrow.down") {
-                    model.changeView(databaseID) { $0.sort = ViewSort(propertyID: property.id, ascending: false) }
+                    model.changeView(databaseID) { $0.sorts = [ViewSort(propertyID: property.id, ascending: false)] }
                 }
                 action(L("Ausblenden"), "eye.slash") { model.changeView(databaseID) { $0.hidden = ($0.hidden ?? []) + [property.id] } }
             }

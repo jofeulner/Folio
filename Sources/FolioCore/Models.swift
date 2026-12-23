@@ -123,9 +123,9 @@ public struct PageCover: Hashable, Codable, Sendable {
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
     /// Databases and entries with values need version 3, with relations version 4.
-    /// Tables in the text need version 5, files version 6, calendars version 7, templates, lists and galleries version 8.
+    /// Tables in the text need version 5, files version 6, calendars version 7, templates and newer view settings version 8.
     public var schemaVersion: Int {
-        if isTemplate || database?.views.contains(where: { $0.layout == .list || $0.layout == .gallery }) == true { return 8 }
+        if isTemplate || database?.views.contains(where: \.needsVersionEight) == true { return 8 }
         if database?.views.contains(where: { $0.layout == .calendar || $0.dateBy != nil }) == true { return 7 }
         if blocks.contains(where: { $0.kind == .file }) { return 6 }
         if blocks.contains(where: { $0.table != nil }) { return 5 }

@@ -46,28 +46,26 @@ private struct DatabaseToolbar: View {
     let database: Database
     let view: SavedView
     @State private var isFilterPresented = false
+    @State private var isSortPresented = false
     @State private var renaming: SavedView?
     @State private var name = ""
 
     var body: some View {
         HStack(spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(database.views, content: tab)
-                    Menu {
-                        ForEach(SavedView.Layout.allCases, id: \.self) { layout in
-                            Button(layout.label, systemImage: layout.symbol) { model.addView(layout, to: pageID) }
-                        }
-                    } label: { Image(systemName: "plus").frame(width: 16, height: 18) }
-                        .menuStyle(.button).buttonStyle(HoverButtonStyle()).menuIndicator(.hidden).fixedSize()
-                        .help(L("Ansicht hinzufügen"))
-                        .accessibilityLabel(L("Ansicht hinzufügen"))
-                }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { tabs }
+                    .task(id: view.id) {
+                        // A new tab has to be laid out first.
+                        try? await Task.sleep(for: .milliseconds(30))
+                        proxy.scrollTo(view.id)
+                    }
             }
             Button { isFilterPresented = true } label: { tool(L("Filter"), "line.3.horizontal.decrease", isActive: view.filters?.isEmpty == false) }
                 .buttonStyle(HoverButtonStyle())
                 .popover(isPresented: $isFilterPresented, arrowEdge: .bottom) { FilterEditor(pageID: pageID, database: database, view: view) }
-            sortMenu
+            Button { isSortPresented = true } label: { tool(L("Sortieren"), "arrow.up.arrow.down", isActive: !view.sorts.isEmpty) }
+                .buttonStyle(HoverButtonStyle())
+                .popover(isPresented: $isSortPresented, arrowEdge: .bottom) { SortEditor(pageID: pageID, database: database, view: view) }
             visibilityMenu
             Button { Task { await model.createEntry(in: pageID, opensEntry: opensNewEntry) } } label: {
                 Text(verbatim: L("Neu")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
@@ -90,6 +88,20 @@ private struct DatabaseToolbar: View {
                 }
             }
             Button(L("Abbrechen"), role: .cancel) {}
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 2) {
+            ForEach(database.views) { tab($0).id($0.id) }
+            Menu {
+                ForEach(SavedView.Layout.allCases, id: \.self) { layout in
+                    Button(layout.label, systemImage: layout.symbol) { model.addView(layout, to: pageID) }
+                }
+            } label: { Image(systemName: "plus").frame(width: 16, height: 18) }
+                .menuStyle(.button).buttonStyle(HoverButtonStyle()).menuIndicator(.hidden).fixedSize()
+                .help(L("Ansicht hinzufügen"))
+                .accessibilityLabel(L("Ansicht hinzufügen"))
         }
     }
 
@@ -147,23 +159,6 @@ private struct DatabaseToolbar: View {
         Label(title, systemImage: symbol).foregroundStyle(.theme(isActive ? Theme.accent : Theme.secondaryText)).fixedSize()
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Button(L("Eigene Reihenfolge")) { model.changeView(pageID) { $0.sort = nil } }
-            Divider()
-            sortItems(nil, L("Name"))
-            ForEach(database.properties) { sortItems($0.id, $0.name) }
-        } label: { tool(L("Sortieren"), "arrow.up.arrow.down", isActive: view.sort != nil) }
-            .menuStyle(.button).buttonStyle(HoverButtonStyle()).menuIndicator(.hidden).fixedSize()
-    }
-
-    private func sortItems(_ id: UUID?, _ name: String) -> some View {
-        Menu(name) {
-            Button(L("Aufsteigend"), systemImage: "arrow.up") { model.changeView(pageID) { $0.sort = ViewSort(propertyID: id) } }
-            Button(L("Absteigend"), systemImage: "arrow.down") { model.changeView(pageID) { $0.sort = ViewSort(propertyID: id, ascending: false) } }
-        }
-    }
-
     private var visibilityMenu: some View {
         Menu {
             Section(L("Sichtbare Eigenschaften")) {
@@ -198,7 +193,77 @@ private struct DatabaseToolbar: View {
     }
 }
 
-private struct FilterEditor: View {
+struct SortEditor: View {
+    @Environment(WorkspaceModel.self) private var model
+    let pageID: UUID
+    let database: Database
+    let view: SavedView
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if view.sorts.isEmpty {
+                Text(verbatim: L("Eigene Reihenfolge")).foregroundStyle(.theme(Theme.secondaryText))
+            }
+            ForEach(Array(view.sorts.enumerated()), id: \.offset) { row($0.offset, $0.element) }
+            if let next = unused.first {
+                Button(L("Sortierung hinzufügen"), systemImage: "plus") {
+                    model.changeView(pageID) { $0.sorts.append(ViewSort(propertyID: next)) }
+                }
+                .buttonStyle(HoverButtonStyle())
+            }
+            if view.sorts.count > 1 {
+                Text(verbatim: L("Bei gleichen Werten entscheidet die nächste Zeile.")).font(.caption).foregroundStyle(.theme(Theme.secondaryText))
+            }
+        }
+        .padding(14)
+        .frame(width: 400, alignment: .leading)
+    }
+
+    /// The title is nil.
+    private var unused: [UUID?] {
+        ([nil] + database.properties.map { Optional($0.id) }).filter { id in !view.sorts.contains { $0.propertyID == id } }
+    }
+
+    private func change(_ index: Int, _ body: (inout ViewSort) -> Void) {
+        model.changeView(pageID) { view in
+            if view.sorts.indices.contains(index) { body(&view.sorts[index]) }
+        }
+    }
+
+    private func row(_ index: Int, _ sort: ViewSort) -> some View {
+        HStack(spacing: 6) {
+            Picker(L("Eigenschaft"), selection: Binding { sort.propertyID } set: { id in change(index) { $0.propertyID = id } }) {
+                if sort.propertyID == nil || unused.contains(nil) { Text(verbatim: L("Name")).tag(UUID?.none) }
+                ForEach(database.properties.filter { $0.id == sort.propertyID || unused.contains($0.id) }) {
+                    Text(verbatim: $0.name).tag(Optional($0.id))
+                }
+            }
+            .frame(width: 160)
+            Picker(L("Reihenfolge"), selection: Binding { sort.ascending } set: { ascending in change(index) { $0.ascending = ascending } }) {
+                Text(verbatim: L("Aufsteigend")).tag(true)
+                Text(verbatim: L("Absteigend")).tag(false)
+            }
+            .frame(width: 130)
+            Spacer(minLength: 0)
+            if index > 0 {
+                Button { model.changeView(pageID) { if $0.sorts.indices.contains(index) { $0.sorts.swapAt(index, index - 1) } } } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .buttonStyle(HoverButtonStyle())
+                .help(L("Nach oben"))
+                .accessibilityLabel(L("Nach oben"))
+            }
+            Button { model.changeView(pageID) { if $0.sorts.indices.contains(index) { $0.sorts.remove(at: index) } } } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(HoverButtonStyle())
+            .accessibilityLabel(L("Sortierung entfernen"))
+        }
+        .labelsHidden()
+    }
+}
+
+struct FilterEditor: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID
     let database: Database
@@ -209,6 +274,17 @@ private struct FilterEditor: View {
             if (view.filters ?? []).isEmpty {
                 Text(verbatim: L("Kein Filter aktiv.")).foregroundStyle(.theme(Theme.secondaryText))
             }
+            if (view.filters ?? []).count > 1 {
+                Picker(L("Treffer"), selection: Binding { view.matchAny == true } set: { any in
+                    model.changeView(pageID) { $0.matchAny = any ? true : nil }
+                }) {
+                    Text(verbatim: L("Alle Bedingungen")).tag(false)
+                    Text(verbatim: L("Eine Bedingung genügt")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
             ForEach(view.filters ?? [], content: row)
             Button(L("Filter hinzufügen"), systemImage: "plus") {
                 let first = database.properties.first
@@ -216,9 +292,6 @@ private struct FilterEditor: View {
                 model.changeView(pageID) { $0.filters = ($0.filters ?? []) + [ViewFilter(propertyID: first?.id, condition: condition)] }
             }
             .buttonStyle(HoverButtonStyle())
-            if (view.filters ?? []).count > 1 {
-                Text(verbatim: L("Alle Bedingungen müssen zutreffen.")).font(.caption).foregroundStyle(.theme(Theme.secondaryText))
-            }
         }
         .padding(14)
         .frame(width: 520, alignment: .leading)
@@ -252,7 +325,12 @@ private struct FilterEditor: View {
             .frame(width: 130)
             if filter.condition.needsValue { value(filter, kind, property) }
             Spacer(minLength: 0)
-            Button { model.changeView(pageID) { $0.filters?.removeAll { $0.id == filter.id } } } label: { Image(systemName: "xmark") }
+            Button {
+                model.changeView(pageID) {
+                    $0.filters?.removeAll { $0.id == filter.id }
+                    if ($0.filters ?? []).count < 2 { $0.matchAny = nil }
+                }
+            } label: { Image(systemName: "xmark") }
                 .buttonStyle(HoverButtonStyle())
                 .accessibilityLabel(L("Filter entfernen"))
         }
@@ -294,6 +372,7 @@ private struct FilterEditor: View {
                 if case .text(let text) = filter.value { return text }
                 return ""
             } set: { text in change(filter.id, .typing(.database)) { $0.value = .text(text) } })
+                .accessibilityLabel(L("Wert"))
         }
     }
 }
@@ -306,6 +385,7 @@ private struct NumberFilterField: View {
 
     var body: some View {
         TextField(L("Wert"), text: $text)
+            .accessibilityLabel(L("Wert"))
             .onAppear { if case .number(let number) = value { text = Database.format(number) } }
             .onChange(of: text) { onChange(PropertyValue.parseNumber(text).map(PropertyValue.number)) }
     }
@@ -341,6 +421,7 @@ private struct DatabaseTable: View {
                     Section {
                         ForEach(rows, content: row)
                         footer
+                        totals
                     } header: { header }
                 }
                 .frame(width: max(width, geometry.size.width), alignment: .topLeading)
@@ -421,7 +502,69 @@ private struct DatabaseTable: View {
         .foregroundStyle(.theme(Theme.secondaryText))
         .frame(height: Self.rowHeight)
         .padding(.horizontal, Theme.gutter)
+    }
+
+    private var totals: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: width(SavedView.titleColumn), height: Self.rowHeight)
+            ForEach(columns) { property in
+                TotalCell(pageID: pageID, database: database, view: view, property: property, rows: rows)
+                    .frame(width: width(property.id.uuidString), height: Self.rowHeight)
+            }
+        }
+        .padding(.horizontal, Theme.gutter)
         .padding(.bottom, 40)
+    }
+}
+
+/// Calculation below a column. Without one, the offer only appears on hover.
+private struct TotalCell: View {
+    @Environment(WorkspaceModel.self) private var model
+    let pageID: UUID
+    let database: Database
+    let view: SavedView
+    let property: DatabaseProperty
+    let rows: [Page]
+    @State private var isHovering = false
+
+    private var chosen: ColumnTotal? {
+        view.totals?[property.id.uuidString].flatMap { ColumnTotal.available(for: property.kind).contains($0) ? $0 : nil }
+    }
+
+    private func text(_ total: ColumnTotal) -> String {
+        let value = database.total(total, of: property, in: rows, index: model.pageIndex)
+        // Averages rarely end after a few digits.
+        return total.label + " " + (value.map { Database.format(total == .average ? ($0 * 100).rounded() / 100 : $0) } ?? "–")
+    }
+
+    var body: some View {
+        let result = chosen.map(text)
+        Menu {
+            Picker(L("Berechnung"), selection: Binding { chosen } set: { total in
+                model.changeView(pageID) { $0.setTotal(total, for: property.id) }
+            }) {
+                Text(verbatim: L("Keine")).tag(ColumnTotal?.none)
+                ForEach(ColumnTotal.available(for: property.kind), id: \.self) { Text(verbatim: $0.label).tag(Optional($0)) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Text(verbatim: result ?? L("Berechnen"))
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .foregroundStyle(.theme(Theme.secondaryText))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .opacity(result != nil || isHovering ? 1 : 0.01)
+        .onHover { isHovering = $0 }
+        .help(result ?? L("Berechnen"))
+        .accessibilityLabel(L("Berechnung für \(property.name)"))
+        .accessibilityValue(result ?? L("Keine"))
     }
 }
 

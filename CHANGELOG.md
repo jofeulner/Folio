@@ -7,6 +7,9 @@
 - Duplicate pages including subpages and database entries
 - Templates for pages and database entries, stored in the new format version 8. Earlier versions of Folio cannot open templates; all other pages keep their format.
 - List and gallery as further database views. They also use format version 8, so earlier versions of Folio cannot open databases with such a view.
+- Several sort criteria per view, filters where one matching condition is enough, and totals below table columns. Databases that use them need format version 8.
+- The tab of the active database view stays visible in narrow windows
+- Fixed: the value field of a filter had no name for VoiceOver
 - Fixed: a favorite on the top level was missing from the page tree in the sidebar
 - "Über Folio" shows the version, copyright, license and a link to the repository
 

@@ -1,13 +1,20 @@
 /* Deutsche Grundtexte. Weitere Sprachen: Datei nach <Sprache>.lproj kopieren und rechte Seite übersetzen. */
 "%@ von %@" = "%@ von %@";
 "%@, %@ von %@" = "%@, %@ von %@";
+"Alle Bedingungen" = "Alle Bedingungen";
 "Alle Zwischenstände" = "Alle Zwischenstände";
 "Als Vorlage verwenden" = "Als Vorlage verwenden";
 "Andere Seiten sind nicht gespeichert" = "Andere Seiten sind nicht gespeichert";
+"Angehakt" = "Angehakt";
 "Auf der Seite suchen" = "Auf der Seite suchen";
 "Ausdünnen …" = "Ausdünnen …";
+"Ausgefüllt" = "Ausgefüllt";
 "Außerhalb geändert. Deine Fassung liegt in: %@." = "Außerhalb geändert. Deine Fassung liegt in: %@.";
+"Bei gleichen Werten entscheidet die nächste Zeile." = "Bei gleichen Werten entscheidet die nächste Zeile.";
 "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer." = "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer.";
+"Berechnen" = "Berechnen";
+"Berechnung für %@" = "Berechnung für %@";
+"Berechnung" = "Berechnung";
 "Betroffen: %@. Die Änderungen sind noch geöffnet, aber nicht im Ordner." = "Betroffen: %@. Die Änderungen sind noch geöffnet, aber nicht im Ordner.";
 "bis %@" = "bis %@";
 "Blockaktionen: %@" = "Blockaktionen: %@";
@@ -20,6 +27,7 @@
 "Die Spalte „%@“ wurde außerhalb entfernt oder geändert. Dein Text „%@“ steht jetzt am Ende der Seite „%@“." = "Die Spalte „%@“ wurde außerhalb entfernt oder geändert. Dein Text „%@“ steht jetzt am Ende der Seite „%@“.";
 "Die Uhrzeit nennt, bis wann eine Fassung galt." = "Die Uhrzeit nennt, bis wann eine Fassung galt.";
 "Diese Fassung ist nicht lesbar" = "Diese Fassung ist nicht lesbar";
+"Eine Bedingung genügt" = "Eine Bedingung genügt";
 "Entbehrlich: %@" = "Entbehrlich: %@";
 "Entwicklungsversion" = "Entwicklungsversion";
 "Fertig" = "Fertig";
@@ -34,6 +42,7 @@
 "In den Papierkorb …" = "In den Papierkorb …";
 "keine" = "keine";
 "Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei." = "Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei.";
+"Keine" = "Keine";
 "Konflikt auf anderen Seiten" = "Konflikt auf anderen Seiten";
 "Kopie" = "Kopie";
 "Lizenz:" = "Lizenz:";
@@ -50,16 +59,20 @@
 "Noch keine früheren Fassungen" = "Noch keine früheren Fassungen";
 "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten." = "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten.";
 "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache." = "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache.";
+"Reihenfolge" = "Reihenfolge";
 "Schließen" = "Schließen";
 "Seite wird kopiert …" = "Seite wird kopiert …";
 "Seite zeigen" = "Seite zeigen";
 "Sicherungen auf diesem Mac" = "Sicherungen auf diesem Mac";
 "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung." = "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung.";
+"Sortierung entfernen" = "Sortierung entfernen";
+"Sortierung hinzufügen" = "Sortierung hinzufügen";
 "Speicher aufräumen …" = "Speicher aufräumen …";
 "Speicher aufräumen" = "Speicher aufräumen";
 "Speicher wird geprüft …" = "Speicher wird geprüft …";
 "Suche auf der Seite" = "Suche auf der Seite";
 "Suche schließen" = "Suche schließen";
+"Treffer" = "Treffer";
 "Trotzdem beenden" = "Trotzdem beenden";
 "Über Folio" = "Über Folio";
 "Ungenutzte Bilder und Dateien" = "Ungenutzte Bilder und Dateien";
@@ -92,7 +105,6 @@
 "Adresse, etwa https://example.org" = "Adresse, etwa https://example.org";
 "Aktionen für Spalte %@" = "Aktionen für Spalte %@";
 "Aktionen für Zeile %@" = "Aktionen für Zeile %@";
-"Alle Bedingungen müssen zutreffen." = "Alle Bedingungen müssen zutreffen.";
 "Alles landet unter einer neuen Seite. Vorhandene Seiten und die Quelle bleiben unverändert." = "Alles landet unter einer neuen Seite. Vorhandene Seiten und die Quelle bleiben unverändert.";
 "Als Markdown exportieren …" = "Als Markdown exportieren …";
 "Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht." = "Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht.";

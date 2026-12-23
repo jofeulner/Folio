@@ -164,7 +164,7 @@ extension WorkspaceModel {
         guard let database = page(id)?.database, let view = currentView(of: id), let property = database.groupProperty(of: view),
               page(entry)?.parentID == id else { return }
         setValue(option.map(PropertyValue.select), of: property.id, in: entry)
-        if view.sort == nil, let target, target != entry { movePage(entry, .before(target)) }
+        if view.sorts.isEmpty, let target, target != entry { movePage(entry, .before(target)) }
     }
 
     /// Sets or removes the date of an entry in the calendar.

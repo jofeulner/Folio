@@ -146,6 +146,20 @@ extension RollupFunction {
     }
 }
 
+extension ColumnTotal {
+    var label: String {
+        switch self {
+        case .filled: L("Ausgefüllt")
+        case .empty: L("Leer")
+        case .checked: L("Angehakt")
+        case .sum: L("Summe")
+        case .average: L("Durchschnitt")
+        case .min: L("Kleinster Wert")
+        case .max: L("Größter Wert")
+        }
+    }
+}
+
 extension SavedView.Layout {
     var label: String {
         switch self {
