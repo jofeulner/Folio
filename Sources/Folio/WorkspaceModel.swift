@@ -302,6 +302,7 @@ final class WorkspaceModel {
             expandedPages = []
             clearSelection()
             storagePhase = nil
+            versionHistory = nil
             workspaceWarning = nil
             workspaceID = snapshot.workspaceID
             apply(snapshot)
@@ -532,6 +533,8 @@ final class WorkspaceModel {
     }
     /// Set while the cleanup dialog is open.
     var storagePhase: StoragePhase?
+    /// Set while the version history is open.
+    var versionHistory: VersionHistory?
     /// Files that are currently being copied into the workspace.
     var filesBeingAdded = 0
     /// Read-only copy that the preview is currently showing.

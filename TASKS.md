@@ -2,7 +2,9 @@
 Open work only. Finished features are listed in the [changelog](CHANGELOG.md), planned ones in the [roadmap](docs/ROADMAP.md). Check items off only after a verifiable result, and add the test command for new features.
 
 ## Next
-- [ ] Version history: view and restore earlier versions of a page
+- [x] Version history: view and restore earlier versions of a page
+  - Test: `swift test --filter PageVersionTests` and `swift test --filter VersionHistoryTests`
+- [ ] Find on page with ⌘F
 
 ## Before Folio is advertised as syncable
 - [ ] Tests 3 and 4 from [TESTING.md](docs/TESTING.md) on two Macs with a test folder in iCloud Drive, both with the same Folio version. Block the release if text is lost.
@@ -21,6 +23,8 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
 - [ ] Databases: dragging cards, column widths and calendar entries, "Ohne Datum" list, choosing the date property, select, date, filter and property menus, scrolling with 1,000 entries
 - [ ] Tables in the text: row and column menus, pasting from Numbers or Excel, scrolling wide tables
 - [ ] Files: choice, dragging and pasting from the Finder, preview, "Sichern unter …", large files
+- [ ] Version history: menu item, choosing with mouse and arrow keys, a page with many versions, VoiceOver
+- [ ] "Über Folio": appearance and both links
 - [ ] Storage cleanup: menu item, confirmation, "Im Finder zeigen", the real trash, iCloud Drive
 - [ ] Dialogs and notices: folder and save dialogs, quitting with a save error, quitting during an import or while files are copied, notices without an open page
 

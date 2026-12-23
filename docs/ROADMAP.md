@@ -5,7 +5,7 @@ Features are built one at a time. Each is tested and documented before the next 
 Editor, databases, links, import, conflict copies and local backups. See the [changelog](../CHANGELOG.md). Do not advertise Folio as syncable before the tests on two Macs in [TESTING.md](TESTING.md) pass.
 
 ## 0.3 · Planned, in this order
-1. **Version history:** view earlier versions of a page from the existing local backups and restore them.
+1. **Version history:** view earlier versions of a page from the existing local backups and restore them. *Done.*
 2. **Find on page** with ⌘F.
 3. **Duplicate pages and templates**, including templates for database entries.
 4. **List and gallery** as further database views.

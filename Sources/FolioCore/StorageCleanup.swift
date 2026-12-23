@@ -63,7 +63,7 @@ extension FileWorkspaceStore {
     }
 
     /// Such as 20251221-120000000-1a2b3c4d.json, as created by backUp.
-    private static func isBackupName(_ name: String) -> Bool {
+    static func isBackupName(_ name: String) -> Bool {
         name.wholeMatch(of: /[0-9]{8}-[0-9]{9}-[0-9A-Fa-f]{8}\.json/) != nil
     }
 

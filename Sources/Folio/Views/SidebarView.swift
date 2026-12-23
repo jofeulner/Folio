@@ -139,6 +139,7 @@ struct PageActions: View {
                 Button(L("Auf oberste Ebene verschieben"), systemImage: "arrow.up.left") { model.movePage(pageID, .lastChild(of: nil)) }
             }
             Divider()
+            Button(L("Versionsverlauf …"), systemImage: "clock.arrow.circlepath") { Task { await model.showVersions(of: pageID) } }
             Button(L("Als Markdown exportieren …"), systemImage: "square.and.arrow.up") { Panels.exportMarkdown(pageID, from: model) }
             Button(L("In den Papierkorb"), systemImage: "trash") { model.moveToTrash(pageID) }
         }

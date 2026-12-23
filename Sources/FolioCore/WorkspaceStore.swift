@@ -78,6 +78,9 @@ public protocol WorkspaceStore: Sendable {
     func copyAsset(_ name: String, to destination: URL) async throws
     /// Requests the download from iCloud if needed and fails with pageNotDownloaded until then.
     func assetData(_ name: String) async throws -> Data
+    /// Earlier versions of a page that were backed up on this Mac, newest first.
+    func versions(of id: UUID) async throws -> [PageVersion]
+    func page(at version: PageVersion, of id: UUID) async throws -> Page
     /// Backups of this workspace and which of them are dropped when thinning.
     func backupReport() async throws -> BackupReport
     /// Permanently deletes what is still dispensable. Returns the number.

@@ -63,6 +63,8 @@ private actor GatedStore: WorkspaceStore {
     func addAsset(copying source: URL) async throws -> String { try await base.addAsset(copying: source) }
     func copyAsset(_ name: String, to destination: URL) async throws { try await base.copyAsset(name, to: destination) }
     func assetData(_ name: String) async throws -> Data { try await base.assetData(name) }
+    func versions(of id: UUID) async throws -> [PageVersion] { try await base.versions(of: id) }
+    func page(at version: PageVersion, of id: UUID) async throws -> Page { try await base.page(at: version, of: id) }
     func backupReport() async throws -> BackupReport { try await base.backupReport() }
     func removeBackups(_ files: [StoredFile]) async throws -> Int { try await base.removeBackups(files) }
     func unusedAssets(alsoUsed: Set<String>) async throws -> [StoredFile] { try await base.unusedAssets(alsoUsed: alsoUsed) }

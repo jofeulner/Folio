@@ -48,6 +48,9 @@ struct ContentView: View {
         .quickLookPreview($model.previewURL)
         .sheet(isPresented: Binding { model.importPhase != nil } set: { _ in }) { ImportView() }
         .sheet(isPresented: Binding { model.storagePhase != nil } set: { _ in }) { StorageView() }
+        .sheet(isPresented: Binding { model.versionHistory != nil } set: { if !$0 { model.versionHistory = nil } }) {
+            if let history = model.versionHistory { VersionHistoryView(history: history) }
+        }
         .sheet(isPresented: $model.isSearchPresented) { SearchView() }
     }
 

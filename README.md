@@ -83,6 +83,8 @@ In a code block, choose the programming language at the top left (19 available) 
 
 **Import** (⇧⌘I) reads a Notion export in the format "Markdown & CSV" (ZIP), a folder of Markdown files or individual files. After a preview, everything is placed under a new page with a report. The source stays unchanged.
 
+**Version history:** "Versionsverlauf …" in the "⋯" menu of a page shows its earlier versions with a read-only preview. Restoring one replaces the title, icon, cover, content and properties; the place in the page tree stays, and the replaced state becomes a version itself. ⌘Z undoes it while the page's undo history lasts.
+
 **Several blocks** are selected by dragging the mouse from one block to another or with a ⇧ click. Copy, cut, delete, duplicate, indent and move then apply to all of them. Pasting within Folio keeps the formatting; other apps receive Markdown.
 
 A plus button and a grip appear to the left of each block: click for actions, drag to move. Pages can be dragged in the sidebar. Folio does not remember the folder; you choose it at every launch. It only initializes empty folders.
@@ -93,13 +95,14 @@ A plus button and a grip appear to the left of each block: click for actions, dr
 - Before every overwrite, Folio compares the file with the state it last read. If it differs or is missing, your draft becomes a page of its own with the suffix "Konfliktkopie". This also applies to text typed into a database cell while the entry changes elsewhere. If the column itself disappears or changes its type in the meantime, the text moves to the end of the entry's page.
 - If another page than the open one could not be saved, for example an entry changed in a table, the open page shows it and offers another attempt.
 - Folio does not follow symbolic links in place of pages, images, attachments or the folders `Pages` and `Assets`, since a workspace from someone else could use them to point at private files.
-- Previous versions are stored in `~/Library/Application Support/Folio/Backups`, rescue copies in its `Rescue` folder. Folio never deletes them on its own, so the folder grows with every save. It does not replace a backup.
+- Previous versions, which the version history shows, are stored in `~/Library/Application Support/Folio/Backups`, rescue copies in its `Rescue` folder. Folio never deletes them on its own, so the folder grows with every save. It does not replace a backup.
 - "Speicher aufräumen …" in the "Ablage" menu shows the storage used. After confirmation, Folio permanently deletes older backups, keeping all from the last 24 hours and, before that, the newest per page and day (UTC). Rescue copies are always kept. On request, Folio moves images and files that no page mentions any more and that are older than 7 days to the macOS trash. Sync all Macs first: Folio cannot take into account pages that have not arrived here yet.
 - Folio converts pages in the old format v1 to v2 when they are first edited. Version 0.1 can no longer open them after that.
 - Deleted pages stay in the trash until you delete them permanently. Folio backs them up locally first. Images and files stay in the `Assets` folder, even if you delete their block, until you remove them with "Speicher aufräumen …".
 
 ## Limitations
 
+- The version history only knows versions replaced on this Mac, and none that "Speicher aufräumen …" has deleted. Permanently deleted pages cannot be restored there. For a database it covers columns and views; entries have their own history.
 - For one person only: no sharing, comments or collaborative editing.
 - Databases have no formulas, and individual CSV files cannot be imported. The calendar only knows whole days, no periods or times. Rollups only calculate over number properties. One sort criterion per view, and all filters must match.
 - Creating pages and entries, moving in the page tree and the trash cannot be undone with ⌘Z.
