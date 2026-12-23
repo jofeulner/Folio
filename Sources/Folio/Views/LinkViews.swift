@@ -23,8 +23,16 @@ struct MentionMenuView: View {
         .padding(6)
         .frame(width: Self.width, height: Self.height(for: menu))
         .popupSurface()
+        .announcesChoice(menu.options.indices.contains(menu.selection) ? name(menu.options[menu.selection]) : nil, menu.selection, of: menu.options.count)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Seite verlinken"))
+    }
+
+    private func name(_ option: MentionOption) -> String {
+        switch option {
+        case .page(let id): displayTitle(model.page(id)?.title ?? "")
+        case .create(let title): L("Seite „\(title)“ anlegen")
+        }
     }
 
     private func label(_ option: MentionOption) -> some View {

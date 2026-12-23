@@ -1,6 +1,8 @@
 /* Deutsche Grundtexte. Weitere Sprachen: Datei nach <Sprache>.lproj kopieren und rechte Seite übersetzen. */
+"%@, %@ von %@" = "%@, %@ von %@";
 "Ausdünnen …" = "Ausdünnen …";
 "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer." = "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer.";
+"Blockaktionen: %@" = "Blockaktionen: %@";
 "Entbehrlich: %@" = "Entbehrlich: %@";
 "Fertig" = "Fertig";
 "Im Finder zeigen" = "Im Finder zeigen";
@@ -80,7 +82,6 @@
 "Bildunterschrift" = "Bildunterschrift";
 "Blau" = "Blau";
 "Block darunter einfügen" = "Block darunter einfügen";
-"Blockaktionen" = "Blockaktionen";
 "Blockauswahl" = "Blockauswahl";
 "Blöcke: %@" = "Blöcke: %@";
 "Board" = "Board";

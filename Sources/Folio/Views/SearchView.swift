@@ -17,6 +17,7 @@ struct SearchView: View {
                     .textFieldStyle(.plain)
                     .font(.title3)
                     .focused($isFocused)
+                    .accessibilityLabel(L("Titel und Texte durchsuchen"))
                     .onSubmit { open(selection) }
                     .onKeyPress(.downArrow) { move(1) }
                     .onKeyPress(.upArrow) { move(-1) }
@@ -33,6 +34,7 @@ struct SearchView: View {
         }
         .frame(width: 560, height: 400)
         .background(.theme(Theme.popup))
+        .announcesChoice(hits.indices.contains(selection) ? displayTitle(hits[selection].title) : nil, selection, of: hits.count)
         .onAppear { isFocused = true }
         .onChange(of: query) {
             hits = model.search(query)

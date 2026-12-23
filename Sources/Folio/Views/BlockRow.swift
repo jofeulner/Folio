@@ -9,6 +9,8 @@ struct BlockRow: View {
     let block: Block
     let number: Int?
     var isSelected = false
+    /// Verbindet Überschriften mit der Navigation von VoiceOver.
+    let headings: Namespace.ID
     @State private var isHovering = false
     @State private var isMenuPresented = false
     @State private var dropEdge: Page.DropEdge?
@@ -79,7 +81,8 @@ struct BlockRow: View {
             }
             .buttonStyle(HoverButtonStyle(padding: 2))
             .help(L("Block darunter einfügen"))
-            .accessibilityLabel(L("Block darunter einfügen"))
+            // Steckt in den Aktionen des Griffs, sonst hätte jeder Block einen Halt mehr.
+            .accessibilityHidden(true)
             grip
         }
         .foregroundStyle(.theme(Theme.placeholder))
@@ -110,9 +113,18 @@ struct BlockRow: View {
         }
         .help(L("Ziehen zum Verschieben, klicken für Aktionen"))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Blockaktionen"))
+        .accessibilityLabel(L("Blockaktionen: \(spokenName)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { isMenuPresented = true }
+        .accessibilityAction(named: L("Block darunter einfügen")) { model.addBlock(after: block.id, of: pageID) }
+        .accessibilityAction(named: L("Nach oben")) { model.moveBlock(block.id, by: -1, of: pageID) }
+        .accessibilityAction(named: L("Nach unten")) { model.moveBlock(block.id, by: 1, of: pageID) }
+    }
+
+    /// Anfang des Texts, sonst die Art des Blocks.
+    private var spokenName: String {
+        if block.kind == .page, let page = block.pageID.flatMap(model.page) { return displayTitle(page.title) }
+        return block.text.isEmpty ? block.kind.label : String(block.text.prefix(40))
     }
 
     // MARK: Inhalt
@@ -132,7 +144,7 @@ struct BlockRow: View {
             } text: { text(.body, L("Liste")) }
         case .numbered:
             marked {
-                Text(verbatim: "\(number ?? 1).").font(.system(size: 16)).monospacedDigit().fixedSize()
+                Text(verbatim: "\(number ?? 1).").font(.system(size: 16)).monospacedDigit().fixedSize().accessibilityHidden(true)
             } text: { text(.body, L("Liste")) }
         case .toggle:
             marked {
@@ -155,6 +167,8 @@ struct BlockRow: View {
             if let table = block.table { TableBlockView(pageID: pageID, blockID: block.id, table: table) }
         case .divider:
             Rectangle().fill(.theme(Theme.line)).frame(height: 1).padding(.vertical, 8)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel(L("Trennlinie"))
         case .image: image
         case .file: attachment
@@ -336,7 +350,7 @@ struct BlockRow: View {
             content: block.content, style: style, color: block.color,
             language: style == .code ? block.language.flatMap(CodeLanguage.init(tag:)) : nil,
             unavailablePages: Set(block.content.marks.compactMap(\.linkedPageID).filter { model.page($0) == nil || model.isInTrash($0) }),
-            label: block.kind.label, placeholder: placeholder, showsPlaceholderAlways: always,
+            label: block.kind == .numbered ? "\(block.kind.label), \(number ?? 1)" : block.kind.label, placeholder: placeholder, showsPlaceholderAlways: always,
             focus: model.focusRequest.flatMap { $0.pageID == pageID && $0.field == .block(block.id) ? $0 : nil },
             onContent: { model.updateContent($0, block: block.id, of: pageID, isComposing: $1, caret: $2) },
             onCommand: { model.handle($0, in: .block(block.id), of: pageID) },
@@ -361,6 +375,7 @@ struct BlockRow: View {
             onOpenPage: model.openLinkedPage,
             onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: block.id, utf16Offset: $0)) }
         )
+        .accessibilityRotorEntry(id: block.id, in: headings)
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }
     }
 }

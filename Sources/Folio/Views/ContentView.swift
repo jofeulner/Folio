@@ -222,6 +222,14 @@ struct SaveStatusView: View {
             .fixedSize()
             .padding(.horizontal, 8)
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(L("Speicherstatus: \(text)"))
+            // „Speichert“ und „Gespeichert“ wechseln beim Tippen ständig, angesagt wird nur ein Problem.
+            .onChange(of: model.status(of: pageID)) { _, status in
+                switch status {
+                case .conflict, .failed: Announcement.post(L("Speicherstatus: \(text)"))
+                case .saved, .saving: break
+                }
+            }
     }
 }

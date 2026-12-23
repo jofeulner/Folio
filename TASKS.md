@@ -57,7 +57,10 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
     - Test: `swift test --filter EditorInteractionTests`
     - Messung (Debug-Build), 1.000 Blöcke: öffnen 0,02 s statt 3 s, je Zeichen 9 ms statt 281 ms
     - Offen, von Hand: Rollen mit Trackpad und Rollbalken, Markieren mit der Maus über mehrere Bildschirmhöhen, Eingabemethoden und Tottasten nach dem Wegrollen, VoiceOver
-  - [ ] VoiceOver
+  - [ ] VoiceOver ([Entwurf](docs/superpowers/specs/2026-12-23-voiceover-design.md))
+    - [x] Namen, Rollen, Aktionen, Ansagen und Überschriften-Rotor
+      - Test: `swift test --filter voiceOver` liest den Baum der Bedienungshilfen
+    - [ ] Handprüfung mit eingeschaltetem VoiceOver (⌘F5): lange Seite durchgehen, Rotor, `/` und `@`, Suche, Datenbankzellen, Import, Dialoge
 
 ## Letzter geprüfter Stand
 23.12.2026: `swift build` und `swift test` ohne Fehler.
@@ -67,5 +70,5 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
 1. Offene Handprüfungen aus Etappe H, dazu Tests 1 und 2 aus docs/TESTING.md auf einem Mac.
 2. Etappe G: Tests 3 und 4 aus docs/TESTING.md auf zwei Macs mit einem Testordner in iCloud Drive. Beide Macs brauchen dieselbe Folio-Version (Format v7). Bei Textverlust Release blockieren.
 3. Import mit einem echten Notion-Export prüfen.
-4. Etappe M: „Speicher aufräumen …“ und sehr lange Seiten von Hand prüfen, danach VoiceOver.
+4. Etappe M: „Speicher aufräumen …“ und sehr lange Seiten von Hand prüfen, dazu VoiceOver einmal durchgehen.
 5. Vor einer Veröffentlichung: Lizenz, App-Target mit Sandbox und Signierung, deutsche Systemmenüs im App-Bundle prüfen.

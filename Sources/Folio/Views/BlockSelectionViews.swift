@@ -157,9 +157,7 @@ struct BlockSelectionKeys: NSViewRepresentable {
             let isNew = selection != nil && selection?.serial != serial
             serial = selection?.serial
             if count != self.count, count > 0 {
-                NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
-                    .announcement: L("Markierte Blöcke: \(String(count))"), .priority: NSAccessibilityPriorityLevel.high.rawValue,
-                ])
+                Announcement.post(L("Markierte Blöcke: \(String(count))"))
             }
             self.count = count
             guard isNew else { return }

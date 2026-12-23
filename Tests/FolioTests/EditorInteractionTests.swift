@@ -665,6 +665,153 @@ final class EditorInteractionTests {
         return area.convert(area.bounds, to: nil).intersects(view.convert(view.bounds, to: nil))
     }
 
+    // MARK: VoiceOver
+
+    private struct AccessibleItem {
+        let role: String, name: String, value: String
+        let actions: [String]
+        let rotors: [NSAccessibilityCustomRotor]
+    }
+
+    /// Der Baum, den auch VoiceOver bekommt. SwiftUI baut ihn erst auf, wenn sich ein Hilfsprogramm meldet.
+    private func accessibilityTree() async throws -> [AccessibleItem] {
+        let attribute = "AXEnhancedUserInterface"
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        // Ohne Selector warnt der Compiler: Einen neueren Weg dafür gibt es nicht.
+        let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        _ = NSApp.perform(setter, with: true, with: attribute)
+        defer {
+            _ = NSApp.perform(setter, with: false, with: attribute)
+            window.orderOut(nil)
+        }
+        try await settle()
+        func value(_ object: NSObject, _ name: String) -> Any? {
+            object.responds(to: Selector((name))) ? object.value(forKey: name) : nil
+        }
+        func text(_ object: NSObject, _ name: String) -> String {
+            switch value(object, name) {
+            case let text as NSAttributedString: text.string
+            case let other?: "\(other)"
+            case nil: ""
+            }
+        }
+        func items(_ element: Any, _ depth: Int) -> [AccessibleItem] {
+            guard depth < 60, let object = element as? NSObject, !(object is NSScroller) else { return [] }
+            let names = ["accessibilityLabel", "accessibilityTitle"].map { text(object, $0) }
+            let item = AccessibleItem(
+                role: text(object, "accessibilityRole"), name: names.first { !$0.isEmpty } ?? "", value: text(object, "accessibilityValue"),
+                actions: (value(object, "accessibilityCustomActions") as? [NSAccessibilityCustomAction] ?? []).map(\.name),
+                rotors: value(object, "accessibilityCustomRotors") as? [NSAccessibilityCustomRotor] ?? []
+            )
+            return [item] + (value(object, "accessibilityChildren") as? [Any] ?? []).flatMap { items($0, depth + 1) }
+        }
+        return items(try #require(window.contentView), 0)
+    }
+
+    private func expectNamedControls(_ tree: [AccessibleItem], _ place: String) {
+        let controls: Set = ["AXButton", "AXMenuButton", "AXTextArea", "AXTextField", "AXCheckBox", "AXPopUpButton"]
+        #expect(tree.contains { $0.role == "AXButton" }, "\(place): Baum ist leer")
+        #expect(tree.filter { controls.contains($0.role) && $0.name.isEmpty }.isEmpty, "\(place): Bedienelement ohne Namen")
+        #expect(tree.filter { $0.role == "AXUnknown" }.map(\.name) == [], "\(place): Element ohne Rolle")
+    }
+
+    @Test func voiceOverReadsBlocksWithContext() async throws {
+        await model.createPage()
+        let id = try #require(model.selectedPageID)
+        window.setContentSize(NSSize(width: 1000, height: 1300))
+        model.mutate(id) { page in
+            page.blocks = BlockKind.allCases.filter { $0 != .page && $0 != .table }.map {
+                Block(kind: $0, text: $0 == .divider ? "" : "Inhalt \($0.rawValue)", checked: $0 == .task ? false : nil)
+            }
+        }
+        let tree = try await accessibilityTree()
+        expectNamedControls(tree, "Editor")
+        let actions = try #require(tree.first { $0.name == "Blockaktionen: Inhalt heading1" })
+        #expect(actions.actions.contains("Block darunter einfügen") && actions.actions.contains("Nach oben"))
+        #expect(tree.contains { $0.name == "Blockaktionen: Trennlinie" })
+        // Ein Halt für die Aktionen je Block, nicht zwei.
+        #expect(!tree.contains { $0.name == "Block darunter einfügen" })
+        #expect(tree.contains { $0.role == "AXTextArea" && $0.name == "Nummerierte Liste, 1" })
+        #expect(!tree.contains { $0.role == "AXStaticText" && $0.value == "1." })
+    }
+
+    @Test func voiceOverReachesPageActionsInSidebar() async throws {
+        await model.createPage()
+        model.updateTitle("Reise", of: try #require(model.selectedPageID))
+        let tree = try await accessibilityTree()
+        #expect(tree.contains { $0.name == "Reise" && $0.actions.contains("Neue Unterseite") && $0.actions.contains("In den Papierkorb") })
+    }
+
+    @Test func voiceOverNamesDatabaseAndDialogs() async throws {
+        await model.createDatabase()
+        let id = try #require(model.selectedPageID)
+        await model.createEntry(in: id)
+        model.cellEdit?.text = "Umzug"
+        model.commitCell()
+        let tree = try await accessibilityTree()
+        expectNamedControls(tree, "Tabelle")
+        #expect(tree.contains { $0.name == "Status" && $0.value == "Leer" })
+        model.addProperty(.date, to: id)
+        for layout in [SavedView.Layout.board, .calendar] {
+            model.addView(layout, to: id)
+            expectNamedControls(try await accessibilityTree(), "\(layout)")
+        }
+        window.contentView = NSHostingView(rootView: SearchView().environment(model))
+        let search = try await accessibilityTree()
+        #expect(search.contains { $0.role == "AXTextField" && $0.name == "Titel und Texte durchsuchen" })
+        await model.measureStorage()
+        window.contentView = NSHostingView(rootView: StorageView().environment(model))
+        expectNamedControls(try await accessibilityTree(), "Speicher")
+    }
+
+    @Test func voiceOverHearsMenuChoicesAndFailures() async throws {
+        var spoken: [String] = []
+        let original = Announcement.post
+        Announcement.post = { spoken.append($0) }
+        defer { Announcement.post = original }
+        await model.createPage()
+        try await settle()
+        try await press(#selector(NSResponder.insertNewline(_:)))
+        try type("/")
+        try await settle()
+        #expect(spoken.last == "Text, 1 von \(SlashOption.all.count)")
+        try await press(#selector(NSResponder.moveDown(_:)))
+        #expect(spoken.last == "Überschrift 1, 2 von \(SlashOption.all.count)")
+        try await press(#selector(NSResponder.cancelOperation(_:)))
+
+        let id = try #require(model.selectedPageID)
+        #expect(await model.flushAll().isEmpty)
+        let pages = folder.appending(path: "Workspace/Pages")
+        try FileManager.default.moveItem(at: pages, to: folder.appending(path: "Weg"))
+        model.updateTitle("Neu", of: id)
+        try await settle { model.status(of: id) != .saving }
+        try await settle()
+        #expect(spoken.last == "Speicherstatus: Speichern fehlgeschlagen")
+        try FileManager.default.moveItem(at: folder.appending(path: "Weg"), to: pages)
+    }
+
+    @Test func voiceOverListsHeadings() async throws {
+        let (id, blocks) = try await openLongPage(300)
+        model.mutate(id) { page in for index in [10, 250] { page.blocks[index].setKind(.heading2) } }
+        #expect(model.page(id)?.headings.map(\.id) == [blocks[10].id, blocks[250].id])
+        let rotor = try #require(try await accessibilityTree().flatMap(\.rotors).first { $0.type == .heading })
+        let search = NSAccessibilityCustomRotor.SearchParameters()
+        search.searchDirection = .next
+        var found: [String] = []
+        while found.count < 5, let result = rotor.itemSearchDelegate?.rotor(rotor, resultFor: search) {
+            found.append(result.customLabel ?? "?")
+            // Ferne Zeilen lädt VoiceOver über ein Token nach.
+            let element = result.itemLoadingToken.flatMap { rotor.itemLoadingDelegate?.accessibilityElement(withToken: $0) } as? NSObject
+            try await settle()
+            #expect(element?.value(forKey: "accessibilityValue") as? String == result.customLabel)
+            search.currentItem = result
+        }
+        // Auch die Überschrift weit unterhalb des Bildes.
+        #expect(found == ["Block 10", "Block 250"])
+        #expect(model.blockRows.contains(blocks[250].id))
+    }
+
     @Test func distantBlockTakesFocusAndText() async throws {
         let (id, blocks) = try await openLongPage()
         for index in [300, 399, 0] {

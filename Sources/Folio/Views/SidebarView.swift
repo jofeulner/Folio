@@ -201,6 +201,8 @@ private struct PageRow: View {
         .accessibilityLabel(displayTitle(node.title))
         .accessibilityAddTraits(model.selectedPageID == node.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.select(node.id) }
+        // Die Knöpfe der Zeile erscheinen nur unter dem Mauszeiger.
+        .accessibilityActions { PageActions(pageID: node.id) }
     }
 
     private var background: Color {

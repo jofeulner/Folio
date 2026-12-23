@@ -158,7 +158,7 @@ struct PropertyCell: View {
             Text(verbatim: database.text(of: property, in: entry, index: model.pageIndex))
                 .lineLimit(1)
                 .accessibilityLabel(property.name)
-                .accessibilityValue(database.text(of: property, in: entry, index: model.pageIndex))
+                .accessibilityValue(spokenValue)
         case .text, .number, .url:
             if isEditing {
                 CellTextField(entryID: entry.id, propertyID: property.id, label: property.name)
@@ -193,7 +193,12 @@ struct PropertyCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(property.name)
-        .accessibilityValue(database.text(of: property, in: entry, index: model.pageIndex))
+        .accessibilityValue(spokenValue)
+    }
+
+    private var spokenValue: String {
+        let text = database.text(of: property, in: entry, index: model.pageIndex)
+        return text.isEmpty ? L("Leer") : text
     }
 
     private var datePicker: some View {

@@ -5,6 +5,7 @@ struct EditorView: View {
     @Environment(WorkspaceModel.self) private var model
     let page: Page
     @State private var scroll = ScrollPosition(edge: .top)
+    @Namespace private var headings
 
     var body: some View {
         let numbers = page.listNumbers
@@ -40,7 +41,7 @@ struct EditorView: View {
                     // Nur sichtbare Zeilen: Auf langen Seiten kostete sonst jedes Zeichen das Layout aller Blöcke.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(page.visibleBlocks) { block in
-                            BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id))
+                            BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id), headings: headings)
                                 .onAppear { model.rowAppeared(block.id) }
                         }
                     }
@@ -56,6 +57,13 @@ struct EditorView: View {
             }
         }
         .scrollPosition($scroll)
+        .accessibilityRotor(.headings) {
+            ForEach(page.headings) { heading in
+                AccessibilityRotorEntry(heading.text, heading.id, in: headings) {
+                    if !model.blockRows.contains(heading.id) { model.blockRows.scrollToMissing(heading.id) }
+                }
+            }
+        }
         .overlayPreferenceValue(EditorAnchorKey.self) { anchor in
             GeometryReader { proxy in
                 if let anchor { EditorPopup(anchor: proxy[anchor], size: proxy.size) }
@@ -147,6 +155,7 @@ private struct SlashMenuView: View {
         }
         .frame(width: Self.width, height: Self.height(for: menu))
         .popupSurface()
+        .announcesChoice(menu.options.indices.contains(menu.selection) ? menu.options[menu.selection].label : nil, menu.selection, of: menu.options.count)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Blockauswahl"))
     }
