@@ -53,6 +53,9 @@ struct FolioCommands: Commands {
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(model.selectedPageID == nil)
+            Divider()
+            Button(L("Speicher aufräumen …")) { Task { await model.measureStorage() } }
+                .disabled(model.phase != .ready || model.storagePhase != nil || model.importPhase != nil || model.filesBeingAdded > 0)
         }
         CommandGroup(after: .textEditing) {
             // Mit markiertem Text ein Link, sonst die Suche.

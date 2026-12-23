@@ -1,12 +1,12 @@
 import Foundation
 
 public actor FileWorkspaceStore: WorkspaceStore {
-    private let root: URL
-    private let backupRoot: URL
-    private let files: any FileAccess
-    private let now: @Sendable () -> Date
+    let root: URL
+    let backupRoot: URL
+    let files: any FileAccess
+    let now: @Sendable () -> Date
     private let conflictSuffix: String
-    private var workspaceID: UUID?
+    var workspaceID: UUID?
 
     private var manifestURL: URL { root.appending(path: "workspace.json") }
     private var pagesURL: URL { root.appending(path: "Pages", directoryHint: .isDirectory) }
@@ -153,7 +153,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     // MARK: Bilder und Dateien
 
-    private var assetsURL: URL { root.appending(path: "Assets", directoryHint: .isDirectory) }
+    var assetsURL: URL { root.appending(path: "Assets", directoryHint: .isDirectory) }
 
     public func addAsset(_ data: Data, fileExtension: String) throws -> String {
         guard workspaceID != nil else { throw WorkspaceError.notOpened }
@@ -231,8 +231,11 @@ public actor FileWorkspaceStore: WorkspaceStore {
         try files.requestDownload(of: pagesURL.appending(path: fileName))
     }
 
-    private func timestamp() -> String {
-        now().formatted(.verbatim(
+    private func timestamp() -> String { Self.timestamp(now()) }
+
+    /// Alphabetische Reihenfolge ist zugleich die zeitliche.
+    static func timestamp(_ date: Date) -> String {
+        date.formatted(.verbatim(
             "\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)\(secondFraction: .fractional(3))",
             timeZone: .gmt, calendar: Calendar(identifier: .gregorian)
         ))

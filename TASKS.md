@@ -49,14 +49,20 @@ Nur nach überprüfbarem Ergebnis abhaken. Pro Etappe Testbefehl und offene Punk
   - [x] Markieren über mehrere Blöcke ([Entwurf](docs/superpowers/specs/2026-12-21-block-selection-design.md))
     - Test: `swift test --filter PageLogicTests`, `swift test --filter EditorInteractionTests`
     - Offen, von Hand: Ziehen mit echter Maus samt Rollen am Seitenrand, markierte Blöcke am Griff ziehen, Doppelklick und Markieren im Text, Einfügen in andere Programme, VoiceOver
-- [ ] M · Absichern: wachsende Sicherungen, ungenutzte Dateien in Assets, sehr lange Seiten, VoiceOver
+- [ ] M · Absichern
+  - [x] Wachsende Sicherungen und ungenutzte Dateien in Assets, nur auf Knopfdruck ([Entwurf](docs/superpowers/specs/2026-12-23-storage-cleanup-design.md))
+    - Test: `swift test --filter StorageCleanupTests`, `swift test --filter StorageModelTests`, `swift test --filter EditorInteractionTests`
+    - Offen, von Hand: Menüpunkt, Bestätigungsdialoge, „Im Finder zeigen“, der echte Papierkorb (Tests nutzen einen Testordner), Verhalten in iCloud Drive, VoiceOver
+  - [ ] Sehr lange Seiten messen
+  - [ ] VoiceOver
 
 ## Letzter geprüfter Stand
-21.12.2026, macOS 27.3, Xcode 27.3, Swift 6.4.4: `swift build` und `swift test` ohne Fehler. App-Start mit synthetischem Testordner geprüft, eine v1-Seite blieb beim Öffnen unverändert.
+23.12.2026: `swift build` und `swift test` ohne Fehler.
+21.12.2026, macOS 27.3, Xcode 27.3, Swift 6.4.4: App-Start mit synthetischem Testordner geprüft, eine v1-Seite blieb beim Öffnen unverändert.
 
 ## Nächste Schritte
 1. Offene Handprüfungen aus Etappe H, dazu Tests 1 und 2 aus docs/TESTING.md auf einem Mac.
 2. Etappe G: Tests 3 und 4 aus docs/TESTING.md auf zwei Macs mit einem Testordner in iCloud Drive. Beide Macs brauchen dieselbe Folio-Version (Format v7). Bei Textverlust Release blockieren.
 3. Import mit einem echten Notion-Export prüfen.
-4. Etappe M: Umgang mit wachsenden Sicherungen und ungenutzten Dateien, Verhalten bei sehr langen Seiten messen.
+4. Etappe M: „Speicher aufräumen …“ von Hand prüfen, danach Verhalten bei sehr langen Seiten messen.
 5. Vor einer Veröffentlichung: Lizenz, App-Target mit Sandbox und Signierung, deutsche Systemmenüs im App-Bundle prüfen.

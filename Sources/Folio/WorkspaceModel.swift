@@ -88,6 +88,8 @@ struct PageHistory {
     private var redoSteps: [Step] = []
     private var typing: (field: EditorField, date: Date)?
 
+    var pages: [Page] { (undoSteps + redoSteps).map(\.page) }
+
     func next(_ direction: Direction) -> Step? { direction == .undo ? undoSteps.last : redoSteps.last }
 
     mutating func record(_ before: Page, _ change: Change, owner: UUID?, group: UUID = UUID(), at date: Date = Date()) {
@@ -268,6 +270,7 @@ final class WorkspaceModel {
             conflicts = []
             expandedPages = []
             clearSelection()
+            storagePhase = nil
             workspaceWarning = nil
             workspaceID = snapshot.workspaceID
             apply(snapshot)
@@ -392,6 +395,8 @@ final class WorkspaceModel {
     }
 
     var drafts: [Page] { pages.values.map(\.draft) }
+    /// Entwürfe und alle Stände, die Widerrufen und Wiederholen zurückholen können.
+    var pagesInMemory: [Page] { pages.values.flatMap { [$0.draft] + $0.history.pages } }
 
     /// Grundlage für Verknüpfungen und Auswertungen, bis zur nächsten Änderung zwischengespeichert.
     var pageIndex: PageIndex {
@@ -460,6 +465,8 @@ final class WorkspaceModel {
 
     /// Laufender Import. nil blendet den Dialog aus.
     var importPhase: ImportPhase?
+    /// Gesetzt, solange der Dialog zum Aufräumen offen ist.
+    var storagePhase: StoragePhase?
     /// Dateien, die gerade in den Workspace kopiert werden.
     var filesBeingAdded = 0
     /// Schreibgeschützte Kopie, die die Vorschau gerade zeigt.

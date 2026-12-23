@@ -1,4 +1,25 @@
 /* Deutsche Grundtexte. Weitere Sprachen: Datei nach <Sprache>.lproj kopieren und rechte Seite übersetzen. */
+"Ausdünnen …" = "Ausdünnen …";
+"Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer." = "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer.";
+"Entbehrlich: %@" = "Entbehrlich: %@";
+"Fertig" = "Fertig";
+"Im Finder zeigen" = "Im Finder zeigen";
+"In den Papierkorb legen" = "In den Papierkorb legen";
+"In den Papierkorb …" = "In den Papierkorb …";
+"keine" = "keine";
+"Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei." = "Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei.";
+"Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.";
+"Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken.";
+"Nicht geprüft" = "Nicht geprüft";
+"Sicherungen auf diesem Mac" = "Sicherungen auf diesem Mac";
+"Speicher aufräumen …" = "Speicher aufräumen …";
+"Speicher aufräumen" = "Speicher aufräumen";
+"Speicher wird geprüft …" = "Speicher wird geprüft …";
+"Ungenutzte Bilder und Dateien" = "Ungenutzte Bilder und Dateien";
+"Ungenutzte Dateien in den Papierkorb legen?" = "Ungenutzte Dateien in den Papierkorb legen?";
+"Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht." = "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht.";
+"Ältere Sicherungen endgültig löschen?" = "Ältere Sicherungen endgültig löschen?";
+"Ältere Sicherungen können diese Dateien noch nennen. Liegt der Workspace in iCloud Drive, verschwinden sie auch auf deinen anderen Macs. Gleiche vorher alle Macs ab." = "Ältere Sicherungen können diese Dateien noch nennen. Liegt der Workspace in iCloud Drive, verschwinden sie auch auf deinen anderen Macs. Gleiche vorher alle Macs ab.";
 "„%@“ anlegen" = "„%@“ anlegen";
 "„%@“ ist keine Zahl. Der bisherige Wert bleibt erhalten." = "„%@“ ist keine Zahl. Der bisherige Wert bleibt erhalten.";
 "„%@“ wird gelesen …" = "„%@“ wird gelesen …";

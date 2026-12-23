@@ -7,7 +7,7 @@ Nur Datenbanken mit einer Kalenderansicht werden als schemaVersion 7 geschrieben
 Nur Seiten mit einem Dateiblock werden als schemaVersion 6 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v6-Seiten als unbekannte Version an und lassen sie unverändert.
 
 - Blocktyp **file**: `text` ist der ursprüngliche Dateiname, `asset` der Name unter `Assets/`, `fileSize` optional die Größe in Byte. Ohne `asset` ist noch keine Datei gewählt.
-- Folio löscht Dateien unter `Assets/` nie.
+- Folio löscht Dateien unter `Assets/` nie von selbst. Ungenutzte legt es nur nach Bestätigung in den Papierkorb von macOS.
 
 ## Persistenzformat v5
 Nur Seiten mit einer Tabelle im Text werden als schemaVersion 5 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v5-Seiten als unbekannte Version an und lassen sie unverändert.
@@ -39,7 +39,7 @@ Blocktypen: paragraph, heading1, heading2, heading3, task, bulleted, numbered, t
 
 marks sind Bereiche in UTF-16-Einheiten: `{"start": 0, "length": 4, "style": "bold"}`. Stile: bold, italic, underline, strikethrough, code, link, color, background. value enthält bei link die Adresse, bei Farben gray, brown, orange, yellow, green, blue, purple, pink oder red.
 
-Asset-Namen dürfen nicht aus dem Ordner herausführen. Geöffnet werden nur Links mit http, https oder mailto. Bilder löscht Folio nie.
+Asset-Namen dürfen nicht aus dem Ordner herausführen. Geöffnet werden nur Links mit http, https oder mailto. Bilder löscht Folio nie von selbst.
 
 ## Persistenzformat v1
 Ein Ordner enthält workspace.json mit schemaVersion 1 und einer stabilen workspaceID (UUID). Unter Pages/ liegt pro Seite eine Datei namens <UUID>.json. Die ID bleibt beim Umbenennen oder Verschieben gleich.

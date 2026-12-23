@@ -235,6 +235,8 @@ func describe(_ error: any Error) -> String {
         L("Die Datei fehlt im Ordner Assets.")
     case WorkspaceError.notAFile:
         L("Ordner und Pakete lassen sich nicht anhängen. Packe sie vorher als ZIP-Datei.")
+    case WorkspaceError.assetUseUnknown:
+        L("Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.")
     case WorkspaceError.fileExists:
         L("Am Zielort liegt bereits eine Datei. Folio überschreibt sie nicht.")
     case let error as PageFormatError:

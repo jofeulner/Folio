@@ -4,6 +4,12 @@ public enum FileState: Equatable, Sendable {
     case missing, notDownloaded, available
 }
 
+public struct FileDetails: Equatable, Sendable {
+    public let size: Int
+    /// Jüngstes bekanntes Datum: angelegt, geändert oder in den Ordner gelegt. nil, wenn das System keines nennt.
+    public let latestDate: Date?
+}
+
 /// Alle Dateioperationen des Stores, damit Tests Fehler einspeisen können.
 public protocol FileAccess: Sendable {
     func coordinateReading<T>(at url: URL, _ body: (URL) throws -> T) throws -> T
@@ -20,6 +26,9 @@ public protocol FileAccess: Sendable {
     /// Ersetzt eine vorhandene Datei atomar.
     func replaceFile(_ data: Data, at url: URL) throws
     func removeFile(_ url: URL) throws
+    /// Bewegt die Datei in den Papierkorb des Systems.
+    func trashFile(_ url: URL) throws
+    func details(of url: URL) throws -> FileDetails
     func hasUnresolvedConflicts(at url: URL) -> Bool
     func requestDownload(of url: URL) throws
 }
@@ -27,9 +36,15 @@ public protocol FileAccess: Sendable {
 public struct LocalFileAccess: FileAccess {
     private let presenter: (any NSFilePresenter & Sendable)?
 
+    private let moveToTrash: @Sendable (URL) throws -> Void
+
     /// Eigene Schreibvorgänge lösen beim übergebenen Presenter keine Meldung aus.
-    public init(presenter: (any NSFilePresenter & Sendable)? = nil) {
+    public init(
+        presenter: (any NSFilePresenter & Sendable)? = nil,
+        moveToTrash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) {
         self.presenter = presenter
+        self.moveToTrash = moveToTrash
     }
 
     public func coordinateReading<T>(at url: URL, _ body: (URL) throws -> T) throws -> T {
@@ -126,6 +141,15 @@ public struct LocalFileAccess: FileAccess {
     }
 
     public func removeFile(_ url: URL) throws { try FileManager.default.removeItem(at: url) }
+
+    public func trashFile(_ url: URL) throws { try moveToTrash(url) }
+
+    public func details(of url: URL) throws -> FileDetails {
+        let values = try URL(filePath: url.path)
+            .resourceValues(forKeys: [.fileSizeKey, .creationDateKey, .contentModificationDateKey, .addedToDirectoryDateKey])
+        let dates = [values.creationDate, values.contentModificationDate, values.addedToDirectoryDate]
+        return FileDetails(size: values.fileSize ?? 0, latestDate: dates.compactMap { $0 }.max())
+    }
 
     public func hasUnresolvedConflicts(at url: URL) -> Bool {
         !(NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []).isEmpty

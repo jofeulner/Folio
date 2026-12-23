@@ -646,6 +646,18 @@ final class EditorInteractionTests {
         #expect(model.importPhase == nil && model.drafts.contains { $0.title == "Notiz" })
     }
 
+    @Test func storageDialogRendersAndCloses() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        await model.measureStorage()
+        window.contentView = NSHostingView(rootView: StorageView().environment(model))
+        window.setContentSize(NSSize(width: 460, height: 340))
+        try await settle()
+        try snapshot("storage")
+        guard case .ready = model.storagePhase else { Issue.record("Übersicht fehlt"); return }
+        model.closeStorage()
+        #expect(model.storagePhase == nil)
+    }
+
     @Test func linkedDatabasesRenderAndReactToClicks() async throws {
         window.appearance = NSAppearance(named: .aqua)
         window.setContentSize(NSSize(width: 1400, height: 700))

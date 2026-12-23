@@ -69,6 +69,8 @@ final class FaultyFileAccess: FileAccess, @unchecked Sendable {
         if failWrites { throw SimulatedFailure() }
         try base.removeFile(url)
     }
+    func details(of url: URL) throws -> FileDetails { try base.details(of: url) }
+    func trashFile(_ url: URL) throws { throw SimulatedFailure() }
     func hasUnresolvedConflicts(at url: URL) -> Bool { base.hasUnresolvedConflicts(at: url) }
     func requestDownload(of url: URL) throws { try base.requestDownload(of: url) }
 }

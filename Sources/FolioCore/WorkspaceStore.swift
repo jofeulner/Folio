@@ -51,6 +51,8 @@ public enum WorkspaceError: Error, Equatable, Sendable {
     case assetMissing
     /// Ordner und Pakete lassen sich nicht anhängen.
     case notAFile
+    /// Nicht jede Seite ist lesbar. Eine davon könnte eine scheinbar ungenutzte Datei brauchen.
+    case assetUseUnknown
 }
 
 public protocol WorkspaceStore: Sendable {
@@ -72,4 +74,12 @@ public protocol WorkspaceStore: Sendable {
     func copyAsset(_ name: String, to destination: URL) async throws
     /// Fordert bei Bedarf den Download aus iCloud an und scheitert bis dahin mit pageNotDownloaded.
     func assetData(_ name: String) async throws -> Data
+    /// Sicherungen dieses Workspace und welche davon beim Ausdünnen entfallen.
+    func backupReport() async throws -> BackupReport
+    /// Löscht endgültig, was davon weiterhin entbehrlich ist. Liefert die Anzahl.
+    func removeBackups(_ files: [StoredFile]) async throws -> Int
+    /// Dateien unter Assets/, die keine Seite nennt. alsoUsed ergänzt Namen aus Entwürfen.
+    func unusedAssets(alsoUsed: Set<String>) async throws -> [StoredFile]
+    /// Legt in den Papierkorb des Systems, was davon weiterhin ungenutzt ist. Liefert die Anzahl.
+    func trashAssets(_ files: [StoredFile], alsoUsed: Set<String>) async throws -> Int
 }

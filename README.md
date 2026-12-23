@@ -66,9 +66,10 @@ Links vom Block erscheinen Plus und Griff: klicken für Aktionen, ziehen zum Ver
 
 - Das Format steht in [DATABASE.md](docs/DATABASE.md). Dateien, die Folio nicht vollständig versteht, erscheinen in der Seitenleiste und bleiben unverändert.
 - Vor jedem Überschreiben vergleicht Folio die Datei mit dem zuletzt gelesenen Stand. Weicht sie ab oder fehlt sie, wird dein Entwurf eine eigene Seite mit dem Zusatz „Konfliktkopie“.
-- Vorgängerversionen liegen unter `~/Library/Application Support/Folio/Backups`, Rettungskopien dort im Ordner `Rescue`. Folio löscht sie nie, der Ordner wächst also mit jeder Speicherung. Er ersetzt kein Backup.
+- Vorgängerversionen liegen unter `~/Library/Application Support/Folio/Backups`, Rettungskopien dort im Ordner `Rescue`. Folio löscht sie nie von selbst, der Ordner wächst also mit jeder Speicherung. Er ersetzt kein Backup.
+- „Speicher aufräumen …“ im Menü „Ablage“ zeigt den Bedarf. Nach Bestätigung löscht Folio ältere Sicherungen endgültig, dabei bleiben alle der letzten 24 Stunden und davor die neueste je Seite und Tag (UTC). Rettungskopien bleiben immer. Bilder und Dateien, die keine Seite mehr nennt und die älter als 7 Tage sind, legt Folio auf Wunsch in den Papierkorb von macOS. Gleiche vorher alle Macs ab: Seiten, die hier noch nicht angekommen sind, kann Folio nicht berücksichtigen.
 - Seiten im alten Format v1 stellt Folio beim ersten Bearbeiten auf v2 um. Die Version 0.1 kann sie danach nicht mehr öffnen.
-- Gelöschte Seiten liegen im Papierkorb, bis du sie endgültig löschst. Davor sichert Folio sie lokal. Bilder und Dateien bleiben immer im Ordner `Assets`, auch wenn du ihren Block löschst.
+- Gelöschte Seiten liegen im Papierkorb, bis du sie endgültig löschst. Davor sichert Folio sie lokal. Bilder und Dateien bleiben im Ordner `Assets`, auch wenn du ihren Block löschst, bis du sie über „Speicher aufräumen …“ entfernst.
 
 ## Grenzen
 
