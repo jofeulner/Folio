@@ -16,3 +16,24 @@ Run swift build and swift test after every stage. After changes to targets, reso
 4. Change the same page offline on both Macs, reconnect and check whether both texts can be recovered. Block the release if anything is lost.
 
 Record environment, result and open defects for each check. Simulated tests do not replace a real iCloud test.
+
+## Test log
+
+Environment: macOS 27.3 (arm64), Xcode 27.3, Swift 6.4.4, December 21 to 23, 2026. Synthetic data in temporary folders only.
+
+| Check | Result |
+|---|---|
+| Automated tests for format, saving, conflicts, search and export | passed |
+| Keyboard and mouse clicks in a real window within the test process (slash menu, format bar, grip, sidebar) | passed |
+| Appearance of all block types in light and dark mode, based on rendered images | passed |
+| Xcode project: Debug and Release build, all tests, launch of the built app with an empty test folder | passed |
+| Names, roles and actions for VoiceOver in the accessibility tree | passed |
+| Dragging blocks, pages and image files, listening with VoiceOver | open |
+| App launch with a synthetic test folder and a v1 page: process runs, v1 file stays unchanged when opened | passed |
+| [Manual tests](#manual) | open |
+| iCloud Drive on two Macs | open |
+
+Open items are listed in [TASKS.md](../TASKS.md).
+
+## Images for the README
+`FOLIO_SNAPSHOT_DIR=/path swift test --filter rendersReadmeImages` renders them with made-up content. Scale them to a width of 1600 pixels and save them in `docs/images`.

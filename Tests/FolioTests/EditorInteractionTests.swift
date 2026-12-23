@@ -1252,6 +1252,76 @@ final class EditorInteractionTests {
         #expect(isMarked(inner.id, at: 3) && !isMarked(inner.id, at: 0))
     }
 
+    // MARK: Images for the README
+
+    /// Creates the images in docs/images with made-up content: FOLIO_SNAPSHOT_DIR=/path swift test --filter rendersReadmeImages
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"] != nil))
+    func rendersReadmeImages() async throws {
+        window.setContentSize(NSSize(width: 1280, height: 720))
+        let workspace = folder.appending(path: "Notizen")
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        await model.open(store: FileWorkspaceStore(root: workspace, backupRoot: folder.appending(path: "Backups")), name: "Notizen")
+        await model.createDatabase()
+        let database = try #require(model.selectedPageID)
+        model.updateTitle("Etappen", of: database)
+        model.setIcon("🥾", of: database)
+        model.addProperty(.date, to: database)
+        let status = try #require(model.page(database)?.database?.properties[0])
+        let day = try #require(model.page(database)?.database?.properties[1].id)
+        for (index, title) in ["Oberstdorf – Kemptner Hütte", "Holzgau – Memminger Hütte", "Zams – Braunschweiger Hütte", "Vent – Martin-Busch-Hütte", "Similaunhütte – Meran"].enumerated() {
+            await model.createEntry(in: database)
+            let entry = try #require(model.cellEdit?.pageID)
+            model.cellEdit?.text = title
+            model.commitCell()
+            model.toggleOption(status.options![[2, 2, 1, 0, 0][index]].id, of: status, in: entry)
+            model.setValue(.date(CalendarDay(year: 2027, month: 7, day: 5 + index)!), of: day, in: entry)
+            model.setIcon(["⛰️", "🌉", "🧗", "🏔️", "🌞"][index], of: entry)
+        }
+        model.selectedViews[database] = model.page(database)?.database?.views[1].id
+        for (title, icon) in [("Packliste", "🎒"), ("Rezepte", "🍝"), ("Leseliste", "📚")] {
+            await model.createPage()
+            let id = try #require(model.selectedPageID)
+            model.updateTitle(title, of: id)
+            model.setIcon(icon, of: id)
+        }
+        await model.createPage()
+        let page = try #require(model.selectedPageID)
+        model.updateTitle("Alpenüberquerung", of: page)
+        model.setIcon("🏔️", of: page)
+        model.setCover(PageCover(preset: "lavender"), of: page)
+        model.toggleFavorite(page)
+        model.movePage(page, .before(database))
+        model.movePage(database, .lastChild(of: page))
+        var callout = Block(kind: .callout, text: "Hütten früh reservieren, im Juli sind sie schnell voll.")
+        callout.icon = "💡"
+        callout.background = .blue
+        let marked = Block(text: "In sechs Tagen zu Fuß von Oberstdorf nach Meran.", marks: [
+            TextMark(start: 3, length: 11, style: .bold), TextMark(start: 26, length: 10, style: .background, value: "yellow"),
+        ])
+        var link = Block(kind: .page)
+        link.pageID = database
+        model.mutate(page) {
+            $0.blocks = [
+                marked, callout, Block(kind: .heading2, text: "Vorbereitung"),
+                Block(kind: .task, text: "Karten und Wetter-App laden", checked: true),
+                Block(kind: .task, text: "Schuhe einlaufen", checked: true),
+                Block(kind: .task, text: "Hütten reservieren", checked: false),
+                Block(kind: .quote, text: "Der Weg ist das Ziel."), link,
+            ]
+        }
+        #expect(await model.flushAll().isEmpty)
+        for (name, id) in [("page", page), ("board", database)] {
+            model.select(id)
+            window.makeFirstResponder(nil)
+            for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                window.appearance = NSAppearance(named: appearance)
+                try await settle()
+                try await settle()
+                try snapshot("readme-\(name)-\(suffix)")
+            }
+        }
+    }
+
     @Test func favoriteAlsoStaysInThePageTree() async throws {
         await model.createPage()
         let id = try #require(model.selectedPageID)
