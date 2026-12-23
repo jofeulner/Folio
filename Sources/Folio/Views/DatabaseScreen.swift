@@ -24,6 +24,8 @@ struct DatabaseScreen: View {
                 Group {
                     switch view.layout {
                     case .table: DatabaseTable(pageID: page.id, database: database, view: view, rows: rows, total: entries.count)
+                    case .list: DatabaseList(pageID: page.id, database: database, view: view, rows: rows, total: entries.count)
+                    case .gallery: DatabaseGallery(pageID: page.id, database: database, view: view, rows: rows, total: entries.count)
                     case .board: DatabaseBoard(pageID: page.id, database: database, view: view, rows: rows)
                     case .calendar: DatabaseCalendar(pageID: page.id, database: database, view: view, rows: rows)
                     }
@@ -112,8 +114,14 @@ private struct DatabaseToolbar: View {
             .accessibilityLabel(L("Vorlagen"))
     }
 
-    /// In the board and without a date property there would be no field for the title.
-    private var opensNewEntry: Bool { view.layout == .board || view.layout == .calendar && database.dateProperty(of: view) == nil }
+    /// Only the table and a calendar with a date property have a field for the title.
+    private var opensNewEntry: Bool {
+        switch view.layout {
+        case .table: false
+        case .calendar: database.dateProperty(of: view) == nil
+        case .list, .board, .gallery: true
+        }
+    }
 
     private func tab(_ item: SavedView) -> some View {
         Button {

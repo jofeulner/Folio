@@ -28,7 +28,7 @@
 |---|---|
 | ✍️ **Write** | Blocks, `/` menu, Markdown shortcuts, tables, code with syntax colors, images and files |
 | 🗂️ **Organize** | Subpages, templates, favorites, links with `@`, backlinks, full-text search |
-| 📊 **Databases** | Table, board and calendar with filters, relations and rollups |
+| 📊 **Databases** | Table, list, board, gallery and calendar with filters, relations and rollups |
 | 🕰️ **Undo mistakes** | Version history, trash, and conflict copies instead of silent overwrites |
 | 📦 **Stay free** | Readable JSON files in a folder you choose, Notion and Markdown import, Markdown export |
 

@@ -150,6 +150,8 @@ extension SavedView.Layout {
     var label: String {
         switch self {
         case .table: L("Tabelle")
+        case .list: L("Liste")
+        case .gallery: L("Galerie")
         case .board: L("Board")
         case .calendar: L("Kalender")
         }
@@ -157,6 +159,8 @@ extension SavedView.Layout {
     var symbol: String {
         switch self {
         case .table: "tablecells"
+        case .list: "list.bullet"
+        case .gallery: "square.grid.2x2"
         case .board: "rectangle.split.3x1"
         case .calendar: "calendar"
         }

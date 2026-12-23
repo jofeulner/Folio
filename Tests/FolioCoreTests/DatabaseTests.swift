@@ -254,4 +254,28 @@ struct DatabaseTests {
         #expect(rows.count == 1000 && rows.first?.title == "Eintrag 0")
         #expect(clock.now - start < .seconds(10))
     }
+
+    @Test(arguments: [SavedView.Layout.list, .gallery]) func listAndGalleryNeedVersionEight(layout: SavedView.Layout) throws {
+        var page = Page(title: "DB")
+        page.database = database
+        page.database?.views.append(SavedView(name: "Neu", layout: layout))
+        #expect(page.schemaVersion == 8)
+        let data = try PageCodec.encode(page)
+        #expect(try PageCodec.decode(data) == page)
+        let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 8", with: "\"schemaVersion\" : 7")
+        #expect(throws: PageFormatError.invalidValue("schemaVersion")) { try PageCodec.decode(Data(old.utf8)) }
+    }
+
+    @Test func cardShowsCoverOrFirstImage() {
+        var page = Page(title: "Karte"), empty = Block(kind: .image), first = Block(kind: .image), second = Block(kind: .image), file = Block(kind: .file)
+        #expect(page.previewImage == nil)
+        first.asset = "eins.png"
+        second.asset = "zwei.png"
+        file.asset = "bericht.pdf"
+        empty.asset = nil
+        page.blocks = [Block(text: "Text"), file, empty, first, second]
+        #expect(page.previewImage == PageCover(asset: "eins.png"))
+        page.cover = PageCover(preset: "ocean")
+        #expect(page.previewImage == PageCover(preset: "ocean"))
+    }
 }

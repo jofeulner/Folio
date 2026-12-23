@@ -10,7 +10,9 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
   - Test: `swift test --filter PageDuplicate` and `swift test --filter WorkspaceModelTests`
 - [x] Templates for pages and database entries, with format version 8
   - Test: `swift test --filter Template` and `swift test --filter templatesAppear`
-- [ ] List and gallery as further database views
+- [x] List and gallery as further database views
+  - Test: `swift test --filter listAndGallery` and `swift test --filter galleryShows`
+- [ ] Several sort criteria, AND/OR filters and totals below the table
 
 ## Before Folio is advertised as syncable
 - [ ] Tests 3 and 4 from [TESTING.md](docs/TESTING.md) on two Macs with a test folder in iCloud Drive, both with the same Folio version. Block the release if text is lost.
@@ -33,6 +35,7 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
 - [ ] Find on page: ⌘F, ⌘G and ⇧⌘G, Return and Shift-Return, Escape, light mode, wide tables, VoiceOver
 - [ ] Duplicate: menu item in the sidebar, page and database, a database with many entries
 - [ ] Templates: all menus, creating from the sidebar, the database and the notice, dragging pages into a template, dark mode, VoiceOver
+- [ ] List and gallery: context menu, keyboard, large photos, images not yet loaded from iCloud, scrolling with 1,000 entries, VoiceOver
 - [ ] "Über Folio": appearance and both links
 - [ ] Storage cleanup: menu item, confirmation, "Im Finder zeigen", the real trash, iCloud Drive
 - [ ] Dialogs and notices: folder and save dialogs, quitting with a save error, quitting during an import or while files are copied, notices without an open page

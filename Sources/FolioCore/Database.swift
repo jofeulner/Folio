@@ -269,7 +269,7 @@ public struct ViewFilter: Identifiable, Hashable, Codable, Sendable {
 }
 
 public struct SavedView: Identifiable, Hashable, Codable, Sendable {
-    public enum Layout: String, Codable, Sendable, CaseIterable { case table, board, calendar }
+    public enum Layout: String, Codable, Sendable, CaseIterable { case table, list, board, gallery, calendar }
 
     public static let titleColumn = "title"
 

@@ -6,6 +6,7 @@
 - Find on page with ⌘F, including table cells and collapsed toggles
 - Duplicate pages including subpages and database entries
 - Templates for pages and database entries, stored in the new format version 8. Earlier versions of Folio cannot open templates; all other pages keep their format.
+- List and gallery as further database views. They also use format version 8, so earlier versions of Folio cannot open databases with such a view.
 - Fixed: a favorite on the top level was missing from the page tree in the sidebar
 - "Über Folio" shows the version, copyright, license and a link to the repository
 

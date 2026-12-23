@@ -761,7 +761,7 @@ final class EditorInteractionTests {
         expectNamedControls(tree, "Tabelle")
         #expect(tree.contains { $0.name == "Status" && $0.value == "Leer" })
         model.addProperty(.date, to: id)
-        for layout in [SavedView.Layout.board, .calendar] {
+        for layout in [SavedView.Layout.list, .gallery, .board, .calendar] {
             model.addView(layout, to: id)
             expectNamedControls(try await accessibilityTree(), "\(layout)")
         }
@@ -1357,5 +1357,78 @@ final class EditorInteractionTests {
         try snapshot("template-database")
         #expect(model.rows(of: database).count == 3 && !model.rows(of: database).contains { $0.id == template })
         #expect(try await accessibilityTree().contains { $0.name == "Vorlagen" && $0.role.contains("Button") })
+    }
+
+    // MARK: List and gallery
+
+    @Test func thumbnailsAreScaledDown() throws {
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        let data = try #require(bitmap.representation(using: .png, properties: [:]))
+        let image = try #require(Thumbnail.image(from: data, maxPixels: 640))
+        #expect(image.width == 640 && image.height == 320)
+        #expect(Thumbnail.image(from: Data("kein Bild".utf8), maxPixels: 640) == nil)
+    }
+
+    @Test(arguments: [SavedView.Layout.list, .gallery]) func listAndGalleryOpenEntries(layout: SavedView.Layout) async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 1280, height: 720))
+        let id = try await makeDatabase()
+        for (title, preset) in [("Momo", "ocean"), ("Der Zauberberg", "forest")] {
+            let entry = try #require(model.entries(of: id).first { $0.title == title })
+            model.setCover(PageCover(preset: preset), of: entry.id)
+            model.setIcon("📖", of: entry.id)
+        }
+        model.addView(layout, to: id)
+        #expect(model.currentView(of: id)?.layout == layout)
+        try await settle()
+        try snapshot("\(layout)")
+        let tree = try await accessibilityTree()
+        expectNamedControls(tree, "\(layout)")
+        for title in ["Momo", "Der Zauberberg", "Die Vermessung der Welt"] { #expect(tree.contains { $0.name.contains(title) }) }
+        // First entry: directly below the toolbar.
+        let top = 700 - tableTop + 20
+        try await click(NSPoint(x: 248 + 54 + 60, y: top - (layout == .list ? 26 : 60)))
+        #expect(model.rows(of: id).first?.id == model.selectedPageID)
+        window.appearance = NSAppearance(named: .darkAqua)
+        model.select(id)
+        try await settle()
+        try snapshot("\(layout)-dark")
+        // There is no text field for the title here, so a new entry opens.
+        await model.createEntry(in: id, opensEntry: true)
+        #expect(model.selectedPageID != id && model.entries(of: id).count == 4)
+    }
+
+    @Test func galleryShowsPhotosAndListFitsNarrowWindow() async throws {
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: 860, height: 720))
+        let id = try await makeDatabase()
+        let rows = model.rows(of: id)
+        let entry = try #require(rows.last)
+        // Portrait format, which is much taller than the card.
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 1600, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSColor.systemOrange.setFill()
+        NSRect(x: 0, y: 0, width: 400, height: 1600).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        await model.setCoverImage(try #require(bitmap.representation(using: .png, properties: [:])), fileExtension: "png", of: entry.id)
+        #expect(model.page(entry.id)?.previewImage?.asset != nil)
+        model.addView(.gallery, to: id)
+        try await settle()
+        try await settle()
+        try snapshot("gallery-photo")
+        // The photo belongs to the card below and must not catch clicks on the first one.
+        try await click(NSPoint(x: 248 + 54 + 60, y: 700 - tableTop + 20 - 60))
+        #expect(model.selectedPageID == rows.first?.id)
+        model.select(id)
+        model.addView(.list, to: id)
+        try await settle()
+        try snapshot("list-narrow")
     }
 }

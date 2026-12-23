@@ -26,7 +26,9 @@ Structure and design are modeled on Notion, for a single person. Folio is not af
 
 In a code block, choose the programming language at the top left (19 available) to color the code. The language is kept when pasting and exporting Markdown. Highlighting follows simple rules and does not replace a parser.
 
-**Databases** are created with `/Datenbank` or the plus button next to "Seiten". Table, board and calendar show the same entries; each view has its own filters, sorting and visible properties. Every entry is a page with properties. Move, sort and change properties through their column header. The export command writes the current view as a Markdown table.
+**Databases** are created with `/Datenbank` or the plus button next to "Seiten". Table, list, board, gallery and calendar show the same entries; each view has its own filters, sorting and visible properties. Every entry is a page with properties. Move, sort and change properties through their column header. The export command writes the current view as a Markdown table.
+
+**List and gallery** open an entry with a click. The list shows as many values as fit next to the title. The gallery shows the cover of each entry, otherwise the first image in its text. Hide values you do not need under "Eigenschaften". Folio versions before 0.3 cannot open a database that has one of these views; its entries stay readable.
 
 **The calendar** shows one month. Clicking a day creates an entry, dragging moves it. Entries without a date are listed on the right. If there are several date properties, choose the one to use under "Eigenschaften".
 
