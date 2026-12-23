@@ -30,8 +30,12 @@ struct BlockClipboard: Codable {
 
     @MainActor
     static func read() -> BlockClipboard? {
-        guard let data = pasteboard.data(forType: type), let clipboard = try? JSONDecoder().decode(BlockClipboard.self, from: data),
+        guard let data = pasteboard.data(forType: type), var clipboard = try? JSONDecoder().decode(BlockClipboard.self, from: data),
               !clipboard.blocks.isEmpty else { return nil }
+        // Other apps can write this type too. A page with an incomplete task could not be read again.
+        for index in clipboard.blocks.indices where clipboard.blocks[index].kind == .task && clipboard.blocks[index].checked == nil {
+            clipboard.blocks[index].checked = false
+        }
         return clipboard
     }
 }

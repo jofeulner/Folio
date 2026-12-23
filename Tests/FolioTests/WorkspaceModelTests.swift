@@ -1,40 +1,54 @@
-import Foundation
+import AppKit
 import FolioCore
+import Foundation
 import Testing
 @testable import Folio
 
 /// Holds saves until the test releases them, or makes them fail.
 private actor GatedStore: WorkspaceStore {
     private let base: FileWorkspaceStore
-    private var gated = false
+    private var gated: Operation?
     private var failing = false
+    private(set) var loads = 0
     private var gate: CheckedContinuation<Void, Never>?
     private var arrival: CheckedContinuation<Void, Never>?
 
     init(_ base: FileWorkspaceStore) { self.base = base }
 
     struct Failure: Error {}
+    enum Operation { case save, load, create }
 
     func setFailing(_ value: Bool) { failing = value }
-    func holdNextSave() { gated = true }
-    func waitForSave() async {
+    func holdNext(_ operation: Operation) { gated = operation }
+    func waitUntilHeld() async {
         if gate == nil { await withCheckedContinuation { arrival = $0 } }
+    }
+    private func pause(_ operation: Operation) async {
+        guard gated == operation else { return }
+        gated = nil
+        await withCheckedContinuation {
+            gate = $0
+            arrival?.resume()
+            arrival = nil
+        }
     }
     func release() { gate?.resume(); gate = nil }
 
     func open() async throws -> WorkspaceSnapshot { try await base.open() }
-    func load() async throws -> WorkspaceSnapshot { try await base.load() }
-    func create(_ page: Page) async throws -> LoadedPage { try await base.create(page) }
+    func load() async throws -> WorkspaceSnapshot {
+        loads += 1
+        let snapshot = try await base.load()
+        await pause(.load)
+        return snapshot
+    }
+    func create(_ page: Page) async throws -> LoadedPage {
+        let loaded = try await base.create(page)
+        await pause(.create)
+        return loaded
+    }
     func save(_ page: Page, basedOn fingerprint: Fingerprint) async throws -> SaveOutcome {
         if failing { throw Failure() }
-        if gated {
-            gated = false
-            await withCheckedContinuation {
-                gate = $0
-                arrival?.resume()
-                arrival = nil
-            }
-        }
+        await pause(.save)
         return try await base.save(page, basedOn: fingerprint)
     }
     func writeRescueCopy(of page: Page) async throws -> URL { try await base.writeRescueCopy(of: page) }
@@ -126,10 +140,10 @@ final class WorkspaceModelTests {
         let store = GatedStore(fileStore())
         let model = await openModel(store)
         let id = try await newPage(model)
-        await store.holdNextSave()
+        await store.holdNext(.save)
         model.updateTitle("Eins", of: id)
         let saving = Task { await model.saveOnce(id) }
-        await store.waitForSave()
+        await store.waitUntilHeld()
         model.updateTitle("Eins Zwei", of: id)
         await store.release()
         _ = await saving.value
@@ -203,10 +217,10 @@ final class WorkspaceModelTests {
         external.blocks[0].text = "vom anderen Mac"
         _ = try await other.save(external, basedOn: seen.fingerprint)
 
-        await store.holdNextSave()
+        await store.holdNext(.save)
         model.updateText("lokal", block: block.id, of: id)
         let saving = Task { await model.saveOnce(id) }
-        await store.waitForSave()
+        await store.waitUntilHeld()
         model.updateText("lokal weiter", block: block.id, of: id)
         await store.release()
         _ = await saving.value
@@ -490,5 +504,215 @@ final class WorkspaceModelTests {
         for address in ["file:///etc/passwd", "javascript:alert(1)", "x-apple.systempreferences:a", "wort", "zwei worte.de"] {
             #expect(LinkAddress.normalized(address) == nil)
         }
+    }
+
+    // MARK: Switching workspaces
+
+    private func otherWorkspace() async throws -> FileWorkspaceStore {
+        let url = folder.appending(path: "Anderer")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let store = FileWorkspaceStore(root: url, backupRoot: folder.appending(path: "Backups"))
+        _ = try await store.open()
+        _ = try await store.create(Page(title: "Neu"))
+        return store
+    }
+
+    @Test func slowReloadDoesNotReachTheNextWorkspace() async throws {
+        let store = GatedStore(fileStore()), other = try await otherWorkspace()
+        let model = await openModel(store)
+        _ = try await newPage(model, title: "Alt")
+        #expect(await model.flushAll().isEmpty)
+        await store.holdNext(.load)
+        let reload = Task { await model.reload() }
+        await store.waitUntilHeld()
+        await model.open(store: other, name: "Anderer")
+        await store.release()
+        await reload.value
+        #expect(model.workspaceName == "Anderer" && model.drafts.map(\.title) == ["Neu"])
+        #expect(model.workspaceWarning == nil)
+    }
+
+    @Test func slowPageCreationDoesNotReachTheNextWorkspace() async throws {
+        let store = GatedStore(fileStore()), other = try await otherWorkspace()
+        let model = await openModel(store)
+        await store.holdNext(.create)
+        let creation = Task { await model.createPage() }
+        await store.waitUntilHeld()
+        await model.open(store: other, name: "Anderer")
+        await store.release()
+        await creation.value
+        #expect(model.drafts.map(\.title) == ["Neu"] && model.selectedPageID == nil)
+        #expect(try await diskPages().count == 1)
+    }
+
+    @Test func keepsWorkspaceWhileFilesAreCopied() async throws {
+        let model = await openModel(), other = try await otherWorkspace()
+        model.filesBeingAdded = 1
+        await model.open(store: other, name: "Anderer")
+        #expect(model.workspaceName == "Test" && model.errorMessage != nil && model.phase == .ready)
+        model.filesBeingAdded = 0
+        await model.open(store: other, name: "Anderer")
+        #expect(model.workspaceName == "Anderer")
+    }
+
+    // MARK: Problems of other pages
+
+    @Test func failureOfAnotherPageIsVisible() async throws {
+        let store = GatedStore(fileStore())
+        let model = await openModel(store)
+        let entry = try await newPage(model, title: "Eintrag"), open = try await newPage(model, title: "Offen")
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.overallStatus(of: open) == .saved)
+        await store.setFailing(true)
+        model.updateTitle("Eintrag 2", of: entry)
+        #expect(await model.flushAll() == [entry])
+        #expect(model.status(of: open) == .saved)
+        guard case .failed = model.overallStatus(of: open) else { Issue.record("Fehler bleibt verborgen"); return }
+        await store.setFailing(false)
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.overallStatus(of: open) == .saved)
+    }
+
+    @Test func conflictOfAnotherPageIsVisible() async throws {
+        let model = await openModel()
+        let entry = try await newPage(model, title: "Eintrag"), open = try await newPage(model, title: "Offen")
+        #expect(await model.flushAll().isEmpty)
+        let other = fileStore()
+        let loaded = try #require(try await other.open().pages.first { $0.page.id == entry })
+        var changed = loaded.page
+        changed.title = "Von außen"
+        _ = try await other.save(changed, basedOn: loaded.fingerprint)
+        model.updateTitle("Von hier", of: entry)
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.status(of: open) == .saved && model.overallStatus(of: open) == .conflict)
+    }
+
+    @Test func exportsTextWhenAFileIsMissing() async throws {
+        let model = await openModel()
+        let id = try await newPage(model, title: "Bericht")
+        model.mutate(id) { page in
+            var gone = Block(kind: .file, text: "akte.pdf")
+            gone.asset = "weg.pdf"
+            page.blocks = [Block(text: "Wichtig"), gone]
+        }
+        let target = folder.appending(path: "Bericht.md")
+        let missing = try await Panels.writeMarkdown(try #require(model.page(id)), to: target, from: model)
+        #expect(missing == ["akte.pdf"])
+        #expect(try String(contentsOf: target, encoding: .utf8).contains("Wichtig"))
+    }
+
+    @Test func conflictCopyAdoptsSubpagesOfADeletedPage() async throws {
+        let model = await openModel()
+        let parent = try await newPage(model, title: "Projekt"), child = try await newPage(model, title: "Teil", parent: parent)
+        #expect(await model.flushAll().isEmpty)
+        try FileManager.default.removeItem(at: workspace.appending(path: "Pages/\(parent.uuidString).json"))
+        model.updateTitle("Projekt neu", of: parent)
+        #expect(await model.flushAll().isEmpty)
+        let note = try #require(model.conflict(for: parent))
+        await model.reload()
+        #expect(model.abandonedSubpages(of: note).map(\.id) == [child])
+        model.adoptSubpages(of: note)
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.abandonedSubpages(of: note).isEmpty && model.tree.orphans.isEmpty)
+        #expect(try await diskPages().first { $0.id == child }?.parentID == note.copyID)
+    }
+
+    @Test func runningCopyCountsAsWriting() async throws {
+        let model = await openModel()
+        #expect(!model.isWriting)
+        model.filesBeingAdded = 1
+        #expect(model.isWriting)
+    }
+
+    @Test func emptyLinkAddressSurvivesEditing() {
+        let content = RichText("abc", marks: [TextMark(start: 0, length: 3, style: .link, value: "")])
+        let renderer = TextRenderer(style: .body)
+        #expect(TextRenderer.content(of: renderer.render(content)) == content)
+    }
+
+    @Test func pastedTaskWithoutStateStaysReadable() throws {
+        let data = Data(#"{"blocks":[{"id":"\#(UUID().uuidString)","kind":"task","text":"a"}],"isInline":false}"#.utf8)
+        let previous = BlockClipboard.pasteboard
+        defer { BlockClipboard.pasteboard = previous }
+        BlockClipboard.pasteboard = NSPasteboard(name: .init("FolioTests-\(UUID().uuidString)"))
+        BlockClipboard.pasteboard.clearContents()
+        BlockClipboard.pasteboard.setData(data, forType: .init("org.folio.blocks"))
+        #expect(BlockClipboard.read()?.blocks.first?.checked == false)
+    }
+
+    // MARK: Findings of the second review
+
+    @Test func reloadWaitsForTheImport() async throws {
+        let store = GatedStore(fileStore())
+        let model = await openModel(store)
+        model.importPhase = .writing(done: 0, total: 1)
+        await model.reload()
+        await model.reload()
+        #expect(await store.loads == 0)
+        model.importPhase = nil
+        for _ in 0..<300 where await store.loads == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await store.loads == 1)
+    }
+
+    @Test func cellTypedWhileSwitchingWorkspacesIsSaved() async throws {
+        let store = GatedStore(fileStore()), other = try await otherWorkspace()
+        let model = await openModel(store)
+        let id = try await newPage(model, title: "Alt")
+        #expect(await model.flushAll().isEmpty)
+        model.toggleFavorite(id)
+        await store.holdNext(.save)
+        let opening = Task { await model.open(store: other, name: "Anderer") }
+        await store.waitUntilHeld()
+        model.beginEdit(id, property: nil)
+        model.cellEdit?.text = "Getippt"
+        await store.release()
+        await opening.value
+        #expect(model.workspaceName == "Anderer")
+        #expect(try await diskPages().map(\.title) == ["Getippt"])
+    }
+
+    @Test func hangingReadDoesNotBlockTheNextWorkspace() async throws {
+        let store = GatedStore(fileStore()), other = try await otherWorkspace()
+        let model = await openModel(store)
+        await store.holdNext(.load)
+        let old = Task { await model.reload() }
+        await store.waitUntilHeld()
+        await model.open(store: other, name: "Anderer")
+        _ = try await other.create(Page(title: "Dazu"))
+        await model.reload()
+        #expect(Set(model.drafts.map(\.title)) == ["Neu", "Dazu"])
+        await store.release()
+        await old.value
+        #expect(Set(model.drafts.map(\.title)) == ["Neu", "Dazu"])
+    }
+
+    @Test func undoKeepsTheNameOfTheConflictCopy() async throws {
+        let model = await openModel()
+        let id = try await newPage(model, title: "Plan")
+        #expect(await model.flushAll().isEmpty)
+        let other = fileStore()
+        let seen = try #require(try await other.open().pages.first)
+        var external = seen.page
+        external.blocks[0].text = "von außen"
+        _ = try await other.save(external, basedOn: seen.fingerprint)
+        model.updateText("lokal", block: try firstBlock(model, id).id, of: id)
+        #expect(await model.flushAll().isEmpty)
+        let copy = try #require(model.conflict(for: id)?.copyID)
+        model.undo()
+        #expect(model.page(copy)?.title == "Plan (Konfliktkopie)" && model.page(copy)?.blocks[0].text == "")
+    }
+
+    @Test func failureIsVisibleWithoutAnOpenPage() async throws {
+        let store = GatedStore(fileStore())
+        let model = await openModel(store)
+        let id = try await newPage(model, title: "Eintrag")
+        #expect(await model.flushAll().isEmpty)
+        model.select(nil)
+        #expect(model.overallStatus(of: nil) == .saved)
+        await store.setFailing(true)
+        model.toggleFavorite(id)
+        #expect(await model.flushAll() == [id])
+        guard case .failed = model.overallStatus(of: nil) else { Issue.record("Fehler bleibt verborgen"); return }
+        #expect(model.otherFailures(than: nil).map(\.id) == [id])
     }
 }

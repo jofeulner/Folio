@@ -48,7 +48,8 @@ public struct LocalFileAccess: FileAccess {
     }
 
     public func coordinateReading<T>(at url: URL, _ body: (URL) throws -> T) throws -> T {
-        try coordinated { coordinator, error, accept in
+        try Self.refuseSpecialFile(url)
+        return try coordinated { coordinator, error, accept in
             coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: error) { actual in
                 accept(Result { try body(actual) })
             }
@@ -56,11 +57,19 @@ public struct LocalFileAccess: FileAccess {
     }
 
     public func coordinateWriting<T>(at url: URL, _ body: (URL) throws -> T) throws -> T {
-        try coordinated { coordinator, error, accept in
+        try Self.refuseSpecialFile(url)
+        return try coordinated { coordinator, error, accept in
             coordinator.coordinate(writingItemAt: url, options: .forReplacing, error: error) { actual in
                 accept(Result { try body(actual) })
             }
         }
+    }
+
+    /// The coordinator opens the file itself and would wait forever for a pipe. A link could lead to one.
+    private static func refuseSpecialFile(_ url: URL) throws {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return }
+        guard [S_IFREG, S_IFDIR].contains(info.st_mode & S_IFMT) else { throw WorkspaceError.notARegularFile }
     }
 
     private func coordinated<T>(
@@ -99,7 +108,11 @@ public struct LocalFileAccess: FileAccess {
         return pending ? .notDownloaded : .available
     }
 
-    public func read(_ url: URL) throws -> Data { try Data(contentsOf: url) }
+    public func read(_ url: URL) throws -> Data {
+        let handle = try Self.openRegularFile(url)
+        defer { try? handle.close() }
+        return try handle.readToEnd() ?? Data()
+    }
 
     public func createDirectory(_ url: URL) throws {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -117,14 +130,52 @@ public struct LocalFileAccess: FileAccess {
         let directory = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let temporary = directory.appending(path: url.lastPathComponent)
-        try FileManager.default.copyItem(at: source, to: temporary)
-        // Otherwise a file locked in the Finder could not be moved into place.
-        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: temporary.path)
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: temporary.path)
-        let handle = try FileHandle(forWritingTo: temporary)
-        defer { try? handle.close() }
-        try handle.synchronize()
+        try Self.copyContents(of: source, to: temporary)
         try FileManager.default.moveItem(at: temporary, to: url)
+    }
+
+    /// Works on open files only, so that a link in place of the source or the copy never affects its target.
+    static func copyContents(of source: URL, to temporary: URL, cloning: Bool = true) throws {
+        let input = try openRegularFile(source)
+        defer { try? input.close() }
+        // Cloning takes no extra space but only works within one volume.
+        if !cloning || fclonefileat(input.fileDescriptor, AT_FDCWD, temporary.path, 0) != 0 {
+            let output = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard output >= 0 else { throw fileError(.fileWriteUnknown, temporary) }
+            defer { close(output) }
+            let parts = copyfile_flags_t(COPYFILE_DATA | COPYFILE_XATTR | COPYFILE_STAT)
+            guard fcopyfile(input.fileDescriptor, output, nil, parts) == 0 else { throw fileError(.fileWriteUnknown, temporary) }
+        }
+        let copy = try openRegularFile(temporary)
+        defer { try? copy.close() }
+        var info = stat()
+        // Otherwise a locked or append-only file could not be moved into place.
+        guard fstat(copy.fileDescriptor, &info) == 0,
+              fchflags(copy.fileDescriptor, info.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND)) == 0,
+              fchmod(copy.fileDescriptor, 0o644) == 0 else { throw fileError(.fileWriteUnknown, temporary) }
+        try copy.synchronize()
+    }
+
+    /// Refuses links, folders and special files. A workspace from someone else could use a link to point at private files.
+    private static func openRegularFile(_ url: URL) throws -> FileHandle {
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            switch errno {
+            case ELOOP: throw WorkspaceError.notARegularFile
+            case ENOENT: throw fileError(.fileReadNoSuchFile, url)
+            case EACCES, EPERM: throw fileError(.fileReadNoPermission, url)
+            default: throw fileError(.fileReadUnknown, url)
+            }
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw WorkspaceError.notARegularFile }
+        return handle
+    }
+
+    private static func fileError(_ code: CocoaError.Code, _ url: URL) -> CocoaError {
+        let cause = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        return CocoaError(code, userInfo: [NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: cause])
     }
 
     private func withTemporaryFile(_ data: Data, near url: URL, _ body: (URL) throws -> Void) throws {

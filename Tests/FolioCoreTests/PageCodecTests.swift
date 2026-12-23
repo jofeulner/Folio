@@ -104,4 +104,11 @@ struct PageCodecTests {
     func rejectsInvalidContent(text: String) {
         #expect(throws: PageFormatError.self) { try PageCodec.decode(Data(text.utf8)) }
     }
+
+    @Test func rejectsExtremeIndent() throws {
+        var page = Page(blocks: [Block(text: "a"), Block(text: "b")])
+        page.blocks[1].indent = Int.max
+        let data = try PageCodec.encode(page)
+        #expect(throws: PageFormatError.invalidValue("indent")) { try PageCodec.decode(data) }
+    }
 }

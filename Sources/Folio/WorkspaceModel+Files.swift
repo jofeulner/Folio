@@ -12,7 +12,7 @@ extension WorkspaceModel {
 
     /// Copies files into the workspace and inserts them in one step.
     func addFiles(_ urls: [URL], _ placement: FilePlacement, of id: UUID) async {
-        guard let store, !urls.isEmpty else { return }
+        guard let store, phase == .ready, !urls.isEmpty else { return }
         filesBeingAdded += urls.count
         defer { filesBeingAdded -= urls.count }
         var blocks: [Block] = []

@@ -53,7 +53,7 @@ struct TextRenderer: Equatable {
         storage.enumerateAttribute(.folioStyles, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
             for (name, value) in value as? [String: String] ?? [:] {
                 guard let style = TextStyle(rawValue: name) else { continue }
-                marks.append(TextMark(start: range.location, length: range.length, style: style, value: value.isEmpty ? nil : value))
+                marks.append(TextMark(start: range.location, length: range.length, style: style, value: value.isEmpty && style != .link ? nil : value))
             }
         }
         return RichText(storage.string, marks: marks)

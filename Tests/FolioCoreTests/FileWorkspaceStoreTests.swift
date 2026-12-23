@@ -259,4 +259,122 @@ struct FileWorkspaceStoreTests {
         #expect(url.path.hasPrefix(folder.backups.path))
         #expect(try PageCodec.decode(Data(contentsOf: url)) == page)
     }
+
+    // MARK: Links inside the workspace
+
+    /// Private file outside the workspace.
+    private func privateFile(_ folder: TemporaryFolder) throws -> URL {
+        let url = folder.url.appending(path: "privat.txt")
+        try Data("geheim".utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        return url
+    }
+
+    @Test func linkInAssetsLeavesItsTargetAlone() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let target = try privateFile(folder)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: target.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: target.path) }
+        let assets = folder.workspace.appending(path: "Assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: assets.appending(path: "a.txt"), withDestinationURL: target)
+        let copy = folder.url.appending(path: "kopie.txt")
+        await #expect(throws: WorkspaceError.notARegularFile) { try await store.copyAsset("a.txt", to: copy) }
+        await #expect(throws: WorkspaceError.notARegularFile) { try await store.assetData("a.txt") }
+        let attributes = try FileManager.default.attributesOfItem(atPath: target.path)
+        #expect(attributes[.posixPermissions] as? Int == 0o600 && attributes[.immutable] as? Bool == true)
+        #expect((try? FileManager.default.attributesOfItem(atPath: copy.path)) == nil)
+    }
+
+    @Test func linkInPagesIsAProblemNotAPage() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let page = Page(title: "Außerhalb"), outside = folder.url.appending(path: "seite.json")
+        try PageCodec.encode(page).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: folder.pageURL(page.id), withDestinationURL: outside)
+        let snapshot = try await store.load()
+        #expect(snapshot.pages.isEmpty && snapshot.problems.map(\.reason) == [.unexpectedFile])
+    }
+
+    @Test(arguments: [true, false]) func copyKeepsContentAndOriginButNotLocks(cloning: Bool) throws {
+        let folder = try TemporaryFolder(), source = try privateFile(folder), copy = folder.url.appending(path: "kopie.txt")
+        let origin = Data("0083;00000000;Test;".utf8)
+        #expect(origin.withUnsafeBytes { setxattr(source.path, "com.apple.quarantine", $0.baseAddress, $0.count, 0, 0) } == 0)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: source.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: source.path) }
+        try LocalFileAccess.copyContents(of: source, to: copy, cloning: cloning)
+        let attributes = try FileManager.default.attributesOfItem(atPath: copy.path)
+        #expect(try Data(contentsOf: copy) == Data("geheim".utf8))
+        #expect(attributes[.posixPermissions] as? Int == 0o644 && attributes[.immutable] as? Bool == false)
+        #expect(getxattr(copy.path, "com.apple.quarantine", nil, 0, 0, 0) > 0)
+    }
+
+    @Test func neverReplacesAPageWithSomethingUnreadable() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let page = Page(title: "Gut")
+        let loaded = try await store.create(page)
+        var broken = page
+        broken.blocks = [Block(kind: .task)]
+        broken.blocks[0].checked = nil
+        await #expect(throws: PageFormatError.self) { try await store.save(broken, basedOn: loaded.fingerprint) }
+        #expect(try Data(contentsOf: folder.pageURL(page.id)) == PageCodec.encode(page))
+    }
+
+    @Test func failedSetupCanBeRepeated() async throws {
+        let folder = try TemporaryFolder(), files = FaultyFileAccess()
+        files.failCreating = true
+        await #expect(throws: SimulatedFailure.self) { try await folder.store(files: files).open() }
+        files.failCreating = false
+        #expect(try await folder.store(files: files).open().pages.isEmpty)
+    }
+
+    @Test func linkedAssetsFolderIsRefused() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let outside = folder.url.appending(path: "Privat"), source = try privateFile(folder)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("geheim".utf8).write(to: outside.appending(path: "id_rsa"))
+        try FileManager.default.createSymbolicLink(at: folder.workspace.appending(path: "Assets"), withDestinationURL: outside)
+        let copy = folder.url.appending(path: "kopie.txt")
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.assetData("id_rsa") }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.copyAsset("id_rsa", to: copy) }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.addAsset(Data("x".utf8), fileExtension: "png") }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.addAsset(copying: source) }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.unusedAssets(alsoUsed: []) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path) == ["id_rsa"])
+    }
+
+    @Test func linkedPagesFolderIsRefused() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let page = Page(title: "A"), loaded = try await store.create(page)
+        let pages = folder.workspace.appending(path: "Pages"), outside = folder.url.appending(path: "Woanders")
+        try FileManager.default.moveItem(at: pages, to: outside)
+        try FileManager.default.createSymbolicLink(at: pages, withDestinationURL: outside)
+        await #expect(throws: WorkspaceError.linkedFolder) { try await folder.store().open() }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.save(page, basedOn: loaded.fingerprint) }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.create(Page(title: "B")) }
+        await #expect(throws: WorkspaceError.linkedFolder) { try await store.delete(page.id, basedOn: loaded.fingerprint) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).count == 1)
+    }
+
+    @Test func specialFileInAssetsDoesNotBlock() async throws {
+        let folder = try TemporaryFolder(), store = folder.store()
+        _ = try await store.open()
+        let assets = folder.workspace.appending(path: "Assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        #expect(mkfifo(assets.appending(path: "a.txt").path, 0o600) == 0)
+        await #expect(throws: WorkspaceError.notARegularFile) { try await store.assetData("a.txt") }
+    }
+
+    @Test(arguments: [true, false]) func copiesAppendOnlyFiles(cloning: Bool) throws {
+        let folder = try TemporaryFolder(), source = try privateFile(folder), copy = folder.url.appending(path: "kopie.txt")
+        #expect(chflags(source.path, UInt32(UF_APPEND)) == 0)
+        defer { chflags(source.path, 0) }
+        try LocalFileAccess.copyContents(of: source, to: copy, cloning: cloning)
+        #expect(try Data(contentsOf: copy) == Data("geheim".utf8))
+        try FileManager.default.removeItem(at: copy)
+    }
 }

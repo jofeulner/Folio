@@ -49,6 +49,10 @@ public enum WorkspaceError: Error, Equatable, Sendable {
     case changedExternally
     case invalidAssetName
     case assetMissing
+    /// A symbolic link or special file in place of a regular file. It could point outside the workspace.
+    case notARegularFile
+    /// `Pages` or `Assets` is a symbolic link and could lead outside the workspace.
+    case linkedFolder
     /// Folders and packages cannot be attached.
     case notAFile
     /// Not every page is readable. One of them could need a file that seems unused.

@@ -90,4 +90,15 @@ final class ImportModelTests {
         print("MESSUNG Import schreiben \(ContinuousClock.now - start)")
         #expect(model.drafts.count == 1003)
     }
+
+    @Test func keepsWorkspaceDuringImport() async throws {
+        let model = await openModel()
+        model.prepareImport([source], temporaryRoot: folder)
+        await model.importTask?.value
+        let other = folder.appending(path: "Anderer")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        await model.open(store: FileWorkspaceStore(root: other, backupRoot: folder.appending(path: "Backups")), name: "Anderer")
+        #expect(model.workspaceName == "Test" && model.errorMessage != nil)
+        model.cancelImport()
+    }
 }

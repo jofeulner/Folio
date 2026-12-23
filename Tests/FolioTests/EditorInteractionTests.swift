@@ -799,6 +799,29 @@ final class EditorInteractionTests {
         try FileManager.default.moveItem(at: folder.appending(path: "Weg"), to: pages)
     }
 
+    @Test func databaseShowsThatAnEntryIsNotSaved() async throws {
+        await model.createDatabase()
+        let id = try #require(model.selectedPageID)
+        await model.createEntry(in: id)
+        model.cellEdit?.text = "Umzug"
+        #expect(await model.flushAll().isEmpty)
+        let entry = try #require(model.entries(of: id).first?.id)
+        let pages = folder.appending(path: "Workspace/Pages")
+        try FileManager.default.moveItem(at: pages, to: folder.appending(path: "Weg"))
+        model.beginEdit(entry, property: nil)
+        model.cellEdit?.text = "Umzug im Mai"
+        #expect(await model.flushAll() == [entry])
+        try await settle()
+        try snapshot("otherfailure")
+        let texts = try await accessibilityTree().flatMap { [$0.name, $0.value] }
+        #expect(texts.contains { $0.contains("Speichern fehlgeschlagen") })
+        #expect(texts.contains { $0.contains("Betroffen: Umzug im Mai") })
+        try FileManager.default.moveItem(at: folder.appending(path: "Weg"), to: pages)
+        #expect(await model.flushAll().isEmpty)
+        try await settle()
+        #expect(model.overallStatus(of: id) == .saved)
+    }
+
     @Test func voiceOverListsHeadings() async throws {
         let (id, blocks) = try await openLongPage(300)
         model.mutate(id) { page in for index in [10, 250] { page.blocks[index].setKind(.heading2) } }

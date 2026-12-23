@@ -31,13 +31,13 @@ public enum MarkdownParser {
         var tableEnd = 0
         for (index, line) in lines.enumerated() where index >= tableEnd {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if var lines = code {
+            if code != nil {
                 if trimmed == "```" {
-                    result.append(codeBlock(lines))
+                    result.append(codeBlock(code ?? []))
                     code = nil
                 } else {
-                    lines.append(line)
-                    code = lines
+                    // In place, because copying the array for every line is slow.
+                    code?.append(line)
                 }
                 continue
             }

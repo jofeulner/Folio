@@ -40,6 +40,7 @@ struct FolioCommands: Commands {
             Divider()
             Button(L("Ordner auswählen …")) { Panels.chooseWorkspace(for: model) }
                 .keyboardShortcut("o")
+                .disabled(model.phase == .opening || model.isBusy)
         }
         CommandGroup(replacing: .saveItem) {
             Button(L("Jetzt sichern")) { Task { _ = await model.flushAll() } }

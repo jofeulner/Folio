@@ -69,7 +69,10 @@ enum Panels {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do {
-                try await writeMarkdown(page, to: url, from: model)
+                let missing = try await writeMarkdown(page, to: url, from: model)
+                if !missing.isEmpty {
+                    model.errorMessage = L("Die Seite ist exportiert, aber diese Dateien fehlen oder sind noch nicht geladen: \(missing.joined(separator: ", "))")
+                }
             } catch {
                 model.errorMessage = describe(error)
             }
@@ -77,21 +80,27 @@ enum Panels {
     }
 
     /// Images and files go into a folder next to the file. Existing files in it stay untouched.
-    static func writeMarkdown(_ page: Page, to url: URL, from model: WorkspaceModel) async throws {
+    /// Returns the names of those that could not be copied.
+    @discardableResult
+    static func writeMarkdown(_ page: Page, to url: URL, from model: WorkspaceModel) async throws -> [String] {
         let folderName = url.deletingPathExtension().lastPathComponent
             .components(separatedBy: CharacterSet(charactersIn: "<>")).joined(separator: "-") + "-Dateien"
         let folder = url.deletingLastPathComponent().appending(path: folderName, directoryHint: .isDirectory)
-        for asset in Set(page.blocks.compactMap { $0.kind == .image || $0.kind == .file ? $0.asset : nil }) {
+        var missing: [String] = [], seen: Set<String> = []
+        for block in page.blocks where block.kind == .image || block.kind == .file {
+            guard let asset = block.asset, seen.insert(asset).inserted else { continue }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let target = folder.appending(path: asset)
-            if !FileManager.default.fileExists(atPath: target.path) { try await model.store?.copyAsset(asset, to: target) }
+            guard !FileManager.default.fileExists(atPath: target.path) else { continue }
+            do { try await model.store?.copyAsset(asset, to: target) } catch { missing.append(block.kind == .file ? displayTitle(block.text) : asset) }
         }
         if let database = page.database, let view = model.currentView(of: page.id) {
             let table = MarkdownExporter.table(
                 for: page, database: database, view: view, entries: model.entries(of: page.id), index: model.pageIndex,
                 titleColumn: L("Name"), untitled: L("Ohne Titel")
             )
-            return try Data(table.utf8).write(to: url, options: .atomic)
+            try Data(table.utf8).write(to: url, options: .atomic)
+            return missing
         }
         let properties = model.databasePage(of: page)?.database.map { database in
             database.properties.map { (name: $0.name, text: database.text(of: $0, in: page, index: model.pageIndex)) }.filter { !$0.text.isEmpty }
@@ -101,5 +110,6 @@ enum Panels {
             pageTitle: { model.page($0).map { displayTitle($0.title) } }
         )
         try Data(text.utf8).write(to: url, options: .atomic)
+        return missing
     }
 }

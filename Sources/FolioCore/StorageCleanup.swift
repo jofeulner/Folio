@@ -72,6 +72,7 @@ extension FileWorkspaceStore {
     public func unusedAssets(alsoUsed: Set<String>) throws -> [StoredFile] {
         let snapshot = try load()
         guard snapshot.problems.isEmpty, snapshot.unresolvedConflicts.isEmpty else { throw WorkspaceError.assetUseUnknown }
+        try Self.refuseLink(assetsURL)
         guard files.state(of: assetsURL) == .available else { return [] }
         // On common volumes the case of names does not matter, so it does not matter here either.
         let used = Set(snapshot.pages.flatMap(\.page.assetNames).map { $0.lowercased() }).union(alsoUsed.map { $0.lowercased() })

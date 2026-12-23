@@ -10,10 +10,18 @@ struct InlineMarkdown {
     func parse(_ text: String) -> RichText {
         // Very long paragraphs stay plain; searching for closing marks would be too slow.
         guard text.utf16.count <= 100_000 else { return RichText(text) }
-        return parse(Array(text)[...], depth: 0)
+        return parse(Array(text)[...], depth: 0, Budget(100_000 + 64 * text.utf16.count))
     }
 
-    private func parse(_ input: ArraySlice<Character>, depth: Int) -> RichText {
+    /// Steps left for finding closing marks. Text full of unclosed marks would otherwise be searched to the end again and again.
+    private final class Budget {
+        private var steps: Int
+        var isUsedUp: Bool { steps <= 0 }
+        init(_ steps: Int) { self.steps = steps }
+        func use(_ count: Int) { steps -= count }
+    }
+
+    private func parse(_ input: ArraySlice<Character>, depth: Int, _ budget: Budget) -> RichText {
         guard depth < 12 else { return RichText(String(input)) }
         var parts: [RichText] = []
         var plain = ""
@@ -26,7 +34,7 @@ struct InlineMarkdown {
             parts.append(content)
         }
         func styled(_ range: Range<Int>, _ styles: [TextStyle]) -> RichText {
-            var content = parse(input[range], depth: depth + 1)
+            var content = parse(input[range], depth: depth + 1, budget)
             for style in styles where content.length > 0 { content = content.setting(style, in: 0..<content.length) }
             return content
         }
@@ -43,7 +51,7 @@ struct InlineMarkdown {
             }
             if character == "`" {
                 let count = input[index...].prefix { $0 == "`" }.count
-                if let close = Self.codeEnd(input, from: index + count, ticks: count) {
+                if let close = Self.codeEnd(input, from: index + count, ticks: count, budget) {
                     var code = String(input[(index + count)..<close])
                     if code.count > 2, code.hasPrefix(" "), code.hasSuffix(" ") { code = String(code.dropFirst().dropLast()) }
                     add(RichText(code).setting(.code, in: 0..<(code as NSString).length))
@@ -57,7 +65,7 @@ struct InlineMarkdown {
             let isEmbed = character == "!"
             if starts(isEmbed ? "![[" : "[[", at: index) {
                 let start = index + (isEmbed ? 3 : 2)
-                if let close = Self.find("]]", in: input, from: start), close > start, !input[start..<close].contains("\n") {
+                if let close = Self.find("]]", in: input, from: start, budget), close > start, !input[start..<close].contains("\n") {
                     let pieces = String(input[start..<close]).split(separator: "|", maxSplits: 1).map(String.init)
                     if let target = pieces.first {
                         add(wikiLink(target, pieces.count > 1 ? pieces[1] : nil, isEmbed))
@@ -66,15 +74,15 @@ struct InlineMarkdown {
                     }
                 }
             }
-            if character == "[" || starts("![", at: index), let found = Self.linkParts(input, from: index + (isEmbed ? 2 : 1)) {
+            if character == "[" || starts("![", at: index), let found = Self.linkParts(input, from: index + (isEmbed ? 2 : 1), budget) {
                 add(isEmbed
                     ? image(found.target, String(input[found.label]))
-                    : link(found.target, parse(input[found.label], depth: depth + 1)))
+                    : link(found.target, parse(input[found.label], depth: depth + 1, budget)))
                 index = found.end
                 continue
             }
             if character == "<" {
-                if let close = input[index...].firstIndex(of: ">") {
+                if let close = Self.find(">", in: input, from: index, budget) {
                     let tag = String(input[(index + 1)..<close])
                     let name = tag.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " /"))
                     if name == "br" {
@@ -82,7 +90,7 @@ struct InlineMarkdown {
                         index = close + 1
                         continue
                     }
-                    if name == "u", let last = Self.find("</u>", in: input, from: close + 1) {
+                    if name == "u", let last = Self.find("</u>", in: input, from: close + 1, budget) {
                         add(styled((close + 1)..<last, [.underline]))
                         index = last + 4
                         continue
@@ -95,8 +103,9 @@ struct InlineMarkdown {
                 }
             }
             if character == "h", starts("http://", at: index) || starts("https://", at: index),
-               index == input.startIndex || !input[index - 1].isLetter {
+               index == input.startIndex || !input[index - 1].isLetter, !budget.isUsedUp {
                 var address = String(input[index...].prefix { !$0.isWhitespace && !"<>\"|".contains($0) })
+                budget.use(address.count)
                 while let last = address.last, ".,;:!?*_~'\"".contains(last) || (last == ")" && !address.contains("(")) { address.removeLast() }
                 if Self.isWebAddress(address) {
                     add(link(address, RichText(address)))
@@ -107,7 +116,7 @@ struct InlineMarkdown {
             if let (token, styles) = Self.delimiters.first(where: { starts($0.0, at: index) }) {
                 let start = index + token.count
                 let isWordInside = token.first == "_" && index > input.startIndex && (input[index - 1].isLetter || input[index - 1].isNumber)
-                if start < end, !input[start].isWhitespace, !isWordInside, let close = Self.closing(token, in: input, from: start) {
+                if start < end, !input[start].isWhitespace, !isWordInside, let close = Self.closing(token, in: input, from: start, budget) {
                     add(styled(start..<close, styles))
                     index = close + token.count
                 } else {
@@ -144,36 +153,44 @@ struct InlineMarkdown {
         return scheme == "mailto" || (["http", "https"].contains(scheme) && url.host()?.isEmpty == false)
     }
 
-    private static func find(_ token: String, in input: ArraySlice<Character>, from start: Int) -> Int? {
-        guard let first = token.first else { return nil }
+    private static func find(_ token: String, in input: ArraySlice<Character>, from start: Int, _ budget: Budget) -> Int? {
+        guard let first = token.first, !budget.isUsedUp else { return nil }
         var index = start
         while index < input.endIndex, let next = input[index...].firstIndex(of: first) {
-            if input[next...].starts(with: token) { return next }
+            if input[next...].starts(with: token) {
+                budget.use(next - start)
+                return next
+            }
             index = next + 1
         }
+        budget.use(input.endIndex - start)
         return nil
     }
 
-    private static func codeEnd(_ input: ArraySlice<Character>, from start: Int, ticks: Int) -> Int? {
+    private static func codeEnd(_ input: ArraySlice<Character>, from start: Int, ticks: Int, _ budget: Budget) -> Int? {
+        guard !budget.isUsedUp else { return nil }
         var index = start
+        defer { budget.use(index - start) }
         while index < input.endIndex, let next = input[index...].firstIndex(of: "`") {
             let count = input[next...].prefix { $0 == "`" }.count
-            if count == ticks { return next }
             index = next + count
+            if count == ticks { return next }
         }
+        index = input.endIndex
         return nil
     }
 
     /// Closing mark of an emphasis, without code and without longer runs of the same character.
-    private static func closing(_ token: String, in input: ArraySlice<Character>, from start: Int) -> Int? {
-        guard let mark = token.first else { return nil }
+    private static func closing(_ token: String, in input: ArraySlice<Character>, from start: Int, _ budget: Budget) -> Int? {
+        guard let mark = token.first, !budget.isUsedUp else { return nil }
         var index = start
+        defer { budget.use(index - start) }
         while index < input.endIndex {
             let character = input[index]
             if character == "\\" { index += 2; continue }
             if character == "`" {
                 let count = input[index...].prefix { $0 == "`" }.count
-                index = codeEnd(input, from: index + count, ticks: count).map { $0 + count } ?? index + count
+                index = codeEnd(input, from: index + count, ticks: count, budget).map { $0 + count } ?? index + count
                 continue
             }
             guard character == mark else { index += 1; continue }
@@ -190,7 +207,10 @@ struct InlineMarkdown {
     }
 
     /// Reads "label](target)" starting at the label.
-    private static func linkParts(_ input: ArraySlice<Character>, from start: Int) -> (label: Range<Int>, target: String, end: Int)? {
+    private static func linkParts(
+        _ input: ArraySlice<Character>, from start: Int, _ budget: Budget
+    ) -> (label: Range<Int>, target: String, end: Int)? {
+        guard !budget.isUsedUp else { return nil }
         var depth = 1, index = start
         while index < input.endIndex {
             switch input[index] {
@@ -202,14 +222,16 @@ struct InlineMarkdown {
             if depth == 0 { break }
             index += 1
         }
+        budget.use(index - start)
         guard depth == 0, index + 1 < input.endIndex, input[index + 1] == "(" else { return nil }
         let label = start..<index
         var position = index + 2
         if position < input.endIndex, input[position] == "<" {
-            guard let close = input[position...].firstIndex(of: ">"), close + 1 < input.endIndex, input[close + 1] == ")" else { return nil }
+            guard let close = find(">", in: input, from: position, budget), close + 1 < input.endIndex, input[close + 1] == ")" else { return nil }
             return (label, String(input[(position + 1)..<close]), close + 2)
         }
         let first = position
+        defer { budget.use(position - first) }
         var parentheses = 1
         while position < input.endIndex {
             if input[position] == "(" { parentheses += 1 }

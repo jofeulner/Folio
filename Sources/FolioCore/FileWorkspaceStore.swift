@@ -22,6 +22,19 @@ public actor FileWorkspaceStore: WorkspaceStore {
         self.now = now
     }
 
+    // MARK: Folders
+
+    /// A workspace from someone else could use a linked folder to show private files or to write somewhere else.
+    static func refuseLink(_ folder: URL) throws {
+        let type = try? FileManager.default.attributesOfItem(atPath: folder.path)[.type]
+        if type as? FileAttributeType == .typeSymbolicLink { throw WorkspaceError.linkedFolder }
+    }
+
+    private func checkPagesFolder() throws {
+        try Self.refuseLink(pagesURL)
+        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+    }
+
     // MARK: Reading
 
     public func open() throws -> WorkspaceSnapshot {
@@ -32,8 +45,14 @@ public actor FileWorkspaceStore: WorkspaceStore {
         case .missing:
             guard try files.list(root).allSatisfy({ $0 == ".DS_Store" }) else { throw WorkspaceError.notAWorkspace }
             try files.createDirectory(pagesURL)
-            let data = try PageCodec.encode(WorkspaceManifest())
-            try files.coordinateWriting(at: manifestURL) { try files.createFile(data, at: $0) }
+            do {
+                let data = try PageCodec.encode(WorkspaceManifest())
+                try files.coordinateWriting(at: manifestURL) { try files.createFile(data, at: $0) }
+            } catch {
+                // Otherwise the folder would no longer count as empty on the next attempt.
+                if (try? files.list(pagesURL))?.isEmpty == true { try? files.removeFile(pagesURL) }
+                throw error
+            }
         case .available:
             break
         }
@@ -47,7 +66,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func load() throws -> WorkspaceSnapshot {
         guard let workspaceID else { throw WorkspaceError.notOpened }
-        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        try checkPagesFolder()
         var snapshot = WorkspaceSnapshot(workspaceID: workspaceID, pages: [], problems: [], unresolvedConflicts: [])
         for name in try files.list(pagesURL) where !name.hasPrefix(".") {
             let url = pagesURL.appending(path: name)
@@ -82,7 +101,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         switch error {
         case let error as PageFormatError: .format(error)
         case WorkspaceError.pageNotDownloaded: .notDownloaded
-        case is UnexpectedFile: .unexpectedFile
+        case is UnexpectedFile, WorkspaceError.notARegularFile: .unexpectedFile
         default: .unreadable(error.localizedDescription)
         }
     }
@@ -93,11 +112,18 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     // MARK: Writing
 
+    /// Never writes a page that Folio could not open again.
+    private func readableData(_ page: Page) throws -> Data {
+        let data = try PageCodec.encode(page)
+        _ = try PageCodec.decode(data)
+        return data
+    }
+
     public func create(_ page: Page) throws -> LoadedPage {
         guard workspaceID != nil else { throw WorkspaceError.notOpened }
         // Do not recreate a vanished folder: it may still be in iCloud.
-        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
-        let data = try PageCodec.encode(page)
+        try checkPagesFolder()
+        let data = try readableData(page)
         try files.coordinateWriting(at: pageURL(page.id)) { url in
             guard files.state(of: url) == .missing else { throw WorkspaceError.fileExists }
             try files.createFile(data, at: url)
@@ -107,10 +133,10 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func save(_ page: Page, basedOn fingerprint: Fingerprint) throws -> SaveOutcome {
         guard let workspaceID else { throw WorkspaceError.notOpened }
-        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        try checkPagesFolder()
         var next = page
         next.revision = UUID()
-        let data = try PageCodec.encode(next)
+        let data = try readableData(next)
 
         // Comparing and replacing happen within the same coordination.
         let changed: ChangedFile? = try files.coordinateWriting(at: pageURL(page.id)) { url in
@@ -138,6 +164,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func delete(_ id: UUID, basedOn fingerprint: Fingerprint) throws {
         guard let workspaceID else { throw WorkspaceError.notOpened }
+        try Self.refuseLink(pagesURL)
         try files.coordinateWriting(at: pageURL(id)) { url in
             switch files.state(of: url) {
             case .missing: return
@@ -157,9 +184,10 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func addAsset(_ data: Data, fileExtension: String) throws -> String {
         guard workspaceID != nil else { throw WorkspaceError.notOpened }
-        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        try checkPagesFolder()
         let name = "\(UUID().uuidString).\(fileExtension.lowercased())"
         guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try Self.refuseLink(assetsURL)
         try files.createDirectory(assetsURL)
         try files.coordinateWriting(at: assetsURL.appending(path: name)) { try files.createFile(data, at: $0) }
         return name
@@ -167,11 +195,12 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func addAsset(copying source: URL) async throws -> String {
         guard workspaceID != nil else { throw WorkspaceError.notOpened }
-        guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
+        try checkPagesFolder()
         let source = source.resolvingSymlinksInPath()
         guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw WorkspaceError.notAFile }
         let name = UUID().uuidString + (source.pathExtension.isEmpty ? "" : "." + source.pathExtension.lowercased())
         guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try Self.refuseLink(assetsURL)
         try files.createDirectory(assetsURL)
         try await copy(from: source, to: assetsURL.appending(path: name))
         return name
@@ -179,6 +208,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func copyAsset(_ name: String, to destination: URL) async throws {
         guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try Self.refuseLink(assetsURL)
         let url = assetsURL.appending(path: name)
         switch files.state(of: url) {
         case .missing: throw WorkspaceError.assetMissing
@@ -201,6 +231,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     public func assetData(_ name: String) throws -> Data {
         guard AssetName.isValid(name) else { throw WorkspaceError.invalidAssetName }
+        try Self.refuseLink(assetsURL)
         let url = assetsURL.appending(path: name)
         if files.state(of: url) == .notDownloaded {
             try? files.requestDownload(of: url)

@@ -316,4 +316,116 @@ final class ImportTests {
         let time = ContinuousClock.now - start
         print("MESSUNG Import lesen \(time)")
     }
+
+    // MARK: Size of archives
+
+    /// Archive of zeros. claimedSize replaces the size in its table of contents.
+    private func archive(_ name: String, megabytes: Int, claimedSize: UInt32? = nil) throws -> URL {
+        let file = folder.appending(path: "\(name).txt"), url = folder.appending(path: "\(name).zip")
+        try Data(count: megabytes * 1_000_000).write(to: file)
+        try run("/usr/bin/zip", ["-q", url.path, file.lastPathComponent], in: folder)
+        if let claimedSize {
+            var data = try Data(contentsOf: url)
+            let entry = try #require(data.range(of: Data([0x50, 0x4B, 0x01, 0x02]), options: .backwards)).lowerBound
+            withUnsafeBytes(of: claimedSize.littleEndian) { data.replaceSubrange((entry + 24)..<(entry + 28), with: $0) }
+            try data.write(to: url)
+        }
+        return url
+    }
+
+    @Test func refusesArchiveWithFalseSize() throws {
+        let url = try archive("falsch", megabytes: 40, claimedSize: 100)
+        #expect(throws: ImportError.archiveTooLarge) {
+            try ArchiveExtractor.extract(url, to: folder.appending(path: "ziel"), sizeLimit: 5_000_000)
+        }
+    }
+
+    @Test func refusesLinkDisguisedAsFile() throws {
+        try FileManager.default.createSymbolicLink(at: folder.appending(path: "raus"), withDestinationURL: source)
+        let url = folder.appending(path: "getarnt.zip")
+        try run("/usr/bin/zip", ["-q", "-y", url.path, "raus"], in: folder)
+        var data = try Data(contentsOf: url)
+        let entry = try #require(data.range(of: Data([0x50, 0x4B, 0x01, 0x02]), options: .backwards)).lowerBound
+        // Created on FAT, where links do not exist. The listing then shows a file.
+        data[entry + 5] = 0
+        try data.write(to: url)
+        #expect(throws: ImportError.unsafeArchive) { try ArchiveExtractor.extract(url, to: folder.appending(path: "ziel")) }
+    }
+
+    @Test func nestedArchivesShareOneLimit() throws {
+        let outer = folder.appending(path: "Export.zip")
+        for name in ["eins", "zwei"] { _ = try archive(name, megabytes: 6) }
+        try run("/usr/bin/zip", ["-q", outer.path, "eins.zip", "zwei.zip"], in: folder)
+        var options = ImportOptions()
+        options.temporaryRoot = folder.appending(path: "tmp", directoryHint: .isDirectory)
+        options.maximumUnpackedSize = 20_000_000
+        #expect(try ImportReader.plan([outer], options: options).temporaryFolder != nil)
+        options.maximumUnpackedSize = 9_000_000
+        #expect(throws: ImportError.archiveTooLarge) { try ImportReader.plan([outer], options: options) }
+    }
+
+    @Test func cancellingStopsExtraction() async throws {
+        let url = try archive("gross", megabytes: 800)
+        let target = folder.appending(path: "ziel")
+        let work = Task.detached { try ArchiveExtractor.extract(url, to: target) }
+        for _ in 0..<500 where !FileManager.default.fileExists(atPath: target.path) { try await Task.sleep(for: .milliseconds(5)) }
+        work.cancel()
+        await #expect(throws: CancellationError.self) { try await work.value }
+        let written = try FileManager.default.subpathsOfDirectory(atPath: target.path).reduce(0) { sum, path in
+            sum + (try FileManager.default.attributesOfItem(atPath: target.appending(path: path).path)[.size] as? Int ?? 0)
+        }
+        #expect(written < 800_000_000)
+    }
+
+    // MARK: Speed
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["[", "[a](", "<", "*a ", "`a``", "[[", "http://: "]) func unclosedMarksStayFast(mark: String) throws {
+        let text = String(repeating: mark, count: 40_000 / mark.count)
+        let start = ContinuousClock.now
+        #expect(try blocks(text).map(\.text).joined().count > 10_000)
+        #expect(ContinuousClock.now - start < .seconds(4))
+    }
+
+    @Test func longCodePastesFast() {
+        let code = Array(repeating: "let x = 1", count: 40_000).joined(separator: "\n")
+        let start = ContinuousClock.now
+        #expect(MarkdownParser.blocks(from: "```\n\(code)\n```").map(\.text) == [code])
+        #expect(ContinuousClock.now - start < .seconds(2))
+    }
+
+    @Test func manyRowsWithTheSameTitleKeepTheirFiles() throws {
+        let count = 1500
+        try put("Liste \(idA).csv", (["Name,Nummer"] + (0..<count).map { "Gleich,\($0)" }).joined(separator: "\n"))
+        for number in 0..<count {
+            let id = String(repeating: "0", count: 32 - String(number).count) + String(number)
+            try put("Liste \(idA)/Gleich \(id).md", "# Gleich\n\nNummer: \(number)\n\nText \(number)")
+        }
+        let start = ContinuousClock.now
+        let result = try plan()
+        #expect(ContinuousClock.now - start < .seconds(6))
+        let database = try #require(result.pages.first { $0.database != nil })
+        let number = try #require(database.database?.properties.first)
+        let entries = result.pages.filter { $0.parentID == database.id }
+        #expect(entries.count == count)
+        #expect(entries.allSatisfy { entry in entry.values[number.id].map { "\($0)" }.map { value in entry.blocks.contains { value.contains($0.text.dropFirst(5)) } } ?? false })
+    }
+
+    @Test func unreadableFolderInArchiveIsMeasuredAndRemoved() throws {
+        let inner = folder.appending(path: "gesperrt"), url = folder.appending(path: "gesperrt.zip")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        try Data(count: 40_000_000).write(to: inner.appending(path: "a.txt"))
+        try run("/usr/bin/zip", ["-q", "-r", url.path, "gesperrt"], in: folder)
+        var data = try Data(contentsOf: url)
+        let signature = Data([0x50, 0x4B, 0x01, 0x02])
+        // The folder may be written to but not read, and the file claims to be small.
+        let first = try #require(data.range(of: signature)).lowerBound, last = try #require(data.range(of: signature, options: .backwards)).lowerBound
+        #expect(first != last)
+        withUnsafeBytes(of: UInt16(0o40300).littleEndian) { data.replaceSubrange((first + 40)..<(first + 42), with: $0) }
+        withUnsafeBytes(of: UInt32(100).littleEndian) { data.replaceSubrange((last + 24)..<(last + 28), with: $0) }
+        try data.write(to: url)
+        var options = ImportOptions()
+        options.temporaryRoot = folder.appending(path: "tmp", directoryHint: .isDirectory)
+        #expect(throws: ImportError.unsafeArchive) { try ImportReader.plan([url], options: options) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: options.temporaryRoot.path).isEmpty)
+    }
 }

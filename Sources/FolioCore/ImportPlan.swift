@@ -41,18 +41,25 @@ public struct ImportOptions: Sendable {
     public var temporaryRoot = FileManager.default.temporaryDirectory
     public var maximumTextSize = 20_000_000
     public var maximumAssetSize = 200_000_000
+    /// Limit for all archives of an import together, including nested ones.
+    public var maximumUnpackedSize = 10_000_000_000
 
     public init() {}
 }
 
 public enum ImportReader {
+    /// Removes what was unpacked for a plan.
+    public static func cleanUp(_ plan: ImportPlan) {
+        if let folder = plan.temporaryFolder { ArchiveExtractor.remove(folder) }
+    }
+
     /// Reads folders, Markdown files and ZIP archives. The source is only read.
     public static func plan(_ sources: [URL], options: ImportOptions = ImportOptions()) throws -> ImportPlan {
         let reader = Reader(options: options)
         do {
             return try reader.plan(sources)
         } catch {
-            if let folder = reader.temporaryFolder { try? FileManager.default.removeItem(at: folder) }
+            if let folder = reader.temporaryFolder { ArchiveExtractor.remove(folder) }
             throw error
         }
     }
@@ -102,8 +109,12 @@ private final class Reader {
     private var assetNames: [URL: String] = [:]
     private var isNotion = false
     private var root = ""
+    private var remainingSize: Int
 
-    init(options: ImportOptions) { self.options = options }
+    init(options: ImportOptions) {
+        self.options = options
+        remainingSize = options.maximumUnpackedSize
+    }
 
     func plan(_ sources: [URL]) throws -> ImportPlan {
         var urls: [URL] = []
@@ -155,13 +166,13 @@ private final class Reader {
             temporaryFolder = options.temporaryRoot.appending(path: "FolioImport-\(UUID().uuidString)", directoryHint: .isDirectory)
         }
         let folder = temporaryFolder!.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try ArchiveExtractor.extract(archive, to: folder)
+        remainingSize -= try ArchiveExtractor.extract(archive, to: folder, sizeLimit: remainingSize)
         // Large Notion exports contain further archives. One level is enough.
         var result: [URL] = []
         for item in try contents(of: folder) {
             if item.pathExtension.lowercased() == "zip" {
                 let inner = temporaryFolder!.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-                try ArchiveExtractor.extract(item, to: inner)
+                remainingSize -= try ArchiveExtractor.extract(item, to: inner, sizeLimit: remainingSize)
                 result += try contents(of: inner)
             } else {
                 result.append(item)
@@ -334,10 +345,27 @@ private final class Reader {
         for (index, child) in node.children.enumerated() {
             for title in Set([child.title, child.name]) { byTitle[title, default: []].append(index) }
         }
-        for (row, line) in lines.enumerated() {
-            for child in byTitle[line.title] ?? [] { pairs.append((row, child, matches(node.children[child], names, line.values))) }
-        }
         var fileOfRow: [Int: Int] = [:], used: Set<Int> = []
+        // Most files repeat exactly the values of their row. Only the rest has to be compared with each other.
+        var exact: [[String]: [Int]] = [:]
+        for (index, child) in node.children.enumerated().reversed() {
+            let header = Dictionary(child.header.map { ($0.name, $0.value) }) { first, _ in first }
+            for title in Set([child.title, child.name]) { exact[[title] + names.map { header[$0] ?? "" }, default: []].append(index) }
+        }
+        for (row, line) in lines.enumerated() {
+            let key = [line.title] + line.values
+            while let child = exact[key]?.popLast() {
+                guard used.insert(child).inserted else { continue }
+                fileOfRow[row] = child
+                break
+            }
+        }
+        for (row, line) in lines.enumerated() where fileOfRow[row] == nil {
+            try Task.checkCancellation()
+            for child in byTitle[line.title] ?? [] where !used.contains(child) {
+                pairs.append((row, child, matches(node.children[child], names, line.values)))
+            }
+        }
         for pair in pairs.sorted(by: { ($1.score, $0.row, $0.child) < ($0.score, $1.row, $1.child) })
         where fileOfRow[pair.row] == nil && !used.contains(pair.child) {
             fileOfRow[pair.row] = pair.child

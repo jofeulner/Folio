@@ -235,6 +235,10 @@ func describe(_ error: any Error) -> String {
         L("Die Datei fehlt im Ordner Assets.")
     case WorkspaceError.notAFile:
         L("Ordner und Pakete lassen sich nicht anhängen. Packe sie vorher als ZIP-Datei.")
+    case WorkspaceError.notARegularFile:
+        L("Das ist keine gewöhnliche Datei, sondern zum Beispiel ein Verweis auf einen anderen Ort. Folio öffnet sie nicht.")
+    case WorkspaceError.linkedFolder:
+        L("Der Ordner „Pages“ oder „Assets“ ist ein Verweis auf einen anderen Ort. Folio verwendet ihn nicht, weil er zu privaten Dateien führen könnte.")
     case WorkspaceError.assetUseUnknown:
         L("Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.")
     case WorkspaceError.fileExists:
@@ -247,6 +251,8 @@ func describe(_ error: any Error) -> String {
         L("Das Archiv enthält Pfade, die aus seinem Ordner hinausführen. Folio hat es nicht entpackt.")
     case ImportError.archiveTooLarge:
         L("Das Archiv ist entpackt zu groß. Importiere es in mehreren Teilen.")
+    case ImportError.diskFull:
+        L("Der Speicherplatz auf diesem Mac reicht zum Entpacken nicht aus.")
     default:
         error.localizedDescription
     }

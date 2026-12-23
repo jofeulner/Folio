@@ -338,4 +338,133 @@ final class DatabaseModelTests {
         model.moveToTrash(task)
         #expect(value() == nil)
     }
+
+    // MARK: External changes while typing in a cell
+
+    private func changeOutside(_ id: UUID, _ change: (inout Page) -> Void) async throws {
+        let other = store()
+        let loaded = try #require(try await other.open().pages.first { $0.page.id == id })
+        var page = loaded.page
+        change(&page)
+        guard case .saved = try await other.save(page, basedOn: loaded.fingerprint) else { Issue.record("Nicht gespeichert"); return }
+    }
+
+    private func entryWithText(_ model: WorkspaceModel) async throws -> (database: UUID, entry: UUID, text: UUID) {
+        let (id, _) = try await newDatabase(model)
+        let entry = try await newEntry(model, in: id, "Titel alt")
+        model.addProperty(.text, to: id)
+        let text = try #require(model.page(id)?.database?.properties.last?.id)
+        model.setValue(.text("alt"), of: text, in: entry)
+        #expect(await model.flushAll().isEmpty)
+        return (id, entry, text)
+    }
+
+    private func savedEntries(of id: UUID) async throws -> [Page] { try await store().open().pages.map(\.page).filter { $0.parentID == id } }
+
+    @Test func untouchedCellKeepsExternalChange() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        try await changeOutside(entry) { $0.values[text] = .text("neu") }
+        await model.reload()
+        #expect(model.cellEdit?.text == "neu")
+        #expect(await model.flushAll().isEmpty)
+
+        model.beginEdit(entry, property: nil)
+        try await changeOutside(entry) { $0.title = "Titel neu" }
+        await model.reload()
+        #expect(await model.flushAll().isEmpty)
+        let saved = try await savedEntries(of: id)
+        #expect(saved.map(\.title) == ["Titel neu"] && saved.map { $0.values[text] } == [.text("neu")])
+    }
+
+    @Test func typedCellAndExternalChangeAreBothKept() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try await changeOutside(entry) { $0.values[text] = .text("neu") }
+        await model.reload()
+        #expect(model.cellEdit?.text == "getippt")
+        #expect(await model.flushAll().isEmpty)
+        let saved = try await savedEntries(of: id)
+        #expect(saved.count == 2 && Set(saved.map { $0.values[text] }) == [.text("neu"), .text("getippt")])
+        #expect(saved.first { $0.id == entry }?.values[text] == .text("neu"))
+    }
+
+    @Test func typedCellFollowsItsConflictCopy() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.toggleFavorite(entry)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try await changeOutside(entry) { $0.values[text] = .text("neu") }
+        let copy = await model.saveOnce(entry)
+        #expect(copy != entry && model.cellEdit?.pageID == copy)
+        #expect(await model.flushAll().isEmpty)
+        let saved = try await savedEntries(of: id)
+        #expect(saved.first { $0.id == entry }?.values[text] == .text("neu"))
+        #expect(saved.first { $0.id == copy }?.values[text] == .text("getippt"))
+    }
+
+    @Test func typedCellSurvivesExternalDeletion() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try FileManager.default.removeItem(at: workspace.appending(path: "Pages/\(entry.uuidString).json"))
+        await model.reload()
+        #expect(await model.flushAll().isEmpty)
+        #expect(try await savedEntries(of: id).map { $0.values[text] } == [.text("getippt")])
+    }
+
+    @Test func cancelledCellShowsExternalChange() async throws {
+        let model = await openModel()
+        let (_, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try await changeOutside(entry) { $0.values[text] = .text("neu") }
+        await model.reload()
+        model.cancelCell()
+        for _ in 0..<300 where model.page(entry)?.values[text] != .text("neu") { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.page(entry)?.values[text] == .text("neu"))
+    }
+
+    @Test func typedCellSurvivesRemovedColumn() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try await changeOutside(id) { page in page.database?.properties.removeAll { $0.id == text } }
+        await model.reload()
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.errorMessage?.contains("getippt") == true)
+        #expect(try await savedEntries(of: id).first { $0.id == entry }?.blocks.last?.text.contains("getippt") == true)
+    }
+
+    @Test func typedCellSurvivesRemovedDatabase() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try FileManager.default.removeItem(at: workspace.appending(path: "Pages/\(id.uuidString).json"))
+        await model.reload()
+        #expect(await model.flushAll().isEmpty)
+        #expect(model.errorMessage?.contains("getippt") == true)
+        #expect(try await savedEntries(of: id).first { $0.id == entry }?.blocks.last?.text.contains("getippt") == true)
+    }
+
+    @Test func typedCellSurvivesChangedColumnType() async throws {
+        let model = await openModel()
+        let (id, entry, text) = try await entryWithText(model)
+        model.beginEdit(entry, property: text)
+        model.cellEdit?.text = "getippt"
+        try await changeOutside(id) { page in
+            page.database?.properties.removeAll { $0.id == text }
+            page.database?.properties.append(DatabaseProperty(id: text, name: "Zahl", kind: .number))
+        }
+        await model.reload()
+        #expect(await model.flushAll().isEmpty)
+        #expect(try await savedEntries(of: id).first { $0.id == entry }?.blocks.last?.text.contains("getippt") == true)
+    }
 }

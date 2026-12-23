@@ -30,11 +30,17 @@ final class FaultyFileAccess: FileAccess, @unchecked Sendable {
     private let base = LocalFileAccess()
     private let lock = NSLock()
     private var _failWrites = false
+    private var _failCreating = false
     private var _pendingNames: Set<String> = []
 
     var failWrites: Bool {
         get { lock.withLock { _failWrites } }
         set { lock.withLock { _failWrites = newValue } }
+    }
+    /// Only new files fail, removing still works.
+    var failCreating: Bool {
+        get { lock.withLock { _failCreating } }
+        set { lock.withLock { _failCreating = newValue } }
     }
     var pendingNames: Set<String> {
         get { lock.withLock { _pendingNames } }
@@ -54,7 +60,7 @@ final class FaultyFileAccess: FileAccess, @unchecked Sendable {
     func read(_ url: URL) throws -> Data { try base.read(url) }
     func createDirectory(_ url: URL) throws { try base.createDirectory(url) }
     func createFile(_ data: Data, at url: URL) throws {
-        if failWrites { throw SimulatedFailure() }
+        if failWrites || failCreating { throw SimulatedFailure() }
         try base.createFile(data, at: url)
     }
     func copyFile(from source: URL, to url: URL) throws {

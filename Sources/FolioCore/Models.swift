@@ -51,6 +51,9 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         isCollapsed = false
     }
 
+    /// Far beyond any real page, but small enough to calculate with safely.
+    static let maximumIndent = 10_000
+
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case id, kind, text, marks, indent, checked, collapsed, color, background, icon, asset, pageID, language, table, fileSize
     }
@@ -77,7 +80,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         fileSize = try container.decodeIfPresent(Int.self, forKey: .fileSize)
         guard fileSize ?? 0 >= 0, kind == .file || fileSize == nil else { throw PageFormatError.invalidValue("fileSize") }
         guard (kind == .table) == (table != nil) else { throw PageFormatError.invalidValue("table") }
-        guard indent >= 0 else { throw PageFormatError.invalidValue("indent") }
+        guard (0...Self.maximumIndent).contains(indent) else { throw PageFormatError.invalidValue("indent") }
         guard asset.map(AssetName.isValid) ?? true else { throw PageFormatError.invalidValue("asset") }
     }
 

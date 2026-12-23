@@ -69,40 +69,65 @@ extension WorkspaceModel {
 
     func beginEdit(_ entry: UUID, property id: UUID?) {
         commitCell()
-        guard let page = page(entry) else { return }
-        var text = page.title
-        if let id {
-            guard let database = databasePage(of: page)?.database, let property = database.property(id) else { return }
-            text = database.text(of: property, in: page)
-        }
-        cellEdit = CellEdit(pageID: entry, propertyID: id, text: text)
+        guard let text = cellText(entry, property: id) else { return }
+        let property = id.flatMap { id in page(entry).flatMap(databasePage)?.database?.property(id) }
+        cellEdit = CellEdit(pageID: entry, propertyID: id, text: text, original: text, propertyName: property?.name ?? "", kind: property?.kind)
     }
 
-    func cancelCell() { cellEdit = nil }
+    private func cellText(_ entry: UUID, property id: UUID?) -> String? {
+        guard let page = page(entry) else { return nil }
+        guard let id else { return page.title }
+        guard let database = databasePage(of: page)?.database, let property = database.property(id) else { return nil }
+        return database.text(of: property, in: page)
+    }
+
+    func cancelCell() {
+        if cellEdit?.missedChange == true { scheduleReload() }
+        cellEdit = nil
+    }
+
+    /// Shows a value that changed outside, unless something has been typed already.
+    func refreshUntouchedCell() {
+        guard let edit = cellEdit, !edit.isChanged else { return }
+        guard let text = cellText(edit.pageID, property: edit.propertyID) else { return cellEdit = nil }
+        cellEdit?.text = text
+        cellEdit?.original = text
+    }
 
     /// Commits the typed text. Switching pages, saving and quitting call this as well.
     func commitCell() {
         guard let edit = cellEdit else { return }
-        cellEdit = nil
-        guard let page = page(edit.pageID) else { return }
+        cancelCell()
+        guard edit.isChanged, let page = page(edit.pageID) else { return }
         guard let id = edit.propertyID else {
             return mutate(edit.pageID) { $0.title = edit.text.replacingOccurrences(of: "\n", with: " ") }
         }
-        guard let database = databasePage(of: page)?.database, let property = database.property(id),
-              edit.text != database.text(of: property, in: page) else { return }
         let text = edit.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let database = databasePage(of: page)?.database, let property = database.property(id) else {
+            return keepTypedText(text, of: edit)
+        }
+        guard edit.text != database.text(of: property, in: page) else { return }
         if text.isEmpty { return setValue(nil, of: id, in: edit.pageID) }
         switch property.kind {
         case .number:
             if let number = PropertyValue.parseNumber(text) {
                 setValue(.number(number), of: id, in: edit.pageID)
+            } else if edit.kind != .number {
+                keepTypedText(text, of: edit)
             } else {
                 errorMessage = L("„\(text)“ ist keine Zahl. Der bisherige Wert bleibt erhalten.")
             }
         case .url: setValue(.url(LinkAddress.normalized(text) ?? text), of: id, in: edit.pageID)
         case .text: setValue(.text(edit.text), of: id, in: edit.pageID)
-        case .select, .multiSelect, .date, .checkbox, .relation, .reverse, .rollup: break
+        case .select, .multiSelect, .date, .checkbox, .relation, .reverse, .rollup: keepTypedText(text, of: edit)
         }
+    }
+
+    /// The column disappeared or changed its type outside while text was being typed. The text moves into the page of the entry.
+    private func keepTypedText(_ text: String, of edit: CellEdit) {
+        guard !text.isEmpty, let page = page(edit.pageID) else { return }
+        mutate(edit.pageID) { $0.blocks.append(Block(text: edit.propertyName.isEmpty ? text : edit.propertyName + ": " + text)) }
+        errorMessage = L("Die Spalte „\(edit.propertyName)“ wurde außerhalb entfernt oder geändert. Dein Text „\(text)“ steht jetzt am Ende der Seite „\(displayTitle(page.title))“.")
     }
 
     /// Selects or deselects an option.

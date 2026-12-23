@@ -70,6 +70,7 @@ struct ContentView: View {
                         EditorView(page: page)
                     }
                 } else {
+                    OtherPageNotices(pageID: nil).padding(.horizontal, 24)
                     EmptyPageView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -120,6 +121,7 @@ private struct TopBar: View {
                     .accessibilityLabel(L("Seitenaktionen"))
             } else {
                 Spacer()
+                if model.overallStatus(of: nil) != .saved { SaveStatusView(pageID: nil) }
             }
         }
         .font(.system(size: 14))
@@ -205,10 +207,11 @@ struct EmptyPageView: View {
 
 struct SaveStatusView: View {
     @Environment(WorkspaceModel.self) private var model
-    let pageID: UUID
+    /// nil while no page is open.
+    let pageID: UUID?
 
     var body: some View {
-        let (text, symbol): (String, String) = switch model.status(of: pageID) {
+        let (text, symbol): (String, String) = switch model.overallStatus(of: pageID) {
         case .saving: (L("Speichert …"), "arrow.trianglehead.2.clockwise")
         case .saved: (L("Lokal gespeichert"), "checkmark.circle")
         case .conflict: (L("Konflikt"), "exclamationmark.triangle")
@@ -225,7 +228,7 @@ struct SaveStatusView: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(L("Speicherstatus: \(text)"))
             // "Saving" and "saved" alternate constantly while typing; only a problem is announced.
-            .onChange(of: model.status(of: pageID)) { _, status in
+            .onChange(of: model.overallStatus(of: pageID)) { _, status in
                 switch status {
                 case .conflict, .failed: Announcement.post(L("Speicherstatus: \(text)"))
                 case .saved, .saving: break

@@ -47,10 +47,18 @@ struct BlockSelection: Equatable {
 }
 
 struct CellEdit: Equatable {
-    let pageID: UUID
+    var pageID: UUID
     /// nil stands for the title.
     let propertyID: UUID?
     var text: String
+    /// Text when editing began. Only a difference counts as a change.
+    var original: String
+    /// The page changed outside while text was being typed. It is read again once editing ends.
+    var missedChange = false
+    /// Name of the column when editing began, in case it disappears.
+    var propertyName = ""
+    var kind: PropertyKind?
+    var isChanged: Bool { text != original }
 }
 
 struct LinkRequest: Equatable {
@@ -117,9 +125,14 @@ struct PageHistory {
     }
 
     /// After a conflict the draft lives on under a new ID.
-    mutating func reassign(from old: UUID, to new: UUID) {
+    /// Earlier states carry its suffix too, so that undoing does not make it look like the original.
+    mutating func reassign(from old: UUID, to new: UUID, suffix: String) {
         func moved(_ steps: [Step]) -> [Step] {
-            steps.map { Step(page: $0.page, owner: $0.owner == old ? new : $0.owner, group: $0.group, date: $0.date) }
+            steps.map { step in
+                var page = step.page
+                page.title = Page.conflictTitle(for: page.title, suffix: suffix)
+                return Step(page: page, owner: step.owner == old ? new : step.owner, group: step.group, date: step.date)
+            }
         }
         (undoSteps, redoSteps) = (moved(undoSteps), moved(redoSteps))
     }
@@ -228,11 +241,15 @@ final class WorkspaceModel {
     @ObservationIgnored private var delayedSaves: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var activeSaves: [UUID: Task<UUID, Never>] = [:]
     @ObservationIgnored private var delayedReload: Task<Void, Never>?
-    @ObservationIgnored private var isReloading = false
+    /// Workspace that is being read again right now. A hanging read of an earlier one does not count.
+    @ObservationIgnored private var reloadingSerial: Int?
+    @ObservationIgnored private var reloadsAfterImport = false
     @ObservationIgnored private var needsReload = false
     /// Increases with every write of our own and invalidates older reads.
     @ObservationIgnored private var writeCount = 0
     @ObservationIgnored private var focusSerial = 0
+    /// Increases when another workspace opens. Results of older operations then no longer belong here.
+    @ObservationIgnored private var workspaceSerial = 0
 
     init(saveDelay: Duration = .milliseconds(500)) {
         self.saveDelay = saveDelay
@@ -256,7 +273,14 @@ final class WorkspaceModel {
     /// A failure leaves the previously opened workspace in place.
     func open(store newStore: any WorkspaceStore, name: String, presenter newPresenter: WorkspacePresenter? = nil) async {
         guard phase != .opening else { return }
-        guard await flushAll().isEmpty else {
+        let failed = isBusy ? [] : await flushAll()
+        // Saving takes time, so something else may have started.
+        guard phase != .opening else { return }
+        guard !isBusy else {
+            errorMessage = L("Folio kopiert, importiert oder räumt gerade auf. Warte, bis das fertig ist, und wechsle dann den Ordner.")
+            return
+        }
+        guard failed.isEmpty else {
             errorMessage = L("Es gibt ungesicherte Änderungen. Behebe zuerst den Speicherfehler, bevor du den Ordner wechselst.")
             return
         }
@@ -268,8 +292,12 @@ final class WorkspaceModel {
             if let newPresenter { NSFileCoordinator.addFilePresenter(newPresenter) }
             presenter = newPresenter
             store = newStore
+            workspaceSerial += 1
+            needsReload = false
             workspaceName = name
             pages = [:]
+            cellEdit = nil
+            reverseOffer = nil
             conflicts = []
             expandedPages = []
             clearSelection()
@@ -284,6 +312,15 @@ final class WorkspaceModel {
         }
     }
 
+    /// Work that belongs to the open workspace and must finish before another one opens.
+    var isBusy: Bool { importPhase != nil || filesBeingAdded > 0 || storagePhase == .working }
+
+    /// Files or pages are being written, so quitting now would leave them incomplete.
+    var isWriting: Bool {
+        if case .writing = importPhase { return true }
+        return filesBeingAdded > 0
+    }
+
     func scheduleReload() {
         delayedReload?.cancel()
         delayedReload = Task {
@@ -293,24 +330,31 @@ final class WorkspaceModel {
     }
 
     func reload() async {
-        guard phase == .ready, let store else { return }
-        guard !isReloading else { needsReload = true; return }
-        isReloading = true
-        defer { isReloading = false }
+        guard phase == .ready, store != nil else { return }
+        let serial = workspaceSerial
+        guard reloadingSerial != serial else { needsReload = true; return }
+        reloadingSerial = serial
+        defer { if reloadingSerial == serial { reloadingSerial = nil } }
         repeat {
+            // Every imported page would make the state that was just read outdated.
+            if case .writing = importPhase { reloadsAfterImport = true; return }
             needsReload = false
+            guard let store else { return }
             let before = writeCount
             do {
                 let snapshot = try await store.load()
+                guard serial == workspaceSerial else { return }
                 if writeCount != before || !activeSaves.isEmpty {
                     // The state that was read can be older than a save of our own.
                     for save in activeSaves.values { _ = await save.value }
+                    guard serial == workspaceSerial else { return }
                     needsReload = true
                 } else {
                     apply(snapshot)
                     workspaceWarning = nil
                 }
             } catch {
+                guard serial == workspaceSerial else { return }
                 workspaceWarning = describe(error)
             }
         } while needsReload
@@ -320,16 +364,25 @@ final class WorkspaceModel {
         let loaded = Dictionary(uniqueKeysWithValues: snapshot.pages.map { ($0.page.id, $0) })
         for (id, page) in loaded {
             if let state = pages[id], state.isDirty || state.fingerprint == page.fingerprint { continue }
+            if keepsForTyping(id) { continue }
             pages[id] = PageState(page)
         }
-        for (id, state) in pages where loaded[id] == nil && !state.isDirty {
+        for (id, state) in pages where loaded[id] == nil && !state.isDirty && !keepsForTyping(id) {
             pages[id] = nil
             if selectedPageID == id { clearSelection() }
         }
         problems = snapshot.problems
         unresolvedVersions = snapshot.unresolvedConflicts
         rebuildTree()
+        refreshUntouchedCell()
         if let selectedPageID { refreshLinks(of: selectedPageID) }
+    }
+
+    /// The page stays at the state the typed text is based on. Saving then notices the change outside and keeps both versions.
+    private func keepsForTyping(_ id: UUID) -> Bool {
+        guard let edit = cellEdit, edit.pageID == id, edit.isChanged else { return false }
+        cellEdit?.missedChange = true
+        return true
     }
 
     func requestDownload(_ problem: PageProblem) async {
@@ -383,11 +436,13 @@ final class WorkspaceModel {
 
     func addPage(parentID: UUID?, configure: (inout Page) -> Void = { _ in }) async -> UUID? {
         guard phase == .ready, let store else { return nil }
+        let serial = workspaceSerial
         do {
             var page = Page(parentID: parentID)
             page.position = PageTree.move(page.id, .lastChild(of: parentID), in: drafts)?.positions[page.id] ?? 0
             configure(&page)
             let loaded = try await store.create(page)
+            guard serial == workspaceSerial else { return nil }
             writeCount += 1
             pages[page.id] = PageState(loaded)
             rebuildTree()
@@ -468,7 +523,13 @@ final class WorkspaceModel {
     // MARK: Import
 
     /// Import in progress. nil hides the dialog.
-    var importPhase: ImportPhase?
+    var importPhase: ImportPhase? {
+        didSet {
+            guard importPhase == nil, reloadsAfterImport else { return }
+            reloadsAfterImport = false
+            scheduleReload()
+        }
+    }
     /// Set while the cleanup dialog is open.
     var storagePhase: StoragePhase?
     /// Files that are currently being copied into the workspace.
@@ -540,16 +601,19 @@ final class WorkspaceModel {
     /// Deletes the page including subpages. The store makes a local backup of every file first.
     func deletePermanently(_ id: UUID) async {
         guard let store, isInTrash(id) else { return }
+        let serial = workspaceSerial
         // The page itself last: after an error the rest can still be found in the trash.
         let ids = PageTree.subtreeIDs(of: id, in: drafts).subtracting([id]) + [id]
         do {
             for pageID in ids {
                 let knownConflicts = conflicts.count
                 guard await flush(pageID) else { throw WorkspaceError.changedExternally }
+                guard serial == workspaceSerial else { return }
                 guard conflicts.count == knownConflicts, let state = pages[pageID], !state.isDirty else {
                     throw WorkspaceError.changedExternally
                 }
                 try await store.delete(pageID, basedOn: state.fingerprint)
+                guard serial == workspaceSerial else { return }
                 writeCount += 1
                 delayedSaves.removeValue(forKey: pageID)?.cancel()
                 pages[pageID] = nil
@@ -570,8 +634,10 @@ final class WorkspaceModel {
 
     private func storeImage(_ data: Data, fileExtension: String) async -> String? {
         guard let store else { return nil }
+        let serial = workspaceSerial
         do {
-            return try await store.addAsset(data, fileExtension: fileExtension)
+            let name = try await store.addAsset(data, fileExtension: fileExtension)
+            return serial == workspaceSerial ? name : nil
         } catch {
             errorMessage = describe(error)
             return nil
@@ -1020,7 +1086,35 @@ final class WorkspaceModel {
         return conflict(for: id) != nil || hasUnresolvedVersions(id) ? .conflict : .saved
     }
 
+    /// Status shown while the page is open. Problems of other pages count too, since cells and the sidebar change pages without opening them.
+    func overallStatus(of id: UUID?) -> SaveStatus {
+        let own = id.map(status) ?? .saved
+        if case .failed = own { return own }
+        if let failure = pages.values.lazy.compactMap(\.failure).first { return .failed(failure) }
+        return own == .saved && !otherConflicts(than: id).isEmpty ? .conflict : own
+    }
+
+    func otherFailures(than id: UUID?) -> [Page] {
+        pages.filter { $0.key != id && $0.value.failure != nil }.map(\.value.draft).sorted { ($0.title, $0.id.uuidString) < ($1.title, $1.id.uuidString) }
+    }
+
+    func otherConflicts(than id: UUID?) -> [ConflictNote] {
+        conflicts.filter { $0.copyID != id && $0.originalID != id && pages[$0.copyID] != nil }
+    }
+
     func conflict(for id: UUID) -> ConflictNote? { conflicts.last { $0.copyID == id || $0.originalID == id } }
+    /// Subpages and entries whose parent was deleted elsewhere while it was being edited here.
+    func abandonedSubpages(of note: ConflictNote) -> [Page] {
+        // An unreadable original still owns them.
+        guard pages[note.originalID] == nil, pages[note.copyID] != nil,
+              !problems.contains(where: { $0.fileName.hasPrefix(note.originalID.uuidString) }) else { return [] }
+        return drafts.filter { $0.parentID == note.originalID }
+    }
+
+    func adoptSubpages(of note: ConflictNote) {
+        for page in abandonedSubpages(of: note) { mutate(page.id, .untracked) { $0.parentID = note.copyID } }
+    }
+
     func dismissConflict(_ note: ConflictNote) { conflicts.removeAll { $0 == note } }
     func hasUnresolvedVersions(_ id: UUID) -> Bool { unresolvedVersions.contains(id) }
     var hasUnsavedChanges: Bool { cellEdit != nil || !activeSaves.isEmpty || pages.values.contains(where: \.isDirty) }
@@ -1049,8 +1143,11 @@ final class WorkspaceModel {
 
     /// Returns the pages that could not be saved.
     func flushAll() async -> [UUID] {
-        commitCell()
-        for id in Set(pages.filter(\.value.isDirty).keys).union(activeSaves.keys) { await flush(id) }
+        repeat {
+            commitCell()
+            for id in Set(pages.filter(\.value.isDirty).keys).union(activeSaves.keys) { await flush(id) }
+            // Saving takes time in which someone may have typed into a cell.
+        } while cellEdit?.isChanged == true
         return pages.filter(\.value.isDirty).map(\.key)
     }
 
@@ -1070,8 +1167,10 @@ final class WorkspaceModel {
 
     private func performSave(_ id: UUID) async -> UUID {
         guard let store, let sent = pages[id], sent.isDirty else { return id }
+        let serial = workspaceSerial
         do {
             let outcome = try await store.save(sent.draft, basedOn: sent.fingerprint)
+            guard serial == workspaceSerial else { return id }
             writeCount += 1
             guard var state = pages[id] else { return id }
             state.savedGeneration = sent.generation
@@ -1087,7 +1186,7 @@ final class WorkspaceModel {
                 return copy.page.id
             }
         } catch {
-            pages[id]?.failure = describe(error)
+            if serial == workspaceSerial { pages[id]?.failure = describe(error) }
             return id
         }
     }
@@ -1099,7 +1198,7 @@ final class WorkspaceModel {
         var moved = state
         moved.fingerprint = copy.fingerprint
         moved.draft.id = copyID
-        moved.history.reassign(from: id, to: copyID)
+        moved.history.reassign(from: id, to: copyID, suffix: L("Konfliktkopie"))
         moved.draft.revision = copy.page.revision
         moved.draft.title = state.draft.title == sentTitle
             ? copy.page.title
@@ -1108,6 +1207,7 @@ final class WorkspaceModel {
         pages[id] = current.map(PageState.init)
         conflicts.append(ConflictNote(originalID: id, copyID: copyID))
         if selectedPageID == id { selectedPageID = copyID }
+        if cellEdit?.pageID == id { cellEdit?.pageID = copyID }
         if blockSelection?.pageID == id { blockSelection?.pageID = copyID }
         if let request = focusRequest, request.pageID == id {
             focus(request.field, of: copyID, at: request.utf16Offset)

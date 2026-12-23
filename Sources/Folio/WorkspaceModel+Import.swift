@@ -69,9 +69,7 @@ extension WorkspaceModel {
         await flush(plan.rootID)
     }
 
-    private static func cleanUp(_ plan: ImportPlan) {
-        if let folder = plan.temporaryFolder { try? FileManager.default.removeItem(at: folder) }
-    }
+    private static func cleanUp(_ plan: ImportPlan) { ImportReader.cleanUp(plan) }
 
     private static func report(_ plan: ImportPlan, name: String, written: Int, failure: ImportFailure?) -> [Block] {
         var blocks = [Block(text: L("Importiert aus „\(name)“. Übernommen: \(String(written)) von \(String(plan.pages.count)) Seiten."))]

@@ -37,12 +37,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.hasUnsavedChanges else { return .terminateNow }
+        guard model.hasUnsavedChanges || model.isWriting else { return .terminateNow }
         Task { sender.reply(toApplicationShouldTerminate: await saveBeforeQuitting()) }
         return .terminateLater
     }
 
     private func saveBeforeQuitting() async -> Bool {
+        if model.isWriting {
+            let alert = NSAlert()
+            alert.messageText = L("Folio kopiert oder importiert gerade noch.")
+            alert.informativeText = L("Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert.")
+            alert.addButton(withTitle: L("Weiterarbeiten"))
+            alert.addButton(withTitle: L("Trotzdem beenden"))
+            if alert.runModal() == .alertFirstButtonReturn { return false }
+        }
         while true {
             let failed = await model.flushAll()
             guard !failed.isEmpty else { return true }
