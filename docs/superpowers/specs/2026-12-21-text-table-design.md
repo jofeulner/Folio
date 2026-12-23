@@ -1,19 +1,19 @@
-# Tabelle im Text
-**Stand:** umgesetzt am 21.12.2026. Erster Teil von Etappe L.
+# Table in the text
+**Status:** implemented on December 21, 2026. First part of stage L.
 
-**Ziel:** Kleine Tabellen direkt im Text schreiben. Importierte Markdown-Tabellen kommen als Tabelle an, nicht als Codeblock.
+**Goal:** Write small tables directly in the text. Imported Markdown tables arrive as a table, not as a code block.
 
-## Ansätze
-1. **Zellen mit eigener ID, die im Editor wie Textblöcke wirken (gewählt).** Formatleiste, Links, Verweise, Fokus und Widerrufen gelten ohne Sonderwege.
-2. Zellen als Unterblöcke: Einrücken, Verschieben und Nummerieren müssten Zellen überall ausnehmen.
-3. Datenbank ohne eigene Seiten: zu schwer für eine Notiz, und jede Zeile wäre eine Datei.
+## Approaches
+1. **Cells with their own ID that act like text blocks in the editor (chosen).** Format bar, links, page links, focus and undo apply without special cases.
+2. Cells as child blocks: indenting, moving and numbering would have to exclude cells everywhere.
+3. Database without its own pages: too heavy for a note, and every row would be a file.
 
-## Verhalten
-- `/Tabelle` legt 2 × 3 Zellen mit Kopfzeile an.
-- Tab und ⇧Tab wechseln die Zelle, Tab in der letzten legt eine Zeile an. Return geht nach unten und verlässt die Tabelle am Ende. Pfeiltasten wechseln am Rand einer Zelle.
-- Zeilen und Spalten einfügen, verschieben, löschen. Die letzte bleibt, der Block lässt sich als Ganzes löschen.
-- Eingefügter Text mit Tabulatoren verteilt sich auf Zellen und vergrößert die Tabelle.
-- Export als Markdown-Tabelle, Umbrüche als `<br>`. Eine leere Kopfzeile steht für eine Tabelle ohne Kopf.
-- Import ab 1.000 Zellen weiter als Codeblock, weil jede Zelle ein eigenes Textfeld ist.
+## Behavior
+- `/Tabelle` creates 2 × 3 cells with a header row.
+- Tab and ⇧Tab change the cell, Tab in the last one adds a row. Return moves down and leaves the table at the end. Arrow keys change cells at the edge of a cell.
+- Insert, move and delete rows and columns. The last one stays; the block can be deleted as a whole.
+- Pasted text with tabs is distributed across cells and enlarges the table.
+- Export as a Markdown table, line breaks as `<br>`. An empty header row stands for a table without a header.
+- Import from 1,000 cells on still as a code block, because every cell is a text view of its own.
 
-**Nicht enthalten:** Spaltenbreiten, Farben für Zeilen, verbundene Zellen, Bilder in Zellen, Umwandeln in eine Datenbank.
+**Not included:** column widths, colors for rows, merged cells, images in cells, conversion into a database.

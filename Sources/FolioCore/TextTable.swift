@@ -1,6 +1,6 @@
 import Foundation
 
-/// Zelle einer Tabelle im Text. Ihre ID wirkt im Editor wie die eines Textblocks.
+/// Cell of a table in the text. In the editor its ID acts like that of a text block.
 public struct TableCell: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var content: RichText
@@ -29,7 +29,7 @@ public struct TableCell: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Einfache Tabelle im Text. Immer rechteckig, mit mindestens einer Zelle.
+/// Simple table in the text. Always rectangular, with at least one cell.
 public struct TextTable: Hashable, Codable, Sendable {
     public private(set) var rows: [[TableCell]]
     public var hasHeaderRow: Bool
@@ -80,7 +80,7 @@ public struct TextTable: Hashable, Codable, Sendable {
         }
     }
 
-    // MARK: Aufbau
+    // MARK: Structure
 
     public mutating func insertRow(at index: Int) {
         rows.insert((0..<columnCount).map { _ in TableCell() }, at: min(max(index, 0), rows.count))
@@ -91,7 +91,7 @@ public struct TextTable: Hashable, Codable, Sendable {
         for row in rows.indices { rows[row].insert(TableCell(), at: index) }
     }
 
-    /// Die letzte Zeile und die letzte Spalte bleiben, dafür gibt es das Löschen des Blocks.
+    /// The last row and the last column remain; deleting the block is there for that.
     public mutating func removeRow(at index: Int) {
         if rows.count > 1, rows.indices.contains(index) { rows.remove(at: index) }
     }
@@ -110,7 +110,7 @@ public struct TextTable: Hashable, Codable, Sendable {
         for row in rows.indices { rows[row].swapAt(index, index + step) }
     }
 
-    /// Schreibt Texte ab einer Zelle und vergrößert die Tabelle, wenn sie nicht reicht.
+    /// Writes texts starting at a cell and enlarges the table if it is too small.
     public mutating func fill(_ texts: [[String]], from id: UUID) {
         guard let start = position(of: id), let width = texts.map(\.count).max() else { return }
         while rows.count < start.row + texts.count { insertRow(at: rows.count) }
@@ -127,12 +127,12 @@ public struct TextTable: Hashable, Codable, Sendable {
     }
 }
 
-/// Tabellen in Markdown, für Import, Einfügen und Export.
+/// Tables in Markdown, for import, pasting and export.
 enum MarkdownTable {
-    /// Mehr Zellen machen den Editor zäh. Größere Tabellen bleiben als Text erhalten.
+    /// More cells make the editor sluggish. Larger tables are kept as text.
     static let cellLimit = 1000
 
-    /// Zahl der Zeilen, die ab hier zu einer Tabelle gehören.
+    /// Number of lines from here on that belong to a table.
     static func length(in lines: ArraySlice<String>) -> Int? {
         guard lines.count >= 2, let head = lines.first, head.contains("|") else { return nil }
         let rule = lines[lines.startIndex + 1].trimmingCharacters(in: .whitespaces)
@@ -168,7 +168,7 @@ enum MarkdownTable {
         guard rows.count * (rows.map(\.count).max() ?? 0) <= cellLimit else {
             return Block(kind: .code, text: lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n"))
         }
-        // Markdown verlangt eine Kopfzeile. Eine leere steht für eine Tabelle ohne Kopf.
+        // Markdown requires a header row. An empty one stands for a table without a header.
         let hasHeader = rows.count == 1 || rows[0].contains { !$0.isEmpty }
         if !hasHeader { rows.removeFirst() }
         var block = Block(kind: .table)
@@ -188,7 +188,7 @@ enum MarkdownTable {
 }
 
 extension RichText {
-    /// Prüft Bereiche aus einer Datei, statt sie still zu kürzen.
+    /// Validates ranges from a file instead of silently truncating them.
     static func validated(_ text: String, marks: [TextMark]) throws -> RichText {
         let length = (text as NSString).length
         for mark in marks {
@@ -202,7 +202,7 @@ extension RichText {
 }
 
 extension Block {
-    /// Eigener Text und der aller Zellen.
+    /// Own text and that of all cells.
     public var contents: [RichText] { table.map { $0.cells.map(\.content) } ?? [content] }
 
     public mutating func refreshPageLinks(_ title: (UUID) -> String?) {
@@ -213,10 +213,10 @@ extension Block {
 }
 
 extension Page {
-    /// Tabellenblock, zu dem die Zelle gehört.
+    /// Table block the cell belongs to.
     public func tableBlock(containing cellID: UUID) -> Block? { blocks.first { $0.table?.position(of: cellID) != nil } }
 
-    /// Block mit dieser ID. Eine Zelle erscheint als Absatz.
+    /// Block with this ID. A cell appears as a paragraph.
     public func textBlock(_ id: UUID) -> Block? {
         if let index = index(of: id) { return blocks[index] }
         guard let content = tableBlock(containing: id)?.table?[id] else { return nil }
@@ -225,7 +225,7 @@ extension Page {
         return block
     }
 
-    /// Ändert einen Block. Bei einer Zelle zählt nur der Text.
+    /// Changes a block. For a cell only the text counts.
     public mutating func changeTextBlock(_ id: UUID, _ change: (inout Block) -> Void) {
         if let index = index(of: id) { return change(&blocks[index]) }
         guard var block = textBlock(id), let table = tableBlock(containing: id), let index = index(of: table.id) else { return }

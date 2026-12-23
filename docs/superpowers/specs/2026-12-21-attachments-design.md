@@ -1,17 +1,17 @@
-# Dateianhänge
-**Stand:** umgesetzt am 21.12.2026. Zweiter Teil von Etappe L.
+# File attachments
+**Status:** implemented on December 21, 2026. Second part of stage L.
 
-**Ziel:** PDF, Dokumente und andere Dateien auf einer Seite ablegen. Der Import übernimmt verlinkte Dateien.
+**Goal:** Keep PDFs, documents and other files on a page. The import takes over linked files.
 
-## Ansätze
-1. **Kopie unter `Assets/` (gewählt).** Der Workspace bleibt vollständig und wandert mit iCloud Drive mit. Kostet Speicherplatz.
-2. Verweis auf den ursprünglichen Ort: spart Platz, bricht aber beim Verschieben und auf dem zweiten Mac.
+## Approaches
+1. **Copy under `Assets/` (chosen).** The workspace stays complete and travels with iCloud Drive. Costs storage space.
+2. Reference to the original location: saves space, but breaks when the file is moved and on the second Mac.
 
-## Verhalten
-- Anhängen über `/Datei`, Ziehen oder Einfügen aus dem Finder, mehrere auf einmal in einem Widerrufen-Schritt.
-- Klick öffnet die Vorschau von macOS mit einer schreibgeschützten Kopie unter dem ursprünglichen Namen. Ein Klick startet deshalb nie ein Programm oder Skript. Die Kopien verschwinden beim Beenden.
-- Der Name aus der Seitendatei kann keinen Pfad bilden.
-- Das Kopieren läuft neben dem Speichern von Seiten und lädt die Datei nicht in den Speicher.
-- Import: Ein Link auf eine Datei wird zum Dateiblock. Steht er im Satz, bleibt der Text und die Datei folgt darunter. Nicht genannte Dateien stehen im Bericht.
+## Behavior
+- Attach with `/Datei`, by dragging or by pasting from the Finder, several at once in one undo step.
+- A click opens the macOS preview with a read-only copy under the original name. A click therefore never launches an app or script. The copies disappear on quit.
+- The name from the page file cannot form a path.
+- Copying runs alongside saving pages and does not load the file into memory.
+- Import: a link to a file becomes a file block. If it is within a sentence, the text stays and the file follows below. Files that are not mentioned are listed in the report.
 
-**Nicht enthalten:** Bearbeiten und Zurückschreiben, Suche im Inhalt, Aufräumen nicht mehr genutzter Dateien.
+**Not included:** editing and writing back, searching the content, cleaning up files that are no longer used.

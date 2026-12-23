@@ -3,9 +3,9 @@ import Foundation
 public struct ImportWarning: Hashable, Sendable {
     public enum Reason: Hashable, Sendable {
         case unreadable, tooLarge, symbolicLink
-        /// Keine Seite nennt diese Datei.
+        /// No page mentions this file.
         case unreferenced
-        /// Link auf eine Datei oder Seite, die nicht zur Quelle gehört.
+        /// Link to a file or page that is not part of the source.
         case missingTarget(String)
     }
 
@@ -13,16 +13,16 @@ public struct ImportWarning: Hashable, Sendable {
     public let reason: Reason
 }
 
-/// Vollständiges Ergebnis des Lesens. Bis hierhin ist nichts geschrieben.
+/// Complete result of reading. Nothing has been written up to this point.
 public struct ImportPlan: Sendable {
-    /// Eltern vor Kindern. Oberste Seiten hängen an `rootID`.
+    /// Parents before children. Topmost pages belong to `rootID`.
     public let pages: [Page]
     public let rootID: UUID
-    /// Vorläufiger Dateiname in den Seiten und die Quelldatei dazu.
+    /// Provisional file name in the pages and the corresponding source file.
     public let assets: [String: URL]
     public let warnings: [ImportWarning]
     public let isNotion: Bool
-    /// Entpacktes Archiv, nach dem Import zu löschen.
+    /// Unpacked archive, to be deleted after the import.
     public let temporaryFolder: URL?
 
     public var databaseCount: Int { pages.count { $0.database != nil } }
@@ -46,7 +46,7 @@ public struct ImportOptions: Sendable {
 }
 
 public enum ImportReader {
-    /// Liest Ordner, Markdown-Dateien und ZIP-Archive. Die Quelle wird nur gelesen.
+    /// Reads folders, Markdown files and ZIP archives. The source is only read.
     public static func plan(_ sources: [URL], options: ImportOptions = ImportOptions()) throws -> ImportPlan {
         let reader = Reader(options: options)
         do {
@@ -63,7 +63,7 @@ private final class Node {
 
     let id = UUID()
     let source: Source
-    /// Dateiname ohne Endung und bei Notion ohne ID.
+    /// File name without extension and, for Notion, without ID.
     let name: String
     let path: String
     var title: String
@@ -71,7 +71,7 @@ private final class Node {
     var children: [Node] = []
     var body = ""
     var frontMatter: String?
-    /// Zeilen "Eigenschaft: Wert" einer Eintragsdatei.
+    /// Lines "Property: value" of an entry file.
     var header: [(name: String, value: String)] = []
     var blocks: [Block] = []
     var database: Database?
@@ -90,10 +90,10 @@ private final class Reader {
     private let files = FileManager.default
     private(set) var temporaryFolder: URL?
     private var warnings: [ImportWarning] = []
-    /// Normalisierter Pfad zu Seite oder Bild. Nur was hier steht, ist aus Links erreichbar.
+    /// Normalized path to a page or image. Only what is listed here can be reached from links.
     private var nodes: [String: Node] = [:]
     private var images: [String: URL] = [:]
-    /// Alles, was weder Seite noch Bild ist.
+    /// Everything that is neither a page nor an image.
     private var attachments: [String: URL] = [:]
     private var assetsByName: [String: URL] = [:]
     private var nodesByName: [String: Node] = [:]
@@ -110,7 +110,7 @@ private final class Reader {
         for source in sources {
             if source.pathExtension.lowercased() == "zip" { urls += try unpack(source) } else { urls.append(source) }
         }
-        // Ein einzelner Ordner ist nur die Verpackung, sein Inhalt gehört direkt unter die Importseite.
+        // A single folder is only packaging; its content belongs directly under the import page.
         while urls.count == 1, isDirectory(urls[0]) {
             root = urls[0].path
             urls = try contents(of: urls[0])
@@ -148,7 +148,7 @@ private final class Reader {
         )
     }
 
-    // MARK: Dateien
+    // MARK: Files
 
     private func unpack(_ archive: URL) throws -> [URL] {
         if temporaryFolder == nil {
@@ -156,7 +156,7 @@ private final class Reader {
         }
         let folder = temporaryFolder!.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try ArchiveExtractor.extract(archive, to: folder)
-        // Große Notion-Exporte enthalten weitere Archive. Eine Ebene genügt.
+        // Large Notion exports contain further archives. One level is enough.
         var result: [URL] = []
         for item in try contents(of: folder) {
             if item.pathExtension.lowercased() == "zip" {
@@ -204,13 +204,13 @@ private final class Reader {
             .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 
-    /// "Titel 0123…" von Notion in Titel und ID.
+    /// "Title 0123…" from Notion into title and ID.
     private func split(_ base: String) -> (name: String, id: String?) {
         guard let match = base.wholeMatch(of: /(.*?) ?([0-9a-f]{32})/) else { return (base, nil) }
         return (String(match.1), String(match.2))
     }
 
-    // MARK: Seitenbaum
+    // MARK: Page tree
 
     private static let imageTypes: Set = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tif", "tiff", "bmp", "svg"]
 
@@ -234,7 +234,7 @@ private final class Reader {
             case "csv":
                 let base = url.deletingPathExtension().lastPathComponent
                 tables[base.hasSuffix("_all") ? String(base.dropLast(4)) : base, default: []].append(url)
-            case "html" where url.lastPathComponent == "index.html": break // Inhaltsverzeichnis von Notion
+            case "html" where url.lastPathComponent == "index.html": break // Table of contents from Notion
             default: addAsset(url)
             }
         }
@@ -248,7 +248,7 @@ private final class Reader {
         }
         for (base, variants) in tables.sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedAscending }) {
             let (name, id) = split(base)
-            // "_all" enthält alle Einträge, die andere Datei nur die der ersten Ansicht.
+            // "_all" contains all entries, the other file only those of the first view.
             let best = variants.first { $0.deletingPathExtension().lastPathComponent.hasSuffix("_all") } ?? variants[0]
             guard id != nil || variants.count > 1 else { addAsset(best); continue }
             let node = Node(source: .database(best), name: name, path: relative(best))
@@ -263,7 +263,7 @@ private final class Reader {
             load(text, into: node, isNotion: id != nil)
             nodes[key(url)] = node
             if let database = byBase[base] {
-                // Notion legt zu einer ganzseitigen Datenbank eine meist leere Seite an.
+                // Notion creates a mostly empty page for a full-page database.
                 if node.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, node.frontMatter == nil {
                     database.title = node.title
                     nodes[key(url)] = database
@@ -294,7 +294,7 @@ private final class Reader {
         node.frontMatter = parts.rest
         node.body = parts.body
         if let title = parts.title { node.title = title }
-        // Notion kürzt lange Dateinamen, die Überschrift ist vollständig. Sonst zählt der Dateiname.
+        // Notion shortens long file names, the heading is complete. Otherwise the file name counts.
         let lines = node.body.components(separatedBy: "\n")
         guard let first = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }), lines[first].hasPrefix("# ") else { return }
         let heading = lines[first].dropFirst(2).trimmingCharacters(in: .whitespaces)
@@ -304,7 +304,7 @@ private final class Reader {
 
     private func all(_ nodes: [Node]) -> [Node] { nodes.flatMap { [$0] + all($0.children) } }
 
-    /// Unterseiten in der Reihenfolge, in der die Seite sie nennt, der Rest dahinter.
+    /// Subpages in the order in which the page mentions them, the rest after that.
     private func ordered(_ children: [Node], by blocks: [Block]) -> [Node] {
         var rank: [UUID: Int] = [:]
         for block in blocks {
@@ -313,7 +313,7 @@ private final class Reader {
         return children.enumerated().sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }.map(\.element)
     }
 
-    // MARK: Datenbanken
+    // MARK: Databases
 
     private func fillDatabase(_ node: Node, _ url: URL) throws {
         guard let text = read(url) else {
@@ -328,7 +328,7 @@ private final class Reader {
             (title: row[0].trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " "),
              values: names.indices.map { $0 + 1 < row.count ? row[$0 + 1] : "" })
         }
-        // Bei gleichen Titeln bekommt die Zeile die Datei, mit der sie die meisten Werte teilt.
+        // With identical titles, the row gets the file with which it shares the most values.
         var pairs: [(row: Int, child: Int, score: Int)] = []
         var byTitle: [String: [Int]] = [:]
         for (index, child) in node.children.enumerated() {
@@ -349,7 +349,7 @@ private final class Reader {
             entry.parent = node
             return (entry, line.values)
         }
-        // Dateien ohne Zeile, etwa weil ein Filter sie aus der CSV hielt.
+        // Files without a row, for example because a filter kept them out of the CSV.
         for (index, child) in node.children.enumerated() where !used.contains(index) {
             let header = Dictionary(child.header.map { ($0.name, $0.value) }) { first, _ in first }
             entries.append((child, names.map { header[$0] ?? "" }))
@@ -369,7 +369,7 @@ private final class Reader {
         node.database = Database(properties: properties, views: views)
     }
 
-    /// Trennt die Eigenschaften ab, die Notion oben in jede Eintragsdatei schreibt.
+    /// Splits off the properties that Notion writes at the top of every entry file.
     private func splitHeader(of node: Node, names: [String]) {
         var lines = node.body.components(separatedBy: "\n")[...]
         let original = lines
@@ -379,7 +379,7 @@ private final class Reader {
             node.header.append((String(line[..<colon.lowerBound]), String(line[colon.upperBound...])))
             lines.removeFirst()
         }
-        // Steht direkt darunter Text, gehört er vielleicht zu einem mehrzeiligen Wert. Er bleibt im Text erhalten.
+        // Text directly below may belong to a multi-line value. It is kept in the text.
         node.body = (node.header.isEmpty ? original : lines).joined(separator: "\n")
     }
 
@@ -393,7 +393,7 @@ private final class Reader {
         guard case .text(let url) = node.source else { return }
         var found: [Block] = []
         let folder = url.deletingLastPathComponent()
-        /// Merkt die Datei für einen Block vor. Der Text entfällt später, wenn er nur ihren Namen nennt und allein steht.
+        /// Marks the file for a block. The text is dropped later if it only gives the file's name and stands alone.
         func attach(_ url: URL, _ label: RichText) -> RichText {
             let block = self.assetBlock(url, label: label.text)
             found.append(block)
@@ -418,7 +418,7 @@ private final class Reader {
                 }
                 let base = last.lowercased().hasSuffix(".md") ? String(last.dropLast(3)) : last
                 let exact = self.nodes[self.key(URL(filePath: self.root).appending(path: name + (name.lowercased().hasSuffix(".md") ? "" : ".md")))]
-                // Ein leerer Name meint eine Überschrift derselben Seite.
+                // An empty name means a heading on the same page.
                 if let page = name.isEmpty ? nil : exact ?? self.nodesByName[base.lowercased()] { return self.mention(page, label: alias) }
                 if !name.isEmpty { self.warnings.append(ImportWarning(path: node.path, reason: .missingTarget(raw))) }
                 return RichText((isEmbed ? "![[" : "[[") + target + (alias.map { "|" + $0 } ?? "") + "]]")
@@ -445,7 +445,7 @@ private final class Reader {
             func clean(_ content: RichText) -> RichText { RichText(content.text, marks: content.marks.filter { $0.value != Self.attachedMark }) }
             block.content = clean(block.content)
             for cell in block.table?.cells ?? [] { block.table?[cell.id] = clean(cell.content) }
-            // Eine Zeile nur mit dem Link auf eine eigene Unterseite ist in Notion ein Seitenblock.
+            // In Notion, a line with only the link to one of its own subpages is a page block.
             guard block.kind == .paragraph, let mark = block.content.marks.first, block.content.marks.count == 1, mark.length == block.content.length,
                   let id = mark.linkedPageID, node.children.contains(where: { $0.id == id }) else { return block }
             var page = Block(kind: .page, indent: block.indent)
@@ -474,11 +474,11 @@ private final class Reader {
                let page = nodesByNotionID[String(id.0)] { return mention(page, label: label.text) }
             return webLink(target, label)
         }
-        // Sprungmarke auf derselben Seite
+        // Anchor on the same page
         if target.hasPrefix("#") { return label }
         if let path = resolve(target, from: folder), let page = nodes[key(path)] ?? nodes[key(path) + ".md"] { return mention(page, label: label.text) }
         warnings.append(ImportWarning(path: node.path, reason: .missingTarget(target)))
-        // Das Ziel bleibt lesbar, auch wenn es nicht übernommen wurde.
+        // The target stays readable even if it was not imported.
         return label.text == target ? label : label + RichText(" (\(target.removingPercentEncoding ?? target))")
     }
 
@@ -487,7 +487,7 @@ private final class Reader {
         return text.setting(.link, value: target, in: 0..<text.length)
     }
 
-    /// Ein Verweis zeigt immer den Titel. Eine abweichende Beschriftung bleibt deshalb davor stehen.
+    /// A page link always shows the title. A different label therefore remains in front of it.
     private func mention(_ page: Node, label: String?) -> RichText {
         let title = page.title.isEmpty ? options.untitled : page.title
         let link = RichText(title).setting(.link, value: PageLink.address(page.id), in: 0..<(title as NSString).length)
@@ -508,7 +508,7 @@ private final class Reader {
         if isImage {
             block = Block(kind: .image, text: [file, url.deletingPathExtension().lastPathComponent].contains(label) ? "" : label)
         } else {
-            // Ein Export aus Folio nennt den ursprünglichen Namen nur in der Beschriftung.
+            // An export from Folio gives the original name only in the label.
             let isName = !url.pathExtension.isEmpty && label.lowercased().hasSuffix("." + url.pathExtension.lowercased())
             block = Block(kind: .file, text: isName ? label : file)
             block.fileSize = size(url)

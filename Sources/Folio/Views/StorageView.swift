@@ -2,7 +2,7 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Speicherbedarf von Sicherungen und ungenutzten Dateien. Gelöscht wird erst nach Bestätigung.
+/// Storage used by backups and unused files. Nothing is deleted without confirmation.
 struct StorageView: View {
     private enum Cleanup { case backups, assets }
 

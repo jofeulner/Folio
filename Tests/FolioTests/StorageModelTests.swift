@@ -12,7 +12,7 @@ final class StorageModelTests {
     init() throws { try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true) }
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    /// Die Uhr geht 30 Tage vor, damit neue Dateien als alt gelten. Der Papierkorb ist ein Testordner.
+    /// The clock is 30 days ahead so that new files count as old. The trash is a test folder.
     private func openModel() async -> WorkspaceModel {
         let trash = folder.appending(path: "Trash")
         let files = LocalFileAccess(moveToTrash: {
@@ -45,7 +45,7 @@ final class StorageModelTests {
         await model.measureStorage()
         #expect(try overview(model).unusedAssets == [])
 
-        // Gelöscht und gesichert, aber ⌘Z holt das Bild noch zurück.
+        // Deleted and saved, but undo still brings the image back.
         let image = try #require(model.page(id)?.blocks.first { $0.kind == .image }?.id)
         model.removeBlock(image, of: id)
         #expect(await model.flushAll().isEmpty)

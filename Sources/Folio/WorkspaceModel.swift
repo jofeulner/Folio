@@ -5,11 +5,11 @@ import Observation
 enum EditorField: Hashable {
     case title
     case block(UUID)
-    /// Aufbau einer Datenbank, etwa Spaltennamen und Filter.
+    /// Structure of a database, such as property names and filters.
     case database
 }
 
-/// Tastaturbefehle, die über den einzelnen Textblock hinausreichen.
+/// Keyboard commands that reach beyond the individual text block.
 enum EditorCommand: Equatable {
     case insertNewline(utf16Offset: Int)
     case deleteBackwardAtStart
@@ -23,32 +23,32 @@ enum EditorCommand: Equatable {
     case toggleChecked
     case toggleStyle(TextStyle, NSRange)
     case setLink(String, NSRange)
-    /// Vom Text zu ganzen Blöcken wechseln, mit dem Nachbarn darüber (-1) oder darunter (1).
+    /// Switch from the text to whole blocks, with the neighbor above (-1) or below (1).
     case extendSelection(by: Int)
     case selectAllBlocks
 }
 
-/// Markierter Text, zu dem die Formatleiste gehört.
+/// Selected text the format bar belongs to.
 struct TextSelection: Equatable {
     let pageID: UUID
     let blockID: UUID
     let range: NSRange
-    /// Lage im Textfeld des Blocks.
+    /// Position in the text view of the block.
     let rect: CGRect
 }
 
-/// Markierte Blöcke, alles zwischen zwei Enden samt Unterblöcken.
+/// Selected blocks, everything between two ends including children.
 struct BlockSelection: Equatable {
     var pageID: UUID
     var anchor: UUID
     var head: UUID
-    /// Unterscheidet eine neue Markierung von einer geänderten.
+    /// Distinguishes a new selection from a changed one.
     let serial: Int
 }
 
 struct CellEdit: Equatable {
     let pageID: UUID
-    /// nil steht für den Titel.
+    /// nil stands for the title.
     let propertyID: UUID?
     var text: String
 }
@@ -64,20 +64,20 @@ enum DraggedItem: Equatable {
     case page(UUID)
 }
 
-/// Schritte je Seite, damit ⌘Z auch Blockoperationen erfasst.
+/// Steps per page, so that undo also covers block operations.
 struct PageHistory {
     enum Change: Equatable {
         case typing(EditorField)
         case step
-        /// Nicht rückgängig zu machen, etwa Verschieben im Seitenbaum.
+        /// Cannot be undone, such as moving in the page tree.
         case untracked
     }
 
     struct Step {
         let page: Page
-        /// Seite, die beim Ändern offen war. Zellen einer Tabelle ändern Einträge, ohne sie zu öffnen.
+        /// Page that was open during the change. Cells of a table change entries without opening them.
         let owner: UUID?
-        /// Schritte derselben Gruppe gehören über mehrere Seiten zusammen.
+        /// Steps of the same group belong together across several pages.
         let group: UUID
         let date: Date
     }
@@ -116,7 +116,7 @@ struct PageHistory {
         return step.page
     }
 
-    /// Nach einem Konflikt lebt der Entwurf unter einer neuen ID weiter.
+    /// After a conflict the draft lives on under a new ID.
     mutating func reassign(from old: UUID, to new: UUID) {
         func moved(_ steps: [Step]) -> [Step] {
             steps.map { Step(page: $0.page, owner: $0.owner == old ? new : $0.owner, group: $0.group, date: $0.date) }
@@ -128,10 +128,10 @@ struct PageHistory {
 struct FocusRequest: Equatable {
     let pageID: UUID
     let field: EditorField
-    /// nil setzt den Cursor ans Ende.
+    /// nil puts the caret at the end.
     let utf16Offset: Int?
     let serial: Int
-    /// false, wenn der Fokus still zurückkehrt, während die Seite gerade rollt.
+    /// false when focus returns silently while the page is being scrolled.
     var scrolls = true
 }
 
@@ -165,7 +165,7 @@ final class WorkspaceModel {
     private struct PageState {
         var draft: Page
         var fingerprint: Fingerprint
-        /// Zählt Änderungen am Entwurf. Gespeichert ist er nur bei Gleichstand.
+        /// Counts changes to the draft. It is only saved when both are equal.
         var generation = 0
         var savedGeneration = 0
         var failure: String?
@@ -181,7 +181,7 @@ final class WorkspaceModel {
     private(set) var phase = Phase.welcome
     private(set) var workspaceName = ""
     private(set) var tree = PageTree()
-    /// Ausdrücklich gelöschte Seiten, zuletzt gelöschte zuerst.
+    /// Explicitly deleted pages, most recently deleted first.
     private(set) var trash: [Page] = []
     private var trashedIDs: Set<UUID> = []
     private(set) var problems: [PageProblem] = []
@@ -189,27 +189,27 @@ final class WorkspaceModel {
     private(set) var focusRequest: FocusRequest?
     private(set) var slashMenu: SlashMenu?
     var mentionMenu: MentionMenu?
-    /// Ziel zu den Seiten, die darauf verweisen.
+    /// Target to the pages that link to it.
     private(set) var linkSources: [UUID: Set<UUID>] = [:]
     private(set) var textSelection: TextSelection?
     var blockSelection: BlockSelection?
     var parkedCaret: ParkedCaret?
     @ObservationIgnored var selectionSerial = 0
-    /// Lage der Blockzeilen auf dem Bildschirm, für das Markieren mit der Maus.
+    /// Position of the block rows on screen, for selecting with the mouse.
     @ObservationIgnored let blockRows = BlockRowRegistry()
-    /// Kennung des Ordners. Bilder und Dateien gibt es nur in ihrem eigenen.
+    /// Identifier of the folder. Images and files only exist in their own.
     private(set) var workspaceID: UUID?
     var linkRequest: LinkRequest?
     var isSidebarVisible = true
     @ObservationIgnored var dragged: DraggedItem?
-    /// Gewählte Ansicht je Datenbank. Bewusst nicht in der Datei, sonst gäbe es beim Umschalten Konflikte.
+    /// Chosen view per database. Deliberately not in the file, otherwise switching would cause conflicts.
     var selectedViews: [UUID: UUID] = [:]
-    /// Aufgeschlagener Monat je Kalenderansicht. Ohne Eintrag gilt der heutige.
+    /// Displayed month per calendar view. Without an entry, the current one applies.
     var calendarMonths: [UUID: CalendarMonth] = [:]
-    /// Zelle, in der gerade getippt wird.
+    /// Cell that is currently being typed in.
     var cellEdit: CellEdit?
     @ObservationIgnored var stepGroup: UUID?
-    /// Der Workspace ist gerade nicht lesbar, etwa weil das Volume fehlt.
+    /// The workspace is currently unreadable, for example because the volume is missing.
     private(set) var workspaceWarning: String?
     var expandedPages: Set<UUID> = []
     var errorMessage: String?
@@ -217,7 +217,7 @@ final class WorkspaceModel {
 
     private var pages: [UUID: PageState] = [:] { didSet { cachedIndex = nil } }
     @ObservationIgnored private var cachedIndex: PageIndex?
-    /// Zuletzt angelegte Verknüpfung, für die Folio eine Gegenspalte anbietet.
+    /// Most recently created relation for which Folio offers a reverse property.
     var reverseOffer: ReverseOffer?
     private var conflicts: [ConflictNote] = []
     private var unresolvedVersions: Set<UUID> = []
@@ -230,7 +230,7 @@ final class WorkspaceModel {
     @ObservationIgnored private var delayedReload: Task<Void, Never>?
     @ObservationIgnored private var isReloading = false
     @ObservationIgnored private var needsReload = false
-    /// Steigt mit jedem eigenen Schreibvorgang und entwertet ältere Lesestände.
+    /// Increases with every write of our own and invalidates older reads.
     @ObservationIgnored private var writeCount = 0
     @ObservationIgnored private var focusSerial = 0
 
@@ -253,7 +253,7 @@ final class WorkspaceModel {
         await open(store: store, name: url.lastPathComponent, presenter: presenter)
     }
 
-    /// Ein Fehlschlag lässt den bisher geöffneten Workspace bestehen.
+    /// A failure leaves the previously opened workspace in place.
     func open(store newStore: any WorkspaceStore, name: String, presenter newPresenter: WorkspacePresenter? = nil) async {
         guard phase != .opening else { return }
         guard await flushAll().isEmpty else {
@@ -303,7 +303,7 @@ final class WorkspaceModel {
             do {
                 let snapshot = try await store.load()
                 if writeCount != before || !activeSaves.isEmpty {
-                    // Der Lesestand kann älter sein als eine eigene Speicherung.
+                    // The state that was read can be older than a save of our own.
                     for save in activeSaves.values { _ = await save.value }
                     needsReload = true
                 } else {
@@ -340,7 +340,7 @@ final class WorkspaceModel {
         }
     }
 
-    // MARK: Seiten
+    // MARK: Pages
 
     func page(_ id: UUID) -> Page? { pages[id]?.draft }
 
@@ -354,7 +354,7 @@ final class WorkspaceModel {
         clearSelection()
         selectedPageID = id
         refreshLinks(of: id)
-        // Mit Abbruch, falls Seiten einen Zyklus bilden.
+        // With a way out in case pages form a cycle.
         var visited: Set = [id]
         var parent = pages[id]?.draft.parentID
         while let current = parent, visited.insert(current).inserted {
@@ -399,10 +399,10 @@ final class WorkspaceModel {
     }
 
     var drafts: [Page] { pages.values.map(\.draft) }
-    /// Entwürfe und alle Stände, die Widerrufen und Wiederholen zurückholen können.
+    /// Drafts and all states that undo and redo can bring back.
     var pagesInMemory: [Page] { pages.values.flatMap { [$0.draft] + $0.history.pages } }
 
-    /// Grundlage für Verknüpfungen und Auswertungen, bis zur nächsten Änderung zwischengespeichert.
+    /// Basis for relations and rollups, cached until the next change.
     var pageIndex: PageIndex {
         let all = drafts
         if let cachedIndex { return cachedIndex }
@@ -411,7 +411,7 @@ final class WorkspaceModel {
         return index
     }
 
-    /// Setzt aktuelle Titel in die Verweise ein. Gilt nicht als Änderung, geschrieben wird erst mit der nächsten Bearbeitung.
+    /// Inserts current titles into the links. Does not count as a change; it is only written with the next edit.
     private func refreshLinks(of id: UUID) {
         guard let old = pages[id]?.draft else { return }
         var draft = old
@@ -427,7 +427,7 @@ final class WorkspaceModel {
         trash = all.filter { $0.trashedAt != nil }.sorted { ($0.trashedAt!, $0.id.uuidString) > ($1.trashedAt!, $1.id.uuidString) }
     }
 
-    /// Von der obersten Seite bis zur Elternseite.
+    /// From the topmost page down to the parent page.
     func ancestors(of id: UUID) -> [Page] {
         var result: [Page] = []
         var visited: Set = [id]
@@ -456,7 +456,7 @@ final class WorkspaceModel {
         return true
     }
 
-    /// Tauscht die Seite mit der vorherigen oder nächsten auf derselben Ebene.
+    /// Swaps the page with the previous or next one on the same level.
     func movePage(_ id: UUID, by step: Int) {
         guard let page = page(id) else { return }
         let siblings = drafts.filter { $0.parentID == page.parentID && !trashedIDs.contains($0.id) }.sorted(by: PageTree.precedes)
@@ -467,24 +467,24 @@ final class WorkspaceModel {
 
     // MARK: Import
 
-    /// Laufender Import. nil blendet den Dialog aus.
+    /// Import in progress. nil hides the dialog.
     var importPhase: ImportPhase?
-    /// Gesetzt, solange der Dialog zum Aufräumen offen ist.
+    /// Set while the cleanup dialog is open.
     var storagePhase: StoragePhase?
-    /// Dateien, die gerade in den Workspace kopiert werden.
+    /// Files that are currently being copied into the workspace.
     var filesBeingAdded = 0
-    /// Schreibgeschützte Kopie, die die Vorschau gerade zeigt.
+    /// Read-only copy that the preview is currently showing.
     var previewURL: URL?
     @ObservationIgnored let previewFolder = FileManager.default.temporaryDirectory.appending(path: "FolioPreview-\(UUID().uuidString)", directoryHint: .isDirectory)
     @ObservationIgnored var importTask: Task<Void, Never>?
 
-    /// Legt fertige Seiten samt Bildern und Dateien an. Bereits Angelegtes bleibt bei Abbruch oder Fehler stehen.
+    /// Creates finished pages including images and files. What has already been created remains after cancelling or an error.
     func writeImport(_ plan: ImportPlan, root: Page, progress: (Int) -> Void) async -> (count: Int, failure: ImportFailure?) {
         guard let store else { return (0, .error(L("Es ist kein Workspace geöffnet."))) }
         var written: [LoadedPage] = []
         var names: [String: String] = [:]
         var failure: ImportFailure?
-        // Alle Seiten auf einmal übernehmen, sonst entstünde der Seitenbaum für jede Seite neu.
+        // Adopt all pages at once, otherwise the page tree would be rebuilt for every page.
         defer {
             for loaded in written { pages[loaded.page.id] = PageState(loaded) }
             rebuildTree()
@@ -516,12 +516,12 @@ final class WorkspaceModel {
         return (max(written.count - 1, 0), failure)
     }
 
-    // MARK: Papierkorb
+    // MARK: Trash
 
     func isInTrash(_ id: UUID) -> Bool { trashedIDs.contains(id) }
 
     func moveToTrash(_ id: UUID) {
-        // Ganze Sekunden, weil die Datei keine Bruchteile speichert.
+        // Whole seconds, because the file does not store fractions.
         let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         mutate(id, .untracked) { $0.trashedAt = now }
     }
@@ -537,10 +537,10 @@ final class WorkspaceModel {
 
     func subpageCount(of id: UUID) -> Int { PageTree.subtreeIDs(of: id, in: drafts).count - 1 }
 
-    /// Löscht die Seite samt Unterseiten. Der Store legt vorher von jeder Datei eine lokale Sicherung an.
+    /// Deletes the page including subpages. The store makes a local backup of every file first.
     func deletePermanently(_ id: UUID) async {
         guard let store, isInTrash(id) else { return }
-        // Die Seite selbst zuletzt: Nach einem Fehler bleibt der Rest im Papierkorb auffindbar.
+        // The page itself last: after an error the rest can still be found in the trash.
         let ids = PageTree.subtreeIDs(of: id, in: drafts).subtracting([id]) + [id]
         do {
             for pageID in ids {
@@ -561,7 +561,7 @@ final class WorkspaceModel {
         rebuildTree()
     }
 
-    // MARK: Bilder
+    // MARK: Images
 
     func imageData(_ name: String) async throws -> Data {
         guard let store else { throw WorkspaceError.notOpened }
@@ -595,7 +595,7 @@ final class WorkspaceModel {
         setCover(PageCover(asset: name), of: id)
     }
 
-    // MARK: Bearbeiten
+    // MARK: Editing
 
     func updateTitle(_ title: String, of id: UUID) {
         mutate(id, .typing(.title)) { $0.title = title.replacingOccurrences(of: "\n", with: " ") }
@@ -612,9 +612,9 @@ final class WorkspaceModel {
         guard let old = block(blockID, of: id) else { return }
         change(blockID, of: id, .typing(.block(blockID))) { $0.content = content }
         let text = content.text
-        // In Zellen gibt es keine Blocktypen, also weder Kürzel noch Blockauswahl.
+        // Cells have no block types, so neither shortcuts nor the block menu.
         if page(id)?.index(of: blockID) == nil {
-            // Nur Verweise
+            // Links only
         } else if !isComposing, applyShortcut(from: old, to: content, of: id) {
             closeSlashMenu(for: blockID)
         } else if old.text.isEmpty, text == "/", old.kind != .code, !isComposing {
@@ -634,7 +634,7 @@ final class WorkspaceModel {
         }
     }
 
-    /// Wandelt Kürzel wie "# " beim Tippen um. Ein eigener Schritt, damit ⌘Z das Getippte zurückholt.
+    /// Converts shortcuts such as "# " while typing. A step of its own, so that undo brings back what was typed.
     private func applyShortcut(from old: Block, to content: RichText, of id: UUID) -> Bool {
         guard old.kind == .paragraph || old.kind == .bulleted, content.length == old.content.length + 1 else { return false }
         let text = content.text
@@ -652,7 +652,7 @@ final class WorkspaceModel {
         return true
     }
 
-    /// Setzt den Blocktyp und den Cursor. Hinter einer Trennlinie geht es in einem neuen Absatz weiter.
+    /// Sets the block type and the caret. After a divider, writing continues in a new paragraph.
     private func convert(_ blockID: UUID, to kind: BlockKind, of id: UUID, _ body: (inout Block) -> Void) {
         let next = Block()
         mutate(id) { page in
@@ -708,7 +708,7 @@ final class WorkspaceModel {
         return moved
     }
 
-    /// Plus neben einem Block: leeren Absatz bereitstellen und die Blockauswahl öffnen.
+    /// Plus button next to a block: provide an empty paragraph and open the block menu.
     func addBlock(after blockID: UUID, of id: UUID) {
         guard let current = block(blockID, of: id) else { return }
         var target = blockID
@@ -738,7 +738,7 @@ final class WorkspaceModel {
         }
     }
 
-    /// Legt eine Unterseite an und verlinkt sie an der Stelle des Blocks.
+    /// Creates a subpage and links it at the position of the block.
     func createSubpage(in blockID: UUID, of id: UUID, database: Database? = nil) async {
         guard let child = await addPage(parentID: id, configure: { $0.database = database }) else { return }
         change(blockID, of: id) {
@@ -759,10 +759,10 @@ final class WorkspaceModel {
         if mentionMenu?.blockID == blockID { mentionMenu = nil }
     }
 
-    // MARK: Formatierung
+    // MARK: Formatting
 
     func selectionChanged(_ selection: TextSelection?, in blockID: UUID) {
-        // Die Meldung eines verlassenen Blocks darf die neue Markierung nicht aufheben.
+        // The message from a block that lost focus must not clear the new selection.
         if selection == nil, textSelection?.blockID != blockID { return }
         if selection != textSelection { textSelection = selection }
     }
@@ -774,7 +774,7 @@ final class WorkspaceModel {
         }
     }
 
-    /// nil entfernt den Stil.
+    /// nil removes the style.
     func setStyle(_ style: TextStyle, value: String?, in range: NSRange, block blockID: UUID, of id: UUID) {
         guard range.length > 0 else { return }
         let bounds = range.lowerBound..<range.upperBound
@@ -806,12 +806,12 @@ final class WorkspaceModel {
         focus(.block(request.blockID), of: request.pageID, at: request.range.upperBound)
     }
 
-    // MARK: Rückgängig
+    // MARK: Undo
 
     func undo() { stepHistory(.undo) }
     func redo() { stepHistory(.redo) }
 
-    /// Nimmt den jüngsten Schritt, der auf der offenen Seite entstand. Dazu zählen Zellen und Verknüpfungen anderer Seiten.
+    /// Takes the most recent step made on the open page. That includes cells and relations of other pages.
     private func stepHistory(_ direction: PageHistory.Direction) {
         guard let selected = selectedPageID, let page = page(selected) else { return }
         let steps = pages.keys.compactMap { id in
@@ -831,7 +831,7 @@ final class WorkspaceModel {
                 $0.database = target.database
                 $0.values = target.values
             }
-            // Ältere Stände tragen noch frühere Titel.
+            // Older states still carry earlier titles.
             if id == selected { refreshLinks(of: id) }
             if id == selected, page.database == nil { focusChange(from: current, to: target) }
         }
@@ -847,28 +847,28 @@ final class WorkspaceModel {
             if let cell = table.cells.first(where: { old?[$0.id] != $0.content }) { focus(.block(cell.id), of: id) }
             return
         }
-        // Cursor hinter die geänderte Stelle.
+        // Caret after the changed position.
         let new = Array(changed.text.utf16), old = Array((known[changed.id]?.text ?? "").utf16)
         let suffix = zip(new.reversed(), old.reversed()).prefix { $0 == $1 }.count
         focus(.block(changed.id), of: id, at: new.count - suffix)
     }
 
-    // MARK: Tastatur
+    // MARK: Keyboard
 
     static func isEditable(_ block: Block) -> Bool { block.kind.hasText && (block.kind != .image || block.asset != nil) }
 
-    /// Erstes Textfeld nach unten, bei einer Tabelle ihre erste Zelle.
+    /// First text view going down; for a table, its first cell.
     static func firstField(in blocks: some Sequence<Block>) -> EditorField? {
         blocks.lazy.compactMap { block in block.table.map { .block($0.rows[0][0].id) } ?? (isEditable(block) ? .block(block.id) : nil) }.first
     }
 
-    /// Nächstes Textfeld nach oben, bei einer Tabelle die erste Zelle der letzten Zeile.
+    /// Next text view going up; for a table, the first cell of the last row.
     static func lastField(in blocks: some Collection<Block>) -> EditorField? {
         Array(blocks).reversed().lazy
             .compactMap { block in block.table.map { .block($0.rows[$0.rows.count - 1][0].id) } ?? (isEditable(block) ? .block(block.id) : nil) }.first
     }
 
-    /// Klick unter den Text: am Ende in einem leeren Absatz weiterschreiben.
+    /// Click below the text: continue writing in an empty paragraph at the end.
     func focusEnd(of id: UUID) {
         guard let page = page(id) else { return }
         if let last = page.visibleBlocks.last, last.kind == .paragraph, last.text.isEmpty {
@@ -879,7 +879,7 @@ final class WorkspaceModel {
         focus(.block(new.id), of: id)
     }
 
-    /// Liefert false, wenn das Textfeld die Taste selbst verarbeiten soll.
+    /// Returns false if the text view should handle the key itself.
     func handle(_ command: EditorCommand, in field: EditorField, of pageID: UUID) -> Bool {
         let id = target(for: pageID)
         guard let page = page(id) else { return false }
@@ -912,7 +912,7 @@ final class WorkspaceModel {
 
     private func handleInTitle(_ command: EditorCommand, page: Page) -> Bool {
         if page.database != nil { 
-            // Unter dem Titel folgt kein Text. Return soll trotzdem keinen Umbruch einfügen.
+            // No text follows below the title. Return should not insert a line break even so.
             if case .insertNewline = command { return true }
             return false
         }
@@ -984,7 +984,7 @@ final class WorkspaceModel {
         if focusRequest?.serial == serial { focusRequest = nil }
     }
 
-    /// Nach einem Konflikt kann eine Eingabe noch die ID des Originals tragen.
+    /// After a conflict, input can still carry the ID of the original.
     func target(for id: UUID) -> UUID {
         guard id != selectedPageID, let selectedPageID,
               conflicts.contains(where: { $0.originalID == id && $0.copyID == selectedPageID })
@@ -1011,7 +1011,7 @@ final class WorkspaceModel {
         scheduleSave(id)
     }
 
-    // MARK: Speichern
+    // MARK: Saving
 
     func status(of id: UUID) -> SaveStatus {
         guard let state = pages[id] else { return .saved }
@@ -1035,7 +1035,7 @@ final class WorkspaceModel {
         }
     }
 
-    /// Speichert, bis der neueste Entwurf auf der Platte liegt oder ein Versuch scheitert.
+    /// Saves until the latest draft is on disk or an attempt fails.
     @discardableResult
     func flush(_ pageID: UUID) async -> Bool {
         var id = pageID
@@ -1047,15 +1047,15 @@ final class WorkspaceModel {
         return true
     }
 
-    /// Liefert die Seiten, die sich nicht speichern ließen.
+    /// Returns the pages that could not be saved.
     func flushAll() async -> [UUID] {
         commitCell()
         for id in Set(pages.filter(\.value.isDirty).keys).union(activeSaves.keys) { await flush(id) }
         return pages.filter(\.value.isDirty).map(\.key)
     }
 
-    /// Genau ein Speichervorgang. Läuft für die Seite schon einer, wird auf ihn gewartet.
-    /// Liefert die ID, unter der der Entwurf danach liegt.
+    /// Exactly one save operation. If one is already running for the page, it is awaited.
+    /// Returns the ID under which the draft exists afterwards.
     @discardableResult
     func saveOnce(_ id: UUID) async -> UUID {
         if let active = activeSaves[id] { return await active.value }
@@ -1115,7 +1115,7 @@ final class WorkspaceModel {
         delayedSaves.removeValue(forKey: id)?.cancel()
         if moved.isDirty { scheduleSave(copyID) }
         rebuildTree()
-        // Ein unlesbares Original erscheint erst durch erneutes Einlesen unter den Problemdateien.
+        // An unreadable original only appears among the problem files after reading again.
         if current == nil { scheduleReload() }
     }
 

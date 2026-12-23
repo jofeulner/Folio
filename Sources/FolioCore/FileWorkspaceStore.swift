@@ -22,7 +22,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         self.now = now
     }
 
-    // MARK: Lesen
+    // MARK: Reading
 
     public func open() throws -> WorkspaceSnapshot {
         switch files.state(of: manifestURL) {
@@ -56,7 +56,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
                 snapshot.pages.append(loaded)
                 if files.hasUnresolvedConflicts(at: url) { snapshot.unresolvedConflicts.insert(loaded.page.id) }
             } catch {
-                // Zwischen Auflisten und Lesen gelöscht: kein Problem, sondern eine fehlende Seite.
+                // Deleted between listing and reading: not a problem, but a missing page.
                 if files.state(of: url) == .missing { continue }
                 snapshot.problems.append(PageProblem(fileName: name, reason: Self.reason(for: error)))
             }
@@ -91,11 +91,11 @@ public actor FileWorkspaceStore: WorkspaceStore {
         try files.coordinateReading(at: url) { try files.read($0) }
     }
 
-    // MARK: Schreiben
+    // MARK: Writing
 
     public func create(_ page: Page) throws -> LoadedPage {
         guard workspaceID != nil else { throw WorkspaceError.notOpened }
-        // Einen verschwundenen Ordner nicht neu anlegen: Er kann noch in iCloud liegen.
+        // Do not recreate a vanished folder: it may still be in iCloud.
         guard files.state(of: pagesURL) == .available else { throw WorkspaceError.pagesFolderMissing }
         let data = try PageCodec.encode(page)
         try files.coordinateWriting(at: pageURL(page.id)) { url in
@@ -112,7 +112,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         next.revision = UUID()
         let data = try PageCodec.encode(next)
 
-        // Vergleich und Ersetzen liegen in derselben Koordination.
+        // Comparing and replacing happen within the same coordination.
         let changed: ChangedFile? = try files.coordinateWriting(at: pageURL(page.id)) { url in
             switch files.state(of: url) {
             case .missing: return ChangedFile(data: nil)
@@ -151,7 +151,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         }
     }
 
-    // MARK: Bilder und Dateien
+    // MARK: Images and files
 
     var assetsURL: URL { root.appending(path: "Assets", directoryHint: .isDirectory) }
 
@@ -189,7 +189,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         }
     }
 
-    /// Außerhalb des Actors, damit eine große Datei das Speichern von Seiten nicht aufhält.
+    /// Outside the actor, so that a large file does not hold up saving pages.
     private func copy(from source: URL, to destination: URL) async throws {
         let files = files
         try await Task.detached {
@@ -215,7 +215,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
         let directory = backupRoot.appending(path: "\(workspaceID.uuidString)/\(pageID.uuidString)")
         try files.createDirectory(directory)
         let url = directory.appending(path: "\(timestamp())-\(Fingerprint(data).value.prefix(8)).json")
-        // Gleicher Name bedeutet gleicher Zeitpunkt und gleicher Inhalt.
+        // The same name means the same time and the same content.
         if files.state(of: url) == .missing { try files.createFile(data, at: url) }
     }
 
@@ -233,7 +233,7 @@ public actor FileWorkspaceStore: WorkspaceStore {
 
     private func timestamp() -> String { Self.timestamp(now()) }
 
-    /// Alphabetische Reihenfolge ist zugleich die zeitliche.
+    /// Alphabetical order is also chronological order.
     static func timestamp(_ date: Date) -> String {
         date.formatted(.verbatim(
             "\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)\(secondFraction: .fractional(3))",

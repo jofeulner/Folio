@@ -2,12 +2,12 @@ import Foundation
 
 public enum ImportError: Error, Equatable, Sendable {
     case unreadableArchive
-    /// Das Archiv will außerhalb seines Ordners schreiben.
+    /// The archive wants to write outside its folder.
     case unsafeArchive
     case archiveTooLarge
 }
 
-/// Entpackt ZIP-Dateien mit den Werkzeugen von macOS, nach einer Prüfung des Inhaltsverzeichnisses.
+/// Unpacks ZIP files with the tools of macOS, after checking the table of contents.
 enum ArchiveExtractor {
     static let sizeLimit = 10_000_000_000
 
@@ -16,7 +16,7 @@ enum ArchiveExtractor {
         for name in names.split(separator: "\n") where name.hasPrefix("/") || name.split(whereSeparator: { "/\\".contains($0) }).contains("..") {
             throw ImportError.unsafeArchive
         }
-        // Ein Verweis im Archiv könnte spätere Dateien nach außen lenken.
+        // A link in the archive could redirect later files to the outside.
         let list = try run("/usr/bin/unzip", ["-Z", "-s", archive.path])
         if list.split(separator: "\n").contains(where: { $0.hasPrefix("l") }) { throw ImportError.unsafeArchive }
         guard let total = try run("/usr/bin/unzip", ["-Z", "-t", archive.path]).firstMatch(of: /([0-9]+) bytes uncompressed/)

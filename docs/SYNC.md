@@ -1,11 +1,11 @@
 # iCloud Drive
-Nutzer wählen im Finder einen eigenen Workspace-Ordner in iCloud Drive. Der Prototyp benötigt weder eigenen Server noch CloudKit-Container. Folio schreibt Dateien, das Betriebssystem überträgt sie. Offline können nur lokal verfügbare Inhalte geöffnet werden.
+Users choose a workspace folder of their own in iCloud Drive in the Finder. The prototype needs neither its own server nor a CloudKit container. Folio writes files, the operating system transfers them. Offline, only locally available content can be opened.
 
-## Schreibablauf
-1. Beim Laden Revision und Fingerabdruck der Originalbytes merken. Vor dem Überschreiben unter NSFileCoordinator die aktuelle Datei erneut lesen und vergleichen. Neue Dateien nur an freien Pfaden anlegen.
-2. Bei Übereinstimmung eine lokale Vorgängerversion außerhalb des synchronisierten Ordners sichern und die neue Datei atomar ersetzen. Fehler erhalten den Entwurf und den letzten gültigen Stand.
-3. Bei Abweichung oder externer Löschung Original nicht überschreiben. Lokalen Entwurf als separate Seite mit neuer ID und Zusatz „Konfliktkopie“ sichern. Beide Fassungen zeigen. Bei Schreibfehler lokale Rettungskopie anbieten.
-4. Externe Änderungen über NSFilePresenter beobachten und beim Aktivieren neu einlesen. Nur saubere Seiten automatisch aktualisieren. Eigene Schreibereignisse über Revision erkennen. Ungelöste NSFileVersion-Konflikte sichtbar machen und alle Versionen vor einer Auflösung bewahren.
-5. Nicht geladene iCloud-Dateien als ausstehend anzeigen, bei Bedarf Download anfordern. Fehlende Verfügbarkeit niemals als leeren Workspace interpretieren.
+## Write sequence
+1. When loading, remember the revision and the fingerprint of the original bytes. Before overwriting, read the current file again under NSFileCoordinator and compare. Create new files only at free paths.
+2. If they match, back up a local previous version outside the synced folder and replace the new file atomically. Errors preserve the draft and the last valid state.
+3. If they differ, or the file was deleted externally, do not overwrite the original. Save the local draft as a separate page with a new ID and the suffix "Konfliktkopie". Show both versions. Offer a local rescue copy if writing fails.
+4. Observe external changes through NSFilePresenter and read again on activation. Update only clean pages automatically. Recognize our own write events by revision. Make unresolved NSFileVersion conflicts visible and preserve all versions before resolving them.
+5. Show iCloud files that are not downloaded as pending and request the download if needed. Never interpret missing availability as an empty workspace.
 
-Ein Versionsvergleich erkennt keine noch unbekannten Änderungen auf einem offline arbeitenden zweiten Mac. Deshalb reale Mehrgerätetests durchführen. Lokale Sicherungen sind kein vollständiges Backup.
+Comparing versions does not detect changes on a second Mac working offline that are not known yet. Therefore run real multi-device tests. Local backups are not a complete backup.

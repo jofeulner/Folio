@@ -44,7 +44,7 @@ final class DatabaseModelTests {
         let number = try #require(model.page(id)?.database?.properties.last)
         model.beginEdit(entry, property: number.id)
         model.cellEdit?.text = "1,5"
-        // Sichern übernimmt auch die Zelle, in der noch getippt wird.
+        // Saving also commits the cell that is still being typed in.
         #expect(model.hasUnsavedChanges)
         #expect(await model.flushAll().isEmpty)
 
@@ -143,7 +143,7 @@ final class DatabaseModelTests {
         let (id, _) = try await newDatabase(model)
         let day = try #require(CalendarDay("2026-12-21")), other = try #require(CalendarDay("2027-01-04"))
         model.addView(.calendar, to: id)
-        // Ohne Datumsspalte geschieht nichts.
+        // Without a date property nothing happens.
         await model.createEntry(on: day, in: id)
         #expect(model.entries(of: id).isEmpty)
         model.addProperty(.date, to: id)
@@ -153,7 +153,7 @@ final class DatabaseModelTests {
         let entry = try #require(model.entries(of: id).first?.id)
         #expect(model.page(entry)?.values[date] == .date(day) && model.cellEdit?.pageID == entry && model.selectedPageID == id)
         model.cellEdit?.text = "Termin"
-        // Ein Klick auf einen anderen Tag beendet nur die Eingabe.
+        // A click on another day only ends the input.
         await model.createEntry(on: other, in: id)
         #expect(model.entries(of: id).map(\.title) == ["Termin"] && model.cellEdit == nil)
 
@@ -238,9 +238,9 @@ final class DatabaseModelTests {
         #expect(try String(contentsOf: single, encoding: .utf8).contains("- **Status:** Erledigt"))
     }
 
-    // MARK: Verknüpfungen
+    // MARK: Relations
 
-    /// Aufgaben mit Verknüpfung zu Projekten, samt Gegenspalte.
+    /// Tasks with a relation to projects, including the reverse property.
     private func linked(_ model: WorkspaceModel) async throws -> (tasks: UUID, projects: UUID, relation: DatabaseProperty, reverse: DatabaseProperty) {
         let projects = try await newDatabase(model).id
         model.updateTitle("Projekte", of: projects)

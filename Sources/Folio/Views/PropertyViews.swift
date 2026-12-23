@@ -2,7 +2,7 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Farbiges Schild einer Auswahl.
+/// Colored tag of a select value.
 struct OptionChip: View {
     let option: SelectOption
 
@@ -17,7 +17,7 @@ struct OptionChip: View {
     }
 }
 
-/// Wert zum Ansehen, etwa auf Karten.
+/// Read-only value, for example on cards.
 struct PropertyValueLabel: View {
     @Environment(WorkspaceModel.self) private var model
     let database: Database
@@ -43,7 +43,7 @@ struct PropertyValueLabel: View {
     }
 }
 
-/// Verknüpfter Eintrag mit Symbol und Titel.
+/// Linked entry with icon and title.
 struct EntryChip: View {
     @Environment(WorkspaceModel.self) private var model
     let entryID: UUID
@@ -75,7 +75,7 @@ struct CheckboxMark: View {
     }
 }
 
-/// Textfeld einer Zelle. Der Entwurf liegt im Modell, damit er Seitenwechsel und Beenden übersteht.
+/// Text field of a cell. The draft lives in the model so that it survives switching pages and quitting.
 struct CellTextField: View {
     @Environment(WorkspaceModel.self) private var model
     let entryID: UUID
@@ -98,13 +98,13 @@ struct CellTextField: View {
     }
 }
 
-/// Bearbeitbarer Wert, in der Tabelle und über dem Text eines Eintrags.
+/// Editable value, in the table and above the text of an entry.
 struct PropertyCell: View {
     @Environment(WorkspaceModel.self) private var model
     let database: Database
     let property: DatabaseProperty
     let entry: Page
-    /// Text für leere Werte, in der Tabelle leer.
+    /// Text for empty values, blank in the table.
     var placeholder = ""
     @State private var isPresented = false
 
@@ -135,7 +135,7 @@ struct PropertyCell: View {
                 .popover(isPresented: $isPresented, arrowEdge: .bottom) { datePicker }
         case .relation, .reverse:
             HStack(spacing: 4) {
-                // Auf der Eintragsseite öffnet ein Klick auf das Schild den Eintrag.
+                // On the entry page, clicking the tag opens the entry.
                 if !placeholder.isEmpty, case .relation(let ids) = database.value(of: property, in: entry, index: model.pageIndex) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 4) {
@@ -186,7 +186,7 @@ struct PropertyCell: View {
                     PropertyValueLabel(database: database, property: property, entry: entry).lineLimit(1)
                 }
             }
-            // Ohne minWidth wüchse die Zelle mit vielen Schildern über ihre Spalte hinaus.
+            // Without minWidth a cell with many tags would grow beyond its column.
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .clipped()
             .contentShape(.rect)
@@ -224,7 +224,7 @@ struct PropertyCell: View {
     }
 }
 
-/// Auswahl suchen, anlegen, umbenennen und färben.
+/// Search, create, rename and color select options.
 private struct OptionPicker: View {
     @Environment(WorkspaceModel.self) private var model
     let property: DatabaseProperty
@@ -323,7 +323,7 @@ private struct OptionPicker: View {
     }
 }
 
-/// Einträge der verknüpften Datenbank suchen und an- oder abwählen.
+/// Search entries of the linked database and link or unlink them.
 private struct EntryPicker: View {
     @Environment(WorkspaceModel.self) private var model
     let database: Database
@@ -372,7 +372,7 @@ private struct EntryPicker: View {
     }
 }
 
-/// Eigenschaften über dem Text eines Eintrags.
+/// Properties above the text of an entry.
 struct EntryProperties: View {
     @Environment(WorkspaceModel.self) private var model
     let entry: Page
@@ -428,7 +428,7 @@ struct AddPropertyMenu<Label: View>: View {
     }
 }
 
-/// Spaltenkopf: Name, Typ, Reihenfolge und, in einer Tabelle, Sortierung und Sichtbarkeit.
+/// Column header: name, type, order and, in a table, sorting and visibility.
 struct PropertyMenuButton: View {
     @Environment(WorkspaceModel.self) private var model
     let property: DatabaseProperty

@@ -8,9 +8,9 @@ struct ReverseOffer: Equatable {
 }
 
 extension WorkspaceModel {
-    // MARK: Lesen
+    // MARK: Reading
 
-    /// Die Datenbankseite, zu der ein Eintrag gehört.
+    /// The database page an entry belongs to.
     func databasePage(of entry: Page) -> Page? {
         entry.parentID.flatMap(page).flatMap { $0.database == nil ? nil : $0 }
     }
@@ -27,9 +27,9 @@ extension WorkspaceModel {
         return database.rows(entries(of: id), in: view, index: pageIndex)
     }
 
-    // MARK: Anlegen
+    // MARK: Creating
 
-    /// Sofort benutzbar: eine Status-Spalte, dazu Tabelle und Board.
+    /// Usable right away: a status property plus table and board.
     static func starterDatabase() -> Database {
         let status = DatabaseProperty(name: L("Status"), kind: .select, options: [
             SelectOption(name: L("Offen"), color: .red), SelectOption(name: L("In Arbeit"), color: .yellow),
@@ -46,7 +46,7 @@ extension WorkspaceModel {
         focusTitle(of: id)
     }
 
-    /// Übernimmt die Werte der aktiven Filter, damit der Eintrag sichtbar bleibt. Gelingt das nicht, wird er geöffnet.
+    /// Adopts the values of the active filters so that the entry stays visible. If that fails, it is opened.
     func createEntry(in id: UUID, values: [UUID: PropertyValue] = [:], opensEntry: Bool = false) async {
         guard let database = page(id)?.database, let view = currentView(of: id) else { return }
         commitCell()
@@ -61,7 +61,7 @@ extension WorkspaceModel {
         }
     }
 
-    // MARK: Zellen
+    // MARK: Cells
 
     func setValue(_ value: PropertyValue?, of property: UUID, in entry: UUID) {
         mutate(entry) { $0.values[property] = value }
@@ -80,7 +80,7 @@ extension WorkspaceModel {
 
     func cancelCell() { cellEdit = nil }
 
-    /// Übernimmt den getippten Text. Auch Seitenwechsel, Sichern und Beenden rufen dies auf.
+    /// Commits the typed text. Switching pages, saving and quitting call this as well.
     func commitCell() {
         guard let edit = cellEdit else { return }
         cellEdit = nil
@@ -105,7 +105,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Wählt eine Auswahl an oder ab.
+    /// Selects or deselects an option.
     func toggleOption(_ option: UUID, of property: DatabaseProperty, in entry: UUID) {
         guard let page = page(entry), let database = databasePage(of: page)?.database else { return }
         let current = database.value(of: property, in: page)
@@ -118,7 +118,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Legt eine Auswahl an und setzt sie im Eintrag, als ein Schritt.
+    /// Creates an option and sets it in the entry, as one step.
     func addOption(named name: String, to property: UUID, in entry: UUID) {
         guard let page = page(entry), let databaseID = databasePage(of: page)?.id else { return }
         var option: UUID?
@@ -134,7 +134,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Karte im Board ablegen: Wert setzen und, ohne Sortierung, vor der Zielkarte einreihen.
+    /// Drop a card on the board: set the value and, without sorting, place it before the target card.
     func moveCard(_ entry: UUID, to option: UUID?, before target: UUID? = nil, in id: UUID) {
         guard let database = page(id)?.database, let view = currentView(of: id), let property = database.groupProperty(of: view),
               page(entry)?.parentID == id else { return }
@@ -142,7 +142,7 @@ extension WorkspaceModel {
         if view.sort == nil, let target, target != entry { movePage(entry, .before(target)) }
     }
 
-    /// Setzt oder entfernt das Datum eines Eintrags im Kalender.
+    /// Sets or removes the date of an entry in the calendar.
     func moveToDay(_ entry: UUID, _ day: CalendarDay?, in id: UUID) {
         guard let database = page(id)?.database, let view = currentView(of: id), let property = database.dateProperty(of: view),
               page(entry)?.parentID == id else { return }
@@ -150,16 +150,16 @@ extension WorkspaceModel {
         setValue(day.map(PropertyValue.date), of: property.id, in: entry)
     }
 
-    /// Klick auf einen freien Tag. Wird gerade ein Titel getippt, beendet der Klick nur die Eingabe.
+    /// Click on an empty day. If a title is being typed, the click only ends the input.
     func createEntry(on day: CalendarDay, in id: UUID) async {
         if cellEdit != nil { return commitCell() }
         guard let database = page(id)?.database, let view = currentView(of: id), let property = database.dateProperty(of: view) else { return }
         await createEntry(in: id, values: [property.id: .date(day)])
     }
 
-    // MARK: Aufbau
+    // MARK: Structure
 
-    /// Fasst Änderungen an mehreren Seiten zu einem Schritt für ⌘Z zusammen.
+    /// Combines changes to several pages into one undo step.
     private func grouped(_ body: () -> Void) {
         let outer = stepGroup
         stepGroup = outer ?? UUID()
@@ -196,7 +196,7 @@ extension WorkspaceModel {
         append(DatabaseProperty(name: kind.label, kind: kind, options: hasOptions ? [] : nil), to: id)
     }
 
-    /// Hängt die Spalte an, bei Bedarf mit einer Nummer im Namen.
+    /// Appends the property, with a number in its name if needed.
     private func append(_ property: DatabaseProperty, to id: UUID) {
         commitCell()
         changeDatabase(id) { database in
@@ -210,7 +210,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Entfernt mit einer Verknüpfung auch ihre Gegenspalte, die sonst leer stehen bliebe.
+    /// Removing a relation also removes its reverse property, which would otherwise stay empty.
     func removeProperty(_ property: UUID, from id: UUID) {
         commitCell()
         let reverse = reverseColumn(of: property, in: id)
@@ -220,9 +220,9 @@ extension WorkspaceModel {
         }
     }
 
-    // MARK: Verknüpfungen
+    // MARK: Relations
 
-    /// Datenbanken außerhalb des Papierkorbs, nach Titel.
+    /// Databases outside the trash, by title.
     var databases: [Page] {
         drafts.filter { $0.database != nil && !isInTrash($0.id) }.sorted {
             let order = $0.title.localizedStandardCompare($1.title)
@@ -246,7 +246,7 @@ extension WorkspaceModel {
         return (target, reverse.id)
     }
 
-    /// Zeigt die Verknüpfung auch in der Zieldatenbank an. Dort wird nur die Spalte gespeichert, keine Werte.
+    /// Shows the relation in the target database as well. Only the property is stored there, no values.
     func addReverse(_ offer: ReverseOffer) {
         guard let source = page(offer.databaseID), reverseColumn(of: offer.relationID, in: offer.databaseID) == nil else { return }
         append(DatabaseProperty(
@@ -261,17 +261,17 @@ extension WorkspaceModel {
         ), to: id)
     }
 
-    /// Verknüpft oder trennt. Bei einer Gegenspalte ändert das den anderen Eintrag, denn nur dort steht der Wert.
+    /// Links or unlinks. For a reverse property this changes the other entry, because only that one stores the value.
     func toggleLink(_ target: UUID, of property: DatabaseProperty, in entry: UUID) {
         let (owner, column, linked) = property.kind == .reverse ? (target, property.relationID, entry) : (entry, property.id, target)
         guard let column, let page = page(owner) else { return }
-        // Auch gerade nicht geladene Verknüpfungen bleiben in der Liste.
+        // Relations that are currently not loaded stay in the list as well.
         var ids: [UUID] = if case .relation(let ids) = page.values[column] { ids } else { [] }
         if ids.contains(linked) { ids.removeAll { $0 == linked } } else { ids.append(linked) }
         setValue(ids.isEmpty ? nil : .relation(ids), of: column, in: owner)
     }
 
-    /// Zahl der Einträge, deren Wert nach dem Typwechsel nicht mehr angezeigt würde.
+    /// Number of entries whose value would no longer be shown after changing the type.
     func unconvertibleCount(_ property: UUID, to kind: PropertyKind, in id: UUID) -> Int {
         page(id)?.database?.converting(property, to: kind, entries: entries(of: id)).unconvertible ?? 0
     }

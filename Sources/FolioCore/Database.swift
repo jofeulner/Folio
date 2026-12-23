@@ -2,19 +2,19 @@ import Foundation
 
 public enum PropertyKind: String, Codable, Sendable, CaseIterable {
     case text, number, select, multiSelect, date, checkbox, url
-    /// Einträge einer Datenbank, gespeichert im verknüpfenden Eintrag.
+    /// Entries of a database, stored in the linking entry.
     case relation
-    /// Berechnet: Einträge, die über eine Verknüpfung hierher zeigen.
+    /// Computed: entries that point here through a relation.
     case reverse
-    /// Berechnet: Zahl über die Einträge einer Verknüpfung.
+    /// Computed: number over the entries of a relation.
     case rollup
 
-    /// Typen, die sich ineinander umwandeln lassen.
+    /// Types that can be converted into each other.
     public static let basic: [PropertyKind] = [.text, .number, .select, .multiSelect, .date, .checkbox, .url]
     public var isBasic: Bool { Self.basic.contains(self) }
 }
 
-/// Kalendertag ohne Uhrzeit und Zeitzone, damit er auf jedem Mac derselbe bleibt.
+/// Calendar day without time and time zone, so that it stays the same on every Mac.
 public struct CalendarDay: Hashable, Comparable, Sendable {
     public let year: Int, month: Int, day: Int
 
@@ -24,7 +24,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
         (self.year, self.month, self.day) = (year, month, day)
     }
 
-    /// Liest 2026-12-21 und 21.12.2026.
+    /// Reads 2026-12-21 and 21.12.2026.
     public init?(_ text: String) {
         let iso = text.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
         let german = text.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
@@ -44,7 +44,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
         (year, month, day) = (parts.year!, parts.month!, parts.day!)
     }
 
-    /// Mittag, damit eine Zeitumstellung den Tag nicht verschiebt.
+    /// Noon, so that a daylight saving change does not shift the day.
     public func date(timeZone: TimeZone = .current) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -57,7 +57,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
     }
 }
 
-/// Monat des gregorianischen Kalenders, passend zu CalendarDay.
+/// Month of the Gregorian calendar, matching CalendarDay.
 public struct CalendarMonth: Hashable, Sendable {
     public let year: Int, month: Int
 
@@ -65,7 +65,7 @@ public struct CalendarMonth: Hashable, Sendable {
 
     private init(index: Int) { (year, month) = (index / 12, index % 12 + 1) }
 
-    /// Bleibt innerhalb der Jahre 1 bis 9999, die ein Datum haben kann.
+    /// Stays within the years 1 to 9999 that a date can have.
     public func adding(_ months: Int) -> CalendarMonth {
         CalendarMonth(index: min(max(year * 12 + month - 1 + months, 12), 9999 * 12 + 11))
     }
@@ -73,8 +73,8 @@ public struct CalendarMonth: Hashable, Sendable {
     public func contains(_ day: CalendarDay) -> Bool { day.year == year && day.month == month }
     public var firstDay: CalendarDay { CalendarDay(year: year, month: month, day: 1)! }
 
-    /// Volle Wochen mit den Randtagen der Nachbarmonate. firstWeekday wie bei Calendar, 1 ist Sonntag.
-    /// nil steht für Tage außerhalb der gültigen Jahre.
+    /// Full weeks with the adjacent days of the neighboring months. firstWeekday as in Calendar, 1 is Sunday.
+    /// nil stands for days outside the valid years.
     public func weeks(firstWeekday: Int) -> [[CalendarDay?]] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
@@ -92,7 +92,7 @@ public struct CalendarMonth: Hashable, Sendable {
     }
 }
 
-/// Wert einer Eigenschaft. In der Datei ein Objekt mit genau einem Feld, etwa {"number": 3}.
+/// Value of a property. In the file an object with exactly one field, such as {"number": 3}.
 public enum PropertyValue: Hashable, Codable, Sendable {
     case text(String)
     case number(Double)
@@ -158,7 +158,7 @@ public enum PropertyValue: Hashable, Codable, Sendable {
         }
     }
 
-    /// Versteht Komma und Punkt, das hintere Zeichen gilt als Dezimaltrenner.
+    /// Understands comma and period; the last one counts as the decimal separator.
     public static func parseNumber(_ text: String) -> Double? {
         var text = text.filter { !$0.isWhitespace }
         if let comma = text.lastIndex(of: ","), let point = text.lastIndex(of: ".") {
@@ -185,13 +185,13 @@ public struct DatabaseProperty: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
     public var name: String
     public var kind: PropertyKind
-    /// Nur bei Auswahl und Mehrfachauswahl.
+    /// Only for select and multi-select.
     public var options: [SelectOption]?
-    /// Verknüpfung: Zieldatenbank. Gegenspalte: Datenbank mit der Verknüpfung.
+    /// Relation: target database. Reverse property: database containing the relation.
     public var databaseID: UUID?
-    /// Gegenspalte: Verknüpfung in der anderen Datenbank. Auswertung: Spalte dieser Datenbank, über die gerechnet wird.
+    /// Reverse property: relation in the other database. Rollup: property of this database to calculate over.
     public var relationID: UUID?
-    /// Auswertung: Zahlenspalte der verknüpften Datenbank.
+    /// Rollup: number property of the linked database.
     public var columnID: UUID?
     public var function: RollupFunction?
 
@@ -211,7 +211,7 @@ public struct DatabaseProperty: Identifiable, Hashable, Codable, Sendable {
 
     public func option(_ id: UUID) -> SelectOption? { options?.first { $0.id == id } }
 
-    /// Liefert die vorhandene Auswahl mit diesem Namen oder legt sie an.
+    /// Returns the existing option with this name or creates it.
     public mutating func optionID(named name: String) -> UUID {
         if let known = options?.first(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) { return known.id }
         let count = options?.count ?? 0
@@ -222,7 +222,7 @@ public struct DatabaseProperty: Identifiable, Hashable, Codable, Sendable {
 }
 
 public struct ViewSort: Hashable, Codable, Sendable {
-    /// nil sortiert nach dem Titel.
+    /// nil sorts by title.
     public var propertyID: UUID?
     public var ascending: Bool
 
@@ -254,10 +254,10 @@ public enum FilterCondition: String, Codable, Sendable, CaseIterable {
 
 public struct ViewFilter: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
-    /// nil filtert nach dem Titel.
+    /// nil filters by title.
     public var propertyID: UUID?
     public var condition: FilterCondition
-    /// Bei Auswahl und Mehrfachauswahl immer eine einzelne Auswahl, bei Verknüpfungen als `select` ein Eintrag.
+    /// For select and multi-select always a single option, for relations an entry as `select`.
     public var value: PropertyValue?
 
     public init(id: UUID = UUID(), propertyID: UUID?, condition: FilterCondition, value: PropertyValue? = nil) {
@@ -277,10 +277,10 @@ public struct SavedView: Identifiable, Hashable, Codable, Sendable {
     public var name: String
     public var layout: Layout
     public var hidden: [UUID]?
-    /// Spaltenbreiten nach Eigenschafts-ID, für den Titel unter "title".
+    /// Column widths by property ID, for the title under "title".
     public var widths: [String: Double]?
     public var groupBy: UUID?
-    /// Datumsspalte des Kalenders.
+    /// Date property of the calendar.
     public var dateBy: UUID?
     public var sort: ViewSort?
     public var filters: [ViewFilter]?
@@ -295,7 +295,7 @@ public struct SavedView: Identifiable, Hashable, Codable, Sendable {
 
 public struct Database: Hashable, Codable, Sendable {
     public var properties: [DatabaseProperty]
-    /// Mindestens eine.
+    /// At least one.
     public var views: [SavedView]
 
     public init(properties: [DatabaseProperty], views: [SavedView]) {
@@ -305,8 +305,8 @@ public struct Database: Hashable, Codable, Sendable {
 
     public func property(_ id: UUID) -> DatabaseProperty? { properties.first { $0.id == id } }
 
-    /// Wert, sofern er zum heutigen Typ passt. Andere Werte bleiben unverändert in der Datei.
-    /// Gegenspalten erscheinen als Verknüpfung, Auswertungen als Zahl.
+    /// Value if it matches the current type. Other values stay unchanged in the file.
+    /// Reverse properties appear as a relation, rollups as a number.
     public func value(of property: DatabaseProperty, in page: Page, index: PageIndex = .empty) -> PropertyValue? {
         switch property.kind {
         case .relation, .reverse:
@@ -326,7 +326,7 @@ public struct Database: Hashable, Codable, Sendable {
         }
     }
 
-    /// Lesbarer Text eines Werts. Haken erscheinen als ✓.
+    /// Readable text of a value. Checked boxes appear as ✓.
     public func text(
         of property: DatabaseProperty, in page: Page, index: PageIndex = .empty, locale: Locale = .current
     ) -> String {
@@ -346,7 +346,7 @@ public struct Database: Hashable, Codable, Sendable {
         number.formatted(.number.grouping(.never).precision(.fractionLength(0...10)).locale(locale))
     }
 
-    // MARK: Einträge einer Ansicht
+    // MARK: Entries of a view
 
     public func rows(_ entries: [Page], in view: SavedView, index: PageIndex = .empty) -> [Page] {
         let filters = view.filters ?? []
@@ -355,7 +355,7 @@ public struct Database: Hashable, Codable, Sendable {
         if let id = sort.propertyID {
             guard let property = property(id) else { return visible }
             let keyed = visible.enumerated().map { (offset: $0.offset, page: $0.element, key: sortKey(property, $0.element, index)) }
-            // Leere Werte stehen in beiden Richtungen am Ende.
+            // Empty values come last in both directions.
             return keyed.sorted { left, right in
                 switch (left.key, right.key) {
                 case (nil, nil): return left.offset < right.offset
@@ -388,7 +388,7 @@ public struct Database: Hashable, Codable, Sendable {
         }
     }
 
-    /// Auswahlwerte sortieren in der Reihenfolge ihrer Liste.
+    /// Select values sort in the order of their list.
     private func sortKey(_ property: DatabaseProperty, _ page: Page, _ index: PageIndex) -> SortKey? {
         if property.kind == .checkbox { return .number(value(of: property, in: page) == .checkbox(true) ? 1 : 0) }
         func rank(_ id: UUID) -> Double { Double(property.options?.firstIndex { $0.id == id } ?? 0) }
@@ -404,7 +404,7 @@ public struct Database: Hashable, Codable, Sendable {
         }
     }
 
-    /// Unvollständige Bedingungen und solche ohne Spalte blenden nichts aus.
+    /// Incomplete conditions and those without a property hide nothing.
     public func matches(_ page: Page, _ filter: ViewFilter, index: PageIndex = .empty) -> Bool {
         let value: PropertyValue?
         if let id = filter.propertyID {
@@ -448,7 +448,7 @@ public struct Database: Hashable, Codable, Sendable {
         }
     }
 
-    /// Werte, mit denen ein neuer Eintrag in der gefilterten Ansicht sichtbar bleibt.
+    /// Values with which a new entry stays visible in the filtered view.
     public func defaults(for view: SavedView) -> [UUID: PropertyValue] {
         var result: [UUID: PropertyValue] = [:]
         for filter in view.filters ?? [] {
@@ -464,7 +464,7 @@ public struct Database: Hashable, Codable, Sendable {
         return result
     }
 
-    /// Spalten des Boards. Die erste sammelt Einträge ohne Wert.
+    /// Columns of the board. The first one collects entries without a value.
     public func groups(_ rows: [Page], by property: DatabaseProperty) -> [(option: SelectOption?, entries: [Page])] {
         let grouped = Dictionary(grouping: rows) { page -> UUID? in
             if case .select(let id) = value(of: property, in: page) { return id }
@@ -477,12 +477,12 @@ public struct Database: Hashable, Codable, Sendable {
         view.groupBy.flatMap(property).flatMap { $0.kind == .select ? $0 : nil } ?? properties.first { $0.kind == .select }
     }
 
-    /// Ohne eigene Wahl gilt die erste Datumsspalte.
+    /// Without an explicit choice the first date property applies.
     public func dateProperty(of view: SavedView) -> DatabaseProperty? {
         view.dateBy.flatMap(property).flatMap { $0.kind == .date ? $0 : nil } ?? properties.first { $0.kind == .date }
     }
 
-    /// Einträge des Kalenders nach Tag. Die Reihenfolge der Ansicht bleibt erhalten.
+    /// Entries of the calendar by day. The order of the view is preserved.
     public func days(_ rows: [Page], by property: DatabaseProperty) -> (dated: [CalendarDay: [Page]], undated: [Page]) {
         var dated: [CalendarDay: [Page]] = [:], undated: [Page] = []
         for page in rows {
@@ -491,9 +491,9 @@ public struct Database: Hashable, Codable, Sendable {
         return (dated, undated)
     }
 
-    // MARK: Aufbau ändern
+    // MARK: Changing the structure
 
-    /// Entfernt nur die Spalte. Die Werte bleiben in den Einträgen.
+    /// Removes only the property. The values stay in the entries.
     public mutating func removeProperty(_ id: UUID) {
         properties.removeAll { $0.id == id }
         for index in views.indices {
@@ -514,7 +514,7 @@ public struct Database: Hashable, Codable, Sendable {
     public struct Conversion: Sendable {
         public let database: Database
         public let values: [UUID: PropertyValue]
-        /// Einträge, deren Wert sich nicht umwandeln lässt. Er bleibt in der Datei, wird aber nicht mehr angezeigt.
+        /// Entries whose value cannot be converted. It stays in the file but is no longer shown.
         public let unconvertible: Int
     }
 
@@ -556,7 +556,7 @@ public struct Database: Hashable, Codable, Sendable {
         var database = self
         database.properties[index] = new
         for position in database.views.indices {
-            // Bedingungen des alten Typs ergeben für den neuen keinen Sinn.
+            // Conditions of the old type make no sense for the new one.
             database.views[position].filters?.removeAll { $0.propertyID == id }
             if kind != .select, database.views[position].groupBy == id { database.views[position].groupBy = nil }
             if kind != .date, database.views[position].dateBy == id { database.views[position].dateBy = nil }
@@ -566,7 +566,7 @@ public struct Database: Hashable, Codable, Sendable {
 
     // MARK: Format
 
-    /// Prüft, was die Feldtypen allein nicht ausdrücken.
+    /// Checks what the field types alone do not express.
     func validate() throws {
         func unique(_ ids: [UUID], _ path: String) throws {
             guard Set(ids).count == ids.count else { throw PageFormatError.invalidValue(path) }

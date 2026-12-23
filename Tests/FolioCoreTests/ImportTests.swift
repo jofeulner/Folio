@@ -41,7 +41,7 @@ final class ImportTests {
         return try page("Seite", plan()).blocks
     }
 
-    // MARK: Blöcke
+    // MARK: Blocks
 
     @Test func readsBlocksWithNesting() throws {
         let result = try blocks("""
@@ -135,7 +135,7 @@ final class ImportTests {
         #expect(result.map(\.indent) == original.blocks.map(\.indent))
     }
 
-    // MARK: Markdown-Ordner
+    // MARK: Markdown folders
 
     @Test func buildsTreeWithLinksAndImages() throws {
         try put("Übersicht.md", "Siehe [Plan](Projekte/Plan%20A.md), [[Plan A|den Plan]], [[Fehlt]] und [weg](nicht/da.md).\n\n![](Bilder/Foto%20ä.png)\n\n![[Foto ä.png]]")
@@ -150,7 +150,7 @@ final class ImportTests {
         #expect(overview.blocks[0].text == "Siehe Plan (Der Plan), den Plan (Der Plan), [[Fehlt]] und weg (nicht/da.md).")
         #expect(overview.linkTargets == [target.id] && target.linkTargets == [overview.id])
         #expect(target.blocks[0].kind == .code && target.blocks[0].text == "tags: [a]")
-        // Dasselbe Bild wird nur einmal übernommen.
+        // The same image is only imported once.
         #expect(overview.blocks.compactMap(\.asset).count == 2 && result.assets.count == 1)
         #expect(Set(result.warnings.map(\.reason)) == [.unreferenced, .missingTarget("Fehlt"), .missingTarget("nicht/da.md")])
     }
@@ -219,7 +219,7 @@ final class ImportTests {
         let before = try state()
         let result = try plan()
         #expect(try state() == before)
-        // Ordner und Datei gleichen Namens werden eine Seite.
+        // A folder and a file with the same name become one page.
         #expect(result.pages.count == 2 && result.pages[1].parentID == result.pages[0].id)
     }
 
@@ -249,7 +249,7 @@ final class ImportTests {
         let database = try #require(tasks.database)
         #expect(tasks.parentID == start.id && start.blocks[0].kind == .page && start.blocks[0].pageID == tasks.id)
         #expect(start.linkTargets == [tasks.id, boxes.id])
-        // Bei "Erledigt" fehlt einer Datei der Wert. Deshalb Auswahl statt Kontrollkästchen.
+        // One file has no value for "Erledigt". Hence a select instead of a checkbox.
         #expect(database.properties.map(\.kind) == [.select, .number, .date, .select, .multiSelect, .text])
         #expect(database.views.map(\.layout) == [.table, .board])
         func text(_ index: Int, _ page: Page) -> String { database.text(of: database.properties[index], in: page, locale: Locale(identifier: "de_DE")) }
@@ -257,7 +257,7 @@ final class ImportTests {
         #expect(text(5, boxes) == "Zeile 1\nZeile \"2\"")
         #expect(boxes.blocks.map(\.text) == ["Bei Müller bestellen"])
         #expect(text(1, try page("Streichen", result)) == "1250,5")
-        // Von zwei gleichen Titeln bekommt der passende die Datei.
+        // Of two identical titles, the matching one gets the file.
         let twins = result.pages.filter { $0.title == "Doppelt" }
         #expect(twins.map { text(5, $0) } == ["erste", "zweite"] && twins.map { $0.blocks[0].text } == ["", "Text zwei"])
         #expect(text(0, try page("Ohne Zeile", result)) == "Offen")

@@ -3,7 +3,7 @@ import FolioCore
 import Testing
 @testable import Folio
 
-/// Hält Speicherungen an, bis der Test sie freigibt, oder lässt sie scheitern.
+/// Holds saves until the test releases them, or makes them fail.
 private actor GatedStore: WorkspaceStore {
     private let base: FileWorkspaceStore
     private var gated = false
@@ -75,7 +75,7 @@ final class WorkspaceModelTests {
         FileWorkspaceStore(root: workspace, backupRoot: folder.appending(path: "Backups"))
     }
 
-    /// Lange Ruhezeit: Ohne ausdrückliches Sichern schreibt der Test nichts.
+    /// Long delay: without explicit saving the test writes nothing.
     private func openModel(_ store: (any WorkspaceStore)? = nil, delay: Duration = .seconds(600)) async -> WorkspaceModel {
         let model = WorkspaceModel(saveDelay: delay)
         await model.open(store: store ?? fileStore(), name: "Test")
@@ -215,7 +215,7 @@ final class WorkspaceModelTests {
         #expect(copy != id)
         #expect(model.page(copy)?.title == "Plan (Konfliktkopie)")
         #expect(model.page(id)?.blocks[0].text == "vom anderen Mac")
-        // Ein Tastendruck, der noch die alte Seiten-ID trägt, gehört ebenfalls in die Kopie.
+        // A key press that still carries the old page ID belongs into the copy as well.
         model.updateText("lokal weiter!", block: block.id, of: id)
         #expect(await model.flushAll().isEmpty)
         #expect(model.status(of: copy) == .conflict)
@@ -257,7 +257,7 @@ final class WorkspaceModelTests {
         _ = try await other.save(page, basedOn: loaded.fingerprint)
         for _ in 0..<500 where model.page(id)?.title != "Nachher" { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.page(id)?.title == "Nachher")
-        // Meldet den Presenter wieder ab.
+        // Unregisters the presenter again.
         await model.open(store: fileStore(), name: "Ende")
     }
 
@@ -432,7 +432,7 @@ final class WorkspaceModelTests {
         let pdf = try source("Vertrag [neu].pdf"), text = try source("ohne Endung"), fake = try source("kaputt.png")
         await model.addFiles([pdf, text], .into(first), of: id)
         await model.addFiles([fake, folder.appending(path: "Quelle")], .after(first), of: id)
-        // Ein Ordner scheitert mit Meldung, der Rest kommt an. Ein unlesbares Bild bleibt eine Datei.
+        // A folder fails with a message, the rest arrives. An unreadable image remains a file.
         #expect(model.errorMessage?.contains("Quelle") == true && model.filesBeingAdded == 0)
         let blocks = try #require(model.page(id)?.blocks)
         #expect(blocks.map(\.text) == ["Vertrag [neu].pdf", "kaputt.png", "ohne Endung"] && blocks.allSatisfy { $0.kind == .file && $0.fileSize == 6 })
@@ -457,7 +457,7 @@ final class WorkspaceModelTests {
         #expect(try String(contentsOf: export, encoding: .utf8).contains("[Vertrag \\[neu\\].pdf](<Export-Dateien/\(asset)>)"))
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Export-Dateien/\(asset)").path))
 
-        // Fehlt die Datei, bleibt der Block und es gibt eine Meldung.
+        // If the file is missing, the block stays and a message appears.
         model.errorMessage = nil
         try FileManager.default.removeItem(at: workspace.appending(path: "Assets/\(asset)"))
         model.previewURL = nil

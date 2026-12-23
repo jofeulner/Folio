@@ -1,14 +1,14 @@
 import Foundation
 
-/// Formatierung innerhalb eines Textblocks. Was sich nicht deuten lässt, bleibt als Text stehen.
+/// Formatting within a text block. Whatever cannot be interpreted stays as text.
 struct InlineMarkdown {
-    /// Ziel und Beschriftung eines Links. nil lässt nur die Beschriftung übrig.
+    /// Target and label of a link. nil leaves only the label.
     var link: (String, RichText) -> RichText
     var wikiLink: (_ target: String, _ alias: String?, _ isEmbed: Bool) -> RichText
     var image: (_ target: String, _ alt: String) -> RichText
 
     func parse(_ text: String) -> RichText {
-        // Sehr lange Absätze bleiben schlicht, die Suche nach Gegenstücken wäre zu langsam.
+        // Very long paragraphs stay plain; searching for closing marks would be too slow.
         guard text.utf16.count <= 100_000 else { return RichText(text) }
         return parse(Array(text)[...], depth: 0)
     }
@@ -128,7 +128,7 @@ struct InlineMarkdown {
         ("*", [.italic]), ("_", [.italic]),
     ]
 
-    /// In einem Zug, weil RichText sonst für jedes Stück neu sortiert.
+    /// In one go, because RichText would otherwise sort again for every piece.
     private static func joined(_ parts: [RichText]) -> RichText {
         var text = "", marks: [TextMark] = [], offset = 0
         for part in parts {
@@ -164,7 +164,7 @@ struct InlineMarkdown {
         return nil
     }
 
-    /// Gegenstück einer Hervorhebung, ohne Code und ohne längere Folgen desselben Zeichens.
+    /// Closing mark of an emphasis, without code and without longer runs of the same character.
     private static func closing(_ token: String, in input: ArraySlice<Character>, from start: Int) -> Int? {
         guard let mark = token.first else { return nil }
         var index = start
@@ -180,7 +180,7 @@ struct InlineMarkdown {
             let count = input[index...].prefix { $0 == mark }.count
             let after = index + count
             let isWordInside = mark == "_" && after < input.endIndex && (input[after].isLetter || input[after].isNumber)
-            // "**a *b***" endet mit dem Rest der Folge.
+            // "**a *b***" ends with the rest of the run.
             if !input[index - 1].isWhitespace, !isWordInside, count == token.count || count == 3 && token.count < 3, index > start {
                 return after - token.count
             }
@@ -189,7 +189,7 @@ struct InlineMarkdown {
         return nil
     }
 
-    /// Liest "Beschriftung](Ziel)" ab der Beschriftung.
+    /// Reads "label](target)" starting at the label.
     private static func linkParts(_ input: ArraySlice<Character>, from start: Int) -> (label: Range<Int>, target: String, end: Int)? {
         var depth = 1, index = start
         while index < input.endIndex {
@@ -220,7 +220,7 @@ struct InlineMarkdown {
         }
         guard parentheses == 0 else { return nil }
         var target = String(input[first..<position]).trimmingCharacters(in: .whitespaces)
-        // Ein Titel in Anführungszeichen gehört nicht zur Adresse.
+        // A title in quotes is not part of the address.
         if target.hasSuffix("\""), let quote = target.range(of: " \"") { target = String(target[..<quote.lowerBound]) }
         return target.isEmpty ? nil : (label, target, position + 1)
     }

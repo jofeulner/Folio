@@ -179,7 +179,7 @@ struct PageEditingTests {
         var page = nested
         page.blocks[0].isCollapsed = true
         #expect(page.visibleBlocks.map(\.text) == ["A", "B"])
-        // Return überspringt den verborgenen Inhalt, Rücktaste verbindet mit dem sichtbaren Vorgänger.
+        // Return skips the hidden content, Backspace merges with the visible predecessor.
         _ = page.splitBlock(page.blocks[0].id, atUTF16: 1)
         #expect(page.blocks.map(\.text) == ["A", "A1", "A2", "", "B"])
         #expect(page.blocks[3].kind == .toggle)
@@ -230,7 +230,7 @@ struct PageEditingTests {
         #expect(caret == BlockCaret(blockID: page.blocks[2].id, utf16Offset: 1))
     }
 
-    /// Blöcke aus Einrückung und Text, etwa "1b".
+    /// Blocks from indentation and text, such as "1b".
     private func outline(_ entries: String...) -> Page {
         Page(blocks: entries.map { Block(kind: .bulleted, text: String($0.dropFirst()), indent: Int(String($0.first!))!) })
     }
@@ -243,7 +243,7 @@ struct PageEditingTests {
         #expect(range(3, 0) == 0..<5 && range(5, 5) == 5..<6)
         #expect(page.blockRange(from: UUID(), to: page.blocks[0].id) == nil)
         #expect(outline(of: page.excerpt(1..<3)) == ["0b", "1c"])
-        // Beginnt der Bereich tiefer als er weitergeht, rückt nur der Anfang nach links.
+        // If the range starts deeper than it continues, only the beginning moves left.
         #expect(outline(of: page.excerpt(2..<5)) == ["0c", "0d", "1e"])
     }
 

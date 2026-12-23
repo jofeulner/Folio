@@ -1,12 +1,12 @@
 import Foundation
 
-/// Eine Markdown-Datei für den Import: Blöcke mit Formatierung, Bildern und Verschachtelung.
+/// A Markdown file for the import: blocks with formatting, images and nesting.
 struct MarkdownDocument {
     let inline: InlineMarkdown
-    /// Bilder und Dateien, die beim Lesen des letzten Texts gefunden wurden.
+    /// Images and files found while reading the last text.
     let takeImages: () -> [Block]
 
-    /// Trennt den YAML-Kopf ab.
+    /// Splits off the YAML header.
     static func splitFrontMatter(_ text: String) -> (title: String?, rest: String?, body: String) {
         let lines = text.components(separatedBy: "\n")
         guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
@@ -44,7 +44,7 @@ struct MarkdownDocument {
     private func parse(_ lines: [String], depth: Int) -> [Block] {
         var result: [Block] = []
         var pending: Pending?
-        /// Einrückung der offenen Listenpunkte in Leerzeichen.
+        /// Indentation of the open list items in spaces.
         var open: [Int] = []
         var wasBlank = true
 
@@ -69,7 +69,7 @@ struct MarkdownDocument {
             }
             defer { wasBlank = false }
 
-            // Codeblock
+            // Code block
             if let fence = trimmed.first, fence == "`" || fence == "~", trimmed.prefix(while: { $0 == fence }).count >= 3 {
                 let count = trimmed.prefix { $0 == fence }.count
                 let info = trimmed.dropFirst(count)
@@ -81,7 +81,7 @@ struct MarkdownDocument {
                         index += 1
                         let mark = next.trimmingCharacters(in: .whitespaces)
                         if mark.count >= count, mark.allSatisfy({ $0 == fence }) { break }
-                        // Einrückung des Zauns gehört nicht zum Code.
+                        // Indentation of the fence is not part of the code.
                         var rest = Substring(next)
                         for _ in 0..<leading where rest.first == " " { rest = rest.dropFirst() }
                         code.append(String(rest))
@@ -93,7 +93,7 @@ struct MarkdownDocument {
                 }
             }
 
-            // Hinweisbox und Aufklapper aus HTML
+            // Callout and toggle from HTML
             if depth < 8, let tag = ["aside", "details"].first(where: { trimmed.lowercased().hasPrefix("<\($0)>") || trimmed.lowercased().hasPrefix("<\($0) ") }) {
                 flush()
                 var inner = [String(trimmed[(trimmed.firstIndex(of: ">").map(trimmed.index(after:)) ?? trimmed.endIndex)...])]
@@ -120,7 +120,7 @@ struct MarkdownDocument {
                 var table = MarkdownTable.block(from: Array(lines[(index - 1)..<(index - 1 + length)]), parse: inline.parse)
                 table.indent = level(leading)
                 result.append(table)
-                // Bilder passen in keine Zelle, sie folgen darunter.
+                // Images do not fit into a cell, so they follow below.
                 for var image in takeImages() {
                     image.indent = table.indent
                     result.append(image)
@@ -129,7 +129,7 @@ struct MarkdownDocument {
                 continue
             }
 
-            // Unterstrichene Überschrift
+            // Underlined heading
             if let current = pending, current.kind == .paragraph, current.lines.count == 1, !wasBlank, trimmed.count >= 2,
                trimmed.allSatisfy({ $0 == "=" }) || trimmed.count >= 3 && trimmed.allSatisfy({ $0 == "-" }) {
                 pending?.kind = trimmed.first == "=" ? .heading1 : .heading2
@@ -161,7 +161,7 @@ struct MarkdownDocument {
                 continue
             }
 
-            // "[ ] " ohne Listenzeichen ist nur beim Tippen ein Kürzel.
+            // "[ ] " without a list marker is only a shortcut while typing.
             let isBare = trimmed.hasPrefix("[")
             if !isBare, let match = MarkdownParser.shortcut(in: trimmed + (trimmed.hasSuffix("]") || trimmed.count == 1 ? " " : "")), match.kind.isList {
                 flush()
@@ -190,7 +190,7 @@ struct MarkdownDocument {
     private func append(_ pending: Pending, to result: inout [Block]) {
         var kind = pending.kind, lines = pending.lines, icon: String?
         if kind == .quote, let match = lines[0].firstMatch(of: /^\[!([A-Za-z-]+)\][+-]? ?/) {
-            // Hinweis im Stil von Obsidian
+            // Callout in the style of Obsidian
             lines[0] = String(lines[0][match.range.upperBound...])
             if lines[0].isEmpty { lines[0] = match.1.capitalized }
             kind = .callout
@@ -224,7 +224,7 @@ struct MarkdownDocument {
                 lines = (text[..<start.lowerBound] + text[end.upperBound...]).components(separatedBy: "\n")
             }
         } else {
-            // Symbolbilder von Notion liegen im Netz und haben keinen Inhalt.
+            // Icon images from Notion are on the web and have no content.
             lines = lines.map { $0.replacing(/<img [^>]*>/, with: "") }
         }
         var children = parse(lines, depth: depth + 1)
@@ -238,7 +238,7 @@ struct MarkdownDocument {
                     let rest = head.text.dropFirst()
                     let skipped = String(emoji).utf16.count + rest.prefix { $0.isWhitespace }.utf16.count
                     head.content = head.content.slice(skipped..<head.content.length)
-                    // Neuere Exporte setzen das Symbol in eine eigene Zeile.
+                    // Newer exports put the icon on a line of its own.
                     if head.content.length == 0, let next = children.first, next.kind == .paragraph {
                         head.content = next.content
                         children.removeFirst()

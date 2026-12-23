@@ -54,7 +54,7 @@ struct TextTableTests {
         let original = block([["A|B", "zwei\nZeilen"], ["", "x"]], header: header)
         let text = MarkdownExporter.markdown(for: Page(title: "T", blocks: [original, Block(text: "Danach")]))
         #expect(text.contains("A\\|B | zwei<br>Zeilen"))
-        // Eingefügt wie importiert
+        // Pasted the same way as imported
         let pasted = MarkdownParser.blocks(from: text)
         #expect(pasted.map(\.kind) == [.heading1, .table, .paragraph])
         #expect(texts(pasted[1].table) == texts(original.table) && pasted[1].table?.hasHeaderRow == header)

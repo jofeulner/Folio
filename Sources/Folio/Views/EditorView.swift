@@ -13,7 +13,7 @@ struct EditorView: View {
         ScrollViewReader { proxy in
             editor(numbers, selected)
                 .onChange(of: page.id) { _, id in
-                    // Beim Wechsel in eine Konfliktkopie wird weitergeschrieben, die Stelle bleibt.
+                    // When switching to a conflict copy, writing continues and the position stays.
                     if model.conflict(for: id)?.copyID != id { scroll.scrollTo(edge: .top) }
                 }
                 .onChange(of: model.focusRequest) { _, request in
@@ -38,7 +38,7 @@ struct EditorView: View {
                         }
                     }
                     .padding(.horizontal, Theme.gutter)
-                    // Nur sichtbare Zeilen: Auf langen Seiten kostete sonst jedes Zeichen das Layout aller Blöcke.
+                    // Visible rows only: on long pages every character would otherwise cost the layout of all blocks.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(page.visibleBlocks) { block in
                             BlockRow(pageID: page.id, block: block, number: numbers[block.id], isSelected: selected.contains(block.id), headings: headings)
@@ -91,13 +91,13 @@ struct PageTitleField: View {
     }
 }
 
-/// Lage des Blocks, zu dem gerade ein Menü oder die Formatleiste gehört.
+/// Position of the block that a menu or the format bar currently belongs to.
 struct EditorAnchorKey: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
-/// Liegt über dem Editor, damit Nachbarblöcke das Menü weder verdecken noch Klicks abfangen.
+/// Lies above the editor so that neighboring blocks neither cover the menu nor intercept clicks.
 private struct EditorPopup: View {
     @Environment(WorkspaceModel.self) private var model
     let anchor: CGRect
@@ -247,7 +247,7 @@ private struct FormatBar: View {
     }
 }
 
-/// Zehn Textfarben und zehn Hintergründe, jeweils mit Standard.
+/// Ten text colors and ten backgrounds, each including the default.
 struct ColorMenu<Label: View>: View {
     let onText: (BlockColor?) -> Void
     let onBackground: (BlockColor?) -> Void

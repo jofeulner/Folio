@@ -4,34 +4,34 @@ public enum BlockKind: String, Codable, Sendable, CaseIterable {
     case paragraph, heading1, heading2, heading3, task, bulleted, numbered, toggle
     case quote, callout, code, table, divider, image, file, page
 
-    /// Return führt diese Blöcke fort.
+    /// Return continues these blocks.
     public var isList: Bool { self == .task || self == .bulleted || self == .numbered || self == .toggle }
     public var hasText: Bool { self != .divider && self != .page && self != .table && self != .file }
 }
 
-/// Unterblöcke sind die folgenden Blöcke mit größerer Einrückung.
+/// Children are the following blocks with greater indentation.
 public struct Block: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
     public var kind: BlockKind
     public var content: RichText
     public var indent: Int
-    /// Nur bei Aufgaben gesetzt.
+    /// Only set for tasks.
     public var checked: Bool?
-    /// Nur bei Toggles wirksam.
+    /// Only effective for toggles.
     public var isCollapsed: Bool
     public var color: BlockColor?
     public var background: BlockColor?
-    /// Emoji eines Callouts.
+    /// Emoji of a callout.
     public var icon: String?
-    /// Dateiname unter Assets/, bei Bildern und Dateien. Der ursprüngliche Name einer Datei steht im Text.
+    /// File name under Assets/, for images and files. The original name of a file is in the text.
     public var asset: String?
-    /// Größe einer angehängten Datei in Byte.
+    /// Size of an attached file in bytes.
     public var fileSize: Int?
-    /// Verlinkte Unterseite.
+    /// Linked subpage.
     public var pageID: UUID?
-    /// Sprache eines Codeblocks. Unbekannte Namen bleiben erhalten und werden nicht hervorgehoben.
+    /// Language of a code block. Unknown names are kept and not highlighted.
     public var language: String?
-    /// Nur bei Tabellen gesetzt.
+    /// Only set for tables.
     public var table: TextTable?
 
     public var text: String {
@@ -81,7 +81,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
         guard asset.map(AssetName.isValid) ?? true else { throw PageFormatError.invalidValue("asset") }
     }
 
-    /// Schreibt nur Felder, die vom Standard abweichen.
+    /// Writes only fields that differ from the default.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
@@ -102,7 +102,7 @@ public struct Block: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Dateinamen aus Seitendateien dürfen nicht aus dem Ordner Assets herausführen.
+/// File names from page files must not lead out of the Assets folder.
 public enum AssetName {
     public static func isValid(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0")
@@ -110,7 +110,7 @@ public enum AssetName {
 }
 
 public struct PageCover: Hashable, Codable, Sendable {
-    /// Name eines eingebauten Verlaufs.
+    /// Name of a built-in gradient.
     public var preset: String?
     public var asset: String?
 
@@ -119,8 +119,8 @@ public struct PageCover: Hashable, Codable, Sendable {
 }
 
 public struct Page: Identifiable, Hashable, Codable, Sendable {
-    /// Datenbanken und Einträge mit Werten brauchen Version 3, mit Verknüpfungen Version 4.
-    /// Tabellen im Text brauchen Version 5, Dateien Version 6, Kalender Version 7.
+    /// Databases and entries with values need version 3, with relations version 4.
+    /// Tables in the text need version 5, files version 6, calendars version 7.
     public var schemaVersion: Int {
         if database?.views.contains(where: { $0.layout == .calendar || $0.dateBy != nil }) == true { return 7 }
         if blocks.contains(where: { $0.kind == .file }) { return 6 }
@@ -138,16 +138,16 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
     public var icon: String?
     public var cover: PageCover?
     public var isFavorite: Bool
-    /// Reihenfolge unter Geschwistern. Bei Gleichstand entscheiden Titel und ID.
+    /// Order among siblings. Title and ID break ties.
     public var position: Double
     public var trashedAt: Date?
     public var blocks: [Block]
-    /// Macht die Seite zur Datenbank. Ihre Unterseiten sind die Einträge.
+    /// Makes the page a database. Its subpages are the entries.
     public var database: Database?
-    /// Werte dieses Eintrags nach Eigenschafts-ID, auch zu Spalten, die es hier nicht (mehr) gibt.
+    /// Values of this entry by property ID, including properties that do not exist here (any more).
     public var values: [UUID: PropertyValue] = [:]
 
-    /// Eine neue Seite beginnt mit einem leeren Absatz, damit Return im Titel ein Ziel hat.
+    /// A new page starts with an empty paragraph so that Return in the title has a destination.
     public init(
         id: UUID = UUID(), parentID: UUID? = nil, title: String = "",
         revision: UUID = UUID(), position: Double = 0, blocks: [Block] = [Block()]
@@ -165,7 +165,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
         title.isEmpty ? suffix : "\(title) (\(suffix))"
     }
 
-    /// Fachlicher Vergleich ohne die Revision.
+    /// Comparison of the content without the revision.
     public func hasSameContent(as other: Page) -> Bool {
         var copy = other
         copy.revision = revision
@@ -204,7 +204,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)
         try container.encode(id, forKey: .id)
-        // parentID steht laut Format auch als null in der Datei.
+        // According to the format, parentID is also written to the file as null.
         try container.encode(parentID, forKey: .parentID)
         try container.encode(title, forKey: .title)
         try container.encode(revision, forKey: .revision)
@@ -222,7 +222,7 @@ public struct Page: Identifiable, Hashable, Codable, Sendable {
 }
 
 public struct WorkspaceManifest: Codable, Equatable, Sendable {
-    /// Unabhängig von der Version der Seitendateien.
+    /// Independent of the version of the page files.
     public static let currentSchemaVersion = 1
 
     public var schemaVersion: Int

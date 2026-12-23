@@ -20,7 +20,7 @@ struct FolioApp: App {
 struct FolioCommands: Commands {
     let model: WorkspaceModel
 
-    /// Suchfeld und Dialoge führen ihren eigenen Verlauf, der Editor den der Seite.
+    /// The search field and dialogs keep their own undo history, the editor uses the page's.
     private func perform(_ action: (UndoManager) -> () -> Void, else fallback: () -> Void) {
         if let field = NSApp.keyWindow?.firstResponder as? NSTextView, !(field is GrowingTextView) {
             if let manager = field.undoManager { action(manager)() }
@@ -58,7 +58,7 @@ struct FolioCommands: Commands {
                 .disabled(model.phase != .ready || model.storagePhase != nil || model.importPhase != nil || model.filesBeingAdded > 0)
         }
         CommandGroup(after: .textEditing) {
-            // Mit markiertem Text ein Link, sonst die Suche.
+            // A link when text is selected, otherwise search.
             Button(L("Seiten durchsuchen")) {
                 if model.textSelection != nil { model.requestLink() } else { model.isSearchPresented = true }
             }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Cursorposition nach einer Blockoperation, in UTF-16-Einheiten wie bei NSTextView.
+/// Caret position after a block operation, in UTF-16 units as in NSTextView.
 public struct BlockCaret: Equatable, Sendable {
     public let blockID: UUID
     public let utf16Offset: Int
@@ -12,7 +12,7 @@ public struct BlockCaret: Equatable, Sendable {
 }
 
 extension Block {
-    /// Kopie für eine zweite Stelle. IDs sind auf einer Seite eindeutig, auch die der Zellen.
+    /// Copy for a second place. IDs are unique on a page, including those of cells.
     public func withNewIDs() -> Block {
         var copy = self
         copy.id = UUID()
@@ -36,18 +36,18 @@ extension Block {
 }
 
 extension Page {
-    // MARK: Struktur
+    // MARK: Structure
 
     public func index(of id: UUID) -> Int? { blocks.firstIndex { $0.id == id } }
 
-    /// Der Block und alle Blöcke darunter.
+    /// The block and all blocks below it.
     public func subtree(at index: Int) -> Range<Int> {
         var end = index + 1
         while end < blocks.count, blocks[end].indent > blocks[index].indent { end += 1 }
         return index..<end
     }
 
-    /// Alle Blöcke außer denen in zugeklappten Toggles.
+    /// All blocks except those in collapsed toggles.
     public var visibleBlocks: [Block] {
         var collapsedIndent: Int?
         return blocks.filter { block in
@@ -60,7 +60,7 @@ extension Page {
         }
     }
 
-    /// Nummern der nummerierten Listenpunkte.
+    /// Numbers of the numbered list items.
     public var listNumbers: [UUID: Int] {
         var counters: [Int: Int] = [:]
         var result: [UUID: Int] = [:]
@@ -76,7 +76,7 @@ extension Page {
         return result
     }
 
-    /// Kein Block darf mehr als eine Stufe tiefer liegen als sein Vorgänger.
+    /// No block may be more than one level deeper than its predecessor.
     private mutating func normalizeIndents() {
         var limit = 0
         for index in blocks.indices {
@@ -85,9 +85,9 @@ extension Page {
         }
     }
 
-    // MARK: Tasten
+    // MARK: Keys
 
-    /// Verhalten der Returntaste.
+    /// Behavior of the Return key.
     public mutating func splitBlock(_ id: UUID, atUTF16 offset: Int) -> BlockCaret? {
         guard let index = index(of: id) else { return nil }
         let block = blocks[index]
@@ -106,7 +106,7 @@ extension Page {
         next.color = block.kind.isList || block.kind == .paragraph ? block.color : nil
         var target = index + 1
         if block.kind == .image {
-            // Die Bildunterschrift bleibt ganz, darunter beginnt ein neuer Absatz.
+            // The caption stays whole, a new paragraph starts below it.
             next.content = RichText()
         } else {
             blocks[index].content = block.content.slice(0..<cut)
@@ -123,7 +123,7 @@ extension Page {
         return BlockCaret(blockID: next.id, utf16Offset: 0)
     }
 
-    /// Rücktaste am Blockanfang: zum Absatz machen, dann ausrücken, dann mit dem vorherigen Block verbinden.
+    /// Backspace at the start of a block: turn into a paragraph, then outdent, then merge with the previous block.
     public mutating func deleteBackwardAtStart(of id: UUID) -> BlockCaret? {
         guard let index = index(of: id) else { return nil }
         let block = blocks[index]
@@ -156,24 +156,24 @@ extension Page {
         return BlockCaret(blockID: blocks[previous].id, utf16Offset: offset)
     }
 
-    /// Rückt den Block samt Unterblöcken ein.
+    /// Indents the block including its children.
     @discardableResult
     public mutating func indent(_ id: UUID) -> Bool { index(of: id).map { indentBlocks(subtree(at: $0)) } ?? false }
 
     @discardableResult
     public mutating func outdent(_ id: UUID) -> Bool { index(of: id).map { outdentBlocks(subtree(at: $0)) } ?? false }
 
-    // MARK: Blockbefehle
+    // MARK: Block commands
 
     public enum DropEdge: Sendable { case before, after }
 
-    /// Verschiebt einen Block samt Unterblöcken neben einen anderen.
+    /// Moves a block including its children next to another one.
     @discardableResult
     public mutating func moveBlock(_ id: UUID, _ edge: DropEdge, _ targetID: UUID) -> Bool {
         index(of: id).map { moveBlocks(subtree(at: $0), edge, targetID) } ?? false
     }
 
-    /// Tauscht den Block mit seinem sichtbaren Nachbarn auf derselben Ebene.
+    /// Swaps the block with its visible neighbor on the same level.
     @discardableResult
     public mutating func moveBlock(_ id: UUID, by step: Int) -> Bool {
         index(of: id).map { moveBlocks(subtree(at: $0), by: step) } ?? false
@@ -187,13 +187,13 @@ extension Page {
         if let index = index(of: id) { removeBlocks(subtree(at: index)) }
     }
 
-    // MARK: Mehrere Blöcke
+    // MARK: Several blocks
 
-    /// Alles zwischen zwei Blöcken, auch die Unterblöcke am Ende.
+    /// Everything between two blocks, including the children at the end.
     public func blockRange(from first: UUID, to last: UUID) -> Range<Int>? {
         guard let first = index(of: first), let last = index(of: last) else { return nil }
         let lower = min(first, last), upper = max(first, last)
-        // Nur der letzte Block der flachsten Ebene kann Unterblöcke hinter dem Ende haben.
+        // Only the last block of the shallowest level can have children beyond the end.
         let level = level(of: lower..<upper + 1)
         guard let root = blocks[lower...upper].lastIndex(where: { $0.indent == level }) else { return nil }
         return lower..<max(upper + 1, subtree(at: root).upperBound)
@@ -201,7 +201,7 @@ extension Page {
 
     private func level(of range: Range<Int>) -> Int { blocks[range].map(\.indent).min() ?? 0 }
 
-    /// Kopie des Bereichs, die links bündig beginnt.
+    /// Copy of the range that starts flush left.
     public func excerpt(_ range: Range<Int>) -> [Block] {
         var copy = Page(blocks: Array(blocks[range]))
         let level = level(of: range)
@@ -214,7 +214,7 @@ extension Page {
     public mutating func indentBlocks(_ range: Range<Int>) -> Bool {
         guard range.lowerBound > 0, blocks[range.lowerBound].indent <= blocks[range.lowerBound - 1].indent else { return false }
         for index in range { blocks[index].indent += 1 }
-        // In einem zugeklappten Toggle wären die Blöcke sonst plötzlich unsichtbar.
+        // Otherwise the blocks would suddenly be invisible in a collapsed toggle.
         for index in 0..<range.lowerBound where blocks[index].isCollapsed && subtree(at: index).contains(range.lowerBound) {
             blocks[index].isCollapsed = false
         }
@@ -255,7 +255,7 @@ extension Page {
         return moveBlocks(range, .before, blocks[previous].id)
     }
 
-    /// Liefert die Lage der Kopien.
+    /// Returns the position of the copies.
     @discardableResult
     public mutating func duplicateBlocks(_ range: Range<Int>) -> Range<Int> {
         blocks.insert(contentsOf: blocks[range].map { $0.withNewIDs() }, at: range.upperBound)
@@ -269,7 +269,7 @@ extension Page {
         normalizeIndents()
     }
 
-    /// Fügt Blöcke auf der Ebene des Bereichs dahinter ein und liefert ihre Lage.
+    /// Inserts blocks after the range on its level and returns their position.
     @discardableResult
     public mutating func insertBlocks(_ new: [Block], after range: Range<Int>) -> Range<Int> {
         let level = level(of: range)
@@ -282,9 +282,9 @@ extension Page {
         return range.upperBound..<range.upperBound + new.count
     }
 
-    // MARK: Einfügen
+    // MARK: Inserting
 
-    /// Fügt nach dem Block und seinen Unterblöcken ein.
+    /// Inserts after the block and its children.
     public mutating func insert(_ block: Block, after id: UUID) {
         guard let index = index(of: id) else { return }
         var block = block
@@ -292,7 +292,7 @@ extension Page {
         blocks.insert(block, at: subtree(at: index).upperBound)
     }
 
-    /// Fügt mehrere Blöcke an der Cursorposition ein. Der erste ersetzt einen leeren Block.
+    /// Inserts several blocks at the caret. The first one replaces an empty block.
     public mutating func paste(_ pasted: [Block], into id: UUID, atUTF16 offset: Int) -> BlockCaret? {
         guard let index = index(of: id), var last = pasted.last else { return nil }
         let block = blocks[index]

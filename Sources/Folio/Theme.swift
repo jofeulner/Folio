@@ -2,7 +2,7 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Warme Grautöne und gedämpfte Farben, jeweils für hell und dunkel.
+/// Warm grays and muted colors, each for light and dark mode.
 enum Theme {
     static let text = dynamic(0x37352F, 0xD4D4D4)
     static let secondaryText = dynamic(0x787774, 0x9B9B9B)
@@ -18,7 +18,7 @@ enum Theme {
     static let codeBackground = dynamic(0xF1F1EF, 0x2F2F2F)
 
     static let columnWidth: CGFloat = 708
-    /// Platz links vom Text für Plus und Griff.
+    /// Space to the left of the text for the plus button and the grip.
     static let gutter: CGFloat = 54
     static let indent: CGFloat = 26
 
@@ -62,7 +62,7 @@ enum Theme {
         }
     }
 
-    /// Namen der eingebauten Titelbilder. Sie stehen in den Seitendateien und bleiben deshalb stabil.
+    /// Names of the built-in covers. They are stored in page files and must therefore stay stable.
     static let covers = ["sunset", "ocean", "forest", "lavender", "sand", "graphite", "rose", "sky"]
 
     static func cover(_ name: String) -> LinearGradient {
@@ -95,7 +95,7 @@ extension ShapeStyle where Self == Color {
     static func theme(_ color: NSColor) -> Color { Color(nsColor: color) }
 }
 
-/// Zeile oder Symbolknopf, der beim Überfahren grau wird.
+/// Row or icon button that turns gray on hover.
 struct HoverButtonStyle: ButtonStyle {
     var isSelected = false
     var padding: CGFloat = 4
@@ -123,7 +123,7 @@ struct HoverButtonStyle: ButtonStyle {
 }
 
 extension View {
-    /// Schwebende Fläche für Menüs und Formatleiste.
+    /// Floating surface for menus and the format bar.
     func popupSurface() -> some View {
         background(.theme(Theme.popup), in: .rect(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).stroke(.theme(Theme.line)) }

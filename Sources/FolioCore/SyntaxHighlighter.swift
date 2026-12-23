@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sprachen mit Hervorhebung. Der Rohwert steht in Seitendateien und hinter ``` in Markdown.
+/// Languages with highlighting. The raw value is stored in page files and after ``` in Markdown.
 public enum CodeLanguage: String, Sendable, CaseIterable {
     case c, cpp, csharp, css, go, html, java, javascript, json, kotlin, php, python, ruby, rust, shell, sql, swift, typescript, yaml
 
@@ -28,7 +28,7 @@ public enum CodeLanguage: String, Sendable, CaseIterable {
         }
     }
 
-    /// Versteht auch gängige Kurzformen wie "js" oder "py".
+    /// Also understands common short forms such as "js" or "py".
     public init?(tag: String) {
         let tag = tag.lowercased()
         let aliases: [String: CodeLanguage] = [
@@ -44,12 +44,12 @@ public enum CodeLanguage: String, Sendable, CaseIterable {
 
 public struct SyntaxToken: Hashable, Sendable {
     public enum Kind: Sendable { case comment, string, number, keyword, type, function, property }
-    /// In UTF-16-Einheiten.
+    /// In UTF-16 units.
     public let range: Range<Int>
     public let kind: Kind
 }
 
-/// Zerlegt Code mit einfachen Regeln je Sprache. Kein Parser: Im Zweifel bleibt eine Stelle ungefärbt.
+/// Splits code using simple rules per language. Not a parser: when in doubt, a passage stays uncolored.
 public enum SyntaxHighlighter {
     public static func tokens(in text: String, language: CodeLanguage) -> [SyntaxToken] {
         var scanner = Scanner(text: Array(text.utf16), language: language)
@@ -70,7 +70,7 @@ public enum SyntaxHighlighter {
             rules = Rules(language)
         }
 
-        // MARK: Hilfen
+        // MARK: Helpers
 
         func at(_ index: Int) -> UInt16? { text.indices.contains(index) ? text[index] : nil }
 
@@ -112,7 +112,7 @@ public enum SyntaxHighlighter {
             position = end
         }
 
-        // MARK: Programmiersprachen
+        // MARK: Programming languages
 
         mutating func scanCode() {
             while position < text.count {
@@ -123,7 +123,7 @@ public enum SyntaxHighlighter {
 
         mutating func scanComment() -> Bool {
             for marker in rules.lineComments where matches(marker, at: position) {
-                // In Shell und YAML ist # nur nach einem Leerraum ein Kommentar.
+                // In shell and YAML, # only starts a comment after whitespace.
                 if marker == "#", rules.hashNeedsSpace, !isSpace(at(position - 1)) { continue }
                 var end = position
                 while end < text.count, text[end] != 10 { end += 1 }
@@ -150,7 +150,7 @@ public enum SyntaxHighlighter {
         mutating func scanString() -> Bool {
             guard let quote = rules.quotes.first(where: { matches($0.marker, at: position) }) else { return false }
             if quote.marker == "'" {
-                // Rust-Lebensdauern wie 'a und Apostrophe in YAML-Texten sind keine Zeichenketten.
+                // Rust lifetimes such as 'a and apostrophes in YAML texts are not strings.
                 if language == .rust, at(position + 1) != 92, at(position + 2) != 39 { return false }
                 if language == .yaml, isWord(at(position - 1)) { return false }
             }
@@ -205,7 +205,7 @@ public enum SyntaxHighlighter {
             return true
         }
 
-        // MARK: HTML und XML
+        // MARK: HTML and XML
 
         mutating func scanMarkup() {
             while position < text.count {
@@ -256,9 +256,9 @@ public enum SyntaxHighlighter {
         var capitalizedTypes = true
         var dollarInNames = false
         var dashInNames = false
-        /// Namen vor einem Doppelpunkt sind Schlüssel.
+        /// Names before a colon are keys.
         var hasKeys = false
-        /// Zeichen wie @ oder #, die zusammen mit dem folgenden Namen ein Schlüsselwort bilden.
+        /// Characters such as @ or # that form a keyword together with the following name.
         var markers: [UInt16] = []
 
         init(_ language: CodeLanguage) {

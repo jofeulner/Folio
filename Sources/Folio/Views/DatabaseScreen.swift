@@ -10,7 +10,7 @@ struct DatabaseScreen: View {
             let entries = model.entries(of: page.id)
             let rows = database.rows(entries, in: view, index: model.pageIndex)
             VStack(alignment: .leading, spacing: 0) {
-                // Der Kopf bleibt stehen, damit die Tabelle in beide Richtungen scrollen und Zeilen nachladen kann.
+                // The header stays in place so that the table can scroll in both directions and load rows lazily.
                 PageCoverView(pageID: page.id, cover: page.cover, height: 110)
                 VStack(alignment: .leading, spacing: 0) {
                     PageIconView(pageID: page.id, icon: page.icon, hasCover: page.cover != nil, isCompact: true)
@@ -28,7 +28,7 @@ struct DatabaseScreen: View {
                     case .calendar: DatabaseCalendar(pageID: page.id, database: database, view: view, rows: rows)
                     }
                 }
-                // Der Hinweis auf eine fehlende Spalte füllt die Fläche sonst nicht, und der Kopf rutscht in die Mitte.
+                // Otherwise the note about a missing property does not fill the area and the header slips into the middle.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(.theme(Theme.page))
@@ -36,7 +36,7 @@ struct DatabaseScreen: View {
     }
 }
 
-// MARK: Werkzeugleiste
+// MARK: Toolbar
 
 private struct DatabaseToolbar: View {
     @Environment(WorkspaceModel.self) private var model
@@ -90,7 +90,7 @@ private struct DatabaseToolbar: View {
         }
     }
 
-    /// Im Board und ohne Datumsspalte gäbe es kein Feld für den Titel.
+    /// In the board and without a date property there would be no field for the title.
     private var opensNewEntry: Bool { view.layout == .board || view.layout == .calendar && database.dateProperty(of: view) == nil }
 
     private func tab(_ item: SavedView) -> some View {
@@ -268,7 +268,7 @@ private struct FilterEditor: View {
     }
 }
 
-/// Eigener Zwischenstand, damit "1," beim Tippen nicht sofort zu "1" wird.
+/// Separate intermediate state so that "1," does not immediately become "1" while typing.
 private struct NumberFilterField: View {
     let value: PropertyValue?
     let onChange: (PropertyValue?) -> Void
@@ -281,7 +281,7 @@ private struct NumberFilterField: View {
     }
 }
 
-// MARK: Tabelle
+// MARK: Table
 
 private struct DatabaseTable: View {
     @Environment(WorkspaceModel.self) private var model
@@ -290,7 +290,7 @@ private struct DatabaseTable: View {
     let view: SavedView
     let rows: [Page]
     let total: Int
-    /// Breite während des Ziehens, gespeichert wird erst beim Loslassen.
+    /// Width while dragging; it is only saved on release.
     @State private var resizing: (key: String, width: Double)?
 
     private static let rowHeight: CGFloat = 34
@@ -420,7 +420,7 @@ private struct TitleCell: View {
                 }
                 .buttonStyle(HoverButtonStyle())
                 .foregroundStyle(.theme(Theme.secondaryText))
-                // Nicht ganz 0, damit VoiceOver den Knopf findet.
+                // Not quite 0 so that VoiceOver finds the button.
                 .opacity(isHovering ? 1 : 0.01)
                 .accessibilityLabel(L("\(displayTitle(entry.title)) öffnen"))
             }

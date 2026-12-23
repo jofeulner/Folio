@@ -6,27 +6,27 @@ public enum FileState: Equatable, Sendable {
 
 public struct FileDetails: Equatable, Sendable {
     public let size: Int
-    /// Jüngstes bekanntes Datum: angelegt, geändert oder in den Ordner gelegt. nil, wenn das System keines nennt.
+    /// Latest known date: created, modified or added to the folder. nil if the system provides none.
     public let latestDate: Date?
 }
 
-/// Alle Dateioperationen des Stores, damit Tests Fehler einspeisen können.
+/// All file operations of the store, so that tests can inject errors.
 public protocol FileAccess: Sendable {
     func coordinateReading<T>(at url: URL, _ body: (URL) throws -> T) throws -> T
     func coordinateWriting<T>(at url: URL, _ body: (URL) throws -> T) throws -> T
-    /// Dateinamen, iCloud-Platzhalter unter ihrem eigentlichen Namen.
+    /// File names, with iCloud placeholders under their actual names.
     func list(_ directory: URL) throws -> [String]
     func state(of url: URL) -> FileState
     func read(_ url: URL) throws -> Data
     func createDirectory(_ url: URL) throws
-    /// Scheitert, wenn am Ziel bereits etwas liegt.
+    /// Fails if something already exists at the destination.
     func createFile(_ data: Data, at url: URL) throws
-    /// Kopiert, ohne die Datei in den Speicher zu laden. Scheitert, wenn am Ziel bereits etwas liegt.
+    /// Copies without loading the file into memory. Fails if something already exists at the destination.
     func copyFile(from source: URL, to url: URL) throws
-    /// Ersetzt eine vorhandene Datei atomar.
+    /// Replaces an existing file atomically.
     func replaceFile(_ data: Data, at url: URL) throws
     func removeFile(_ url: URL) throws
-    /// Bewegt die Datei in den Papierkorb des Systems.
+    /// Moves the file to the system trash.
     func trashFile(_ url: URL) throws
     func details(of url: URL) throws -> FileDetails
     func hasUnresolvedConflicts(at url: URL) -> Bool
@@ -38,7 +38,7 @@ public struct LocalFileAccess: FileAccess {
 
     private let moveToTrash: @Sendable (URL) throws -> Void
 
-    /// Eigene Schreibvorgänge lösen beim übergebenen Presenter keine Meldung aus.
+    /// Our own writes do not trigger a notification for the given presenter.
     public init(
         presenter: (any NSFilePresenter & Sendable)? = nil,
         moveToTrash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
@@ -78,7 +78,7 @@ public struct LocalFileAccess: FileAccess {
         return Set(names.map(Self.resolvedName)).sorted()
     }
 
-    /// ".Seite.json.icloud" steht für das nicht geladene "Seite.json".
+    /// ".Seite.json.icloud" stands for "Seite.json" that is not downloaded.
     private static func resolvedName(_ name: String) -> String {
         guard name.hasPrefix("."), name.hasSuffix(".icloud"), name.count > 8 else { return name }
         return String(name.dropFirst().dropLast(7))
@@ -92,7 +92,7 @@ public struct LocalFileAccess: FileAccess {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return FileManager.default.fileExists(atPath: Self.placeholder(for: url).path) ? .notDownloaded : .missing
         }
-        // Frische URL, weil Ressourcenwerte an der Instanz zwischengespeichert werden.
+        // Fresh URL, because resource values are cached on the instance.
         let values = try? URL(filePath: url.path)
             .resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
         let pending = values?.isUbiquitousItem == true && values?.ubiquitousItemDownloadingStatus == .notDownloaded
@@ -118,7 +118,7 @@ public struct LocalFileAccess: FileAccess {
         defer { try? FileManager.default.removeItem(at: directory) }
         let temporary = directory.appending(path: url.lastPathComponent)
         try FileManager.default.copyItem(at: source, to: temporary)
-        // Eine im Finder geschützte Datei ließe sich sonst nicht an ihren Platz bewegen.
+        // Otherwise a file locked in the Finder could not be moved into place.
         try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: temporary.path)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: temporary.path)
         let handle = try FileHandle(forWritingTo: temporary)

@@ -26,7 +26,7 @@ final class LinkModelTests {
         return id
     }
 
-    /// Tippt Zeichen für Zeichen ans Ende des ersten Blocks.
+    /// Types character by character at the end of the first block.
     private func type(_ text: String, _ model: WorkspaceModel, _ id: UUID) throws {
         for character in text {
             let block = try #require(model.page(id)?.blocks.first)

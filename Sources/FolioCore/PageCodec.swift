@@ -12,7 +12,7 @@ public enum PageFormatError: Error, Equatable, Sendable {
     case invalidValue(String)
 }
 
-/// Fingerabdruck der Originalbytes einer Datei.
+/// Fingerprint of the original bytes of a file.
 public struct Fingerprint: Hashable, Sendable {
     public let value: String
 
@@ -28,7 +28,7 @@ public enum PageCodec {
 
     public static func encode(_ page: Page) throws -> Data { try encoder().encode(page) }
 
-    /// Lehnt alles ab, was beim erneuten Speichern verloren ginge. Version 1 wird im Speicher übernommen.
+    /// Rejects everything that would be lost when saving again. Version 1 is converted in memory.
     public static func decode(_ data: Data) throws -> Page {
         let object = try jsonObject(data)
         let page: Page
@@ -56,7 +56,7 @@ public enum PageCodec {
                 }
             }
             page = try decodeValue(Page.self, from: data)
-            // Neuere Felder unter einer alten Versionsnummer hat Folio nicht geschrieben.
+            // Folio did not write newer fields under an old version number.
             guard page.schemaVersion <= version else { throw PageFormatError.invalidValue("schemaVersion") }
         case let version:
             throw PageFormatError.unsupportedSchemaVersion(version)
@@ -70,7 +70,7 @@ public enum PageCodec {
         return page
     }
 
-    /// Format der Version 0.1.
+    /// Format of version 0.1.
     private struct LegacyPage: Decodable {
         struct LegacyBlock: Decodable {
             enum Kind: String, Decodable { case paragraph, heading, task }

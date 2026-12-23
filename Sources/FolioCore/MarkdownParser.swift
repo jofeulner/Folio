@@ -1,8 +1,8 @@
 import Foundation
 
-/// Blockebene von Markdown, für Tastenkürzel und mehrzeiliges Einfügen.
+/// Block level of Markdown, for shortcuts and multi-line pasting.
 public enum MarkdownParser {
-    /// Kürzel am Zeilenanfang wie "- " oder "# ". Liefert den Blocktyp und die Länge des Kürzels.
+    /// Shortcut at the start of a line such as "- " or "# ". Returns the block type and the length of the shortcut.
     public static func shortcut(in line: String) -> (kind: BlockKind, length: Int, checked: Bool)? {
         let fixed: [(String, BlockKind, Bool)] = [
             ("- [ ] ", .task, false), ("- [x] ", .task, true), ("- [X] ", .task, true),
@@ -61,7 +61,7 @@ public enum MarkdownParser {
             if let match = shortcut(in: trimmed + (trimmed.hasSuffix("]") || trimmed == "-" ? " " : "")) {
                 let text = String(trimmed.dropFirst(match.length))
                 let level = match.kind.isList ? leading / 2 : 0
-                // Tiefer als eine Stufe unter dem Vorgänger gibt es nicht.
+                // Nothing can be more than one level deeper than its predecessor.
                 let limit = result.last.map { $0.kind.isList ? $0.indent + 1 : $0.indent } ?? 0
                 result.append(Block(
                     kind: match.kind, text: text, indent: min(level, limit),
@@ -73,7 +73,7 @@ public enum MarkdownParser {
                 result.append(Block(text: line))
             }
         }
-        // Ein nicht geschlossener Codeblock behält seinen Text.
+        // An unclosed code block keeps its text.
         if let code { result.append(codeBlock(code)) }
         return result
     }

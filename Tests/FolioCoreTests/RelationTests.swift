@@ -3,7 +3,7 @@ import Testing
 @testable import FolioCore
 
 struct RelationTests {
-    /// Aufgaben zeigen auf Projekte. Projekte haben Gegenspalte und Auswertungen.
+    /// Tasks point to projects. Projects have a reverse property and rollups.
     private struct Fixture {
         let taskDB = UUID(), projectDB = UUID()
         let relation = UUID(), reverse = UUID(), effort = UUID(), sum = UUID(), count = UUID()
@@ -77,7 +77,7 @@ struct RelationTests {
         var page = Page(id: id, title: "DB")
         let database = Database(properties: [
             DatabaseProperty(id: relation, name: "Selbst", kind: .relation, databaseID: id),
-            // Zeigt auf sich selbst statt auf eine Zahlenspalte.
+            // Points to itself instead of a number property.
             DatabaseProperty(id: rollup, name: "Kreis", kind: .rollup, relationID: relation, columnID: rollup, function: .sum),
         ], views: [SavedView(name: "T", layout: .table)])
         page.database = database

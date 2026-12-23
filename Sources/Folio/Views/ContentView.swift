@@ -55,7 +55,7 @@ struct ContentView: View {
         HStack(spacing: 0) {
             if model.isSidebarVisible {
                 SidebarView()
-                    // Platz für die Fensterknöpfe.
+                    // Room for the window buttons.
                     .padding(.top, 38)
                     .background(.theme(Theme.sidebar))
                     .frame(width: sidebarWidth)
@@ -91,7 +91,7 @@ struct ContentView: View {
     }
 }
 
-/// Brotkrumen, Speicherstatus und Seitenaktionen.
+/// Breadcrumbs, save status and page actions.
 private struct TopBar: View {
     @Environment(WorkspaceModel.self) private var model
 
@@ -132,7 +132,7 @@ private struct TopBar: View {
 
     private func breadcrumbs(_ page: Page) -> some View {
         let ancestors = model.ancestors(of: page.id)
-        // Lange Wege in der Mitte kürzen.
+        // Shorten long paths in the middle.
         let shown = ancestors.count > 3 ? [ancestors[0]] + ancestors.suffix(2) : ancestors
         return HStack(spacing: 2) {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, ancestor in
@@ -224,7 +224,7 @@ struct SaveStatusView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(L("Speicherstatus: \(text)"))
-            // „Speichert“ und „Gespeichert“ wechseln beim Tippen ständig, angesagt wird nur ein Problem.
+            // "Saving" and "saved" alternate constantly while typing; only a problem is announced.
             .onChange(of: model.status(of: pageID)) { _, status in
                 switch status {
                 case .conflict, .failed: Announcement.post(L("Speicherstatus: \(text)"))

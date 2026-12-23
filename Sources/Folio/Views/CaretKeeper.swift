@@ -2,7 +2,7 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Schreibmarke in einer Zeile, die beim Rollen aus der Oberfläche verschwunden ist.
+/// Caret in a row that vanished from the interface while scrolling.
 struct ParkedCaret: Equatable {
     let pageID: UUID
     let blockID: UUID
@@ -10,13 +10,13 @@ struct ParkedCaret: Equatable {
 }
 
 extension WorkspaceModel {
-    /// Zeile, in der das angeforderte Feld liegt. nil beim Titel, den es immer gibt.
+    /// Row containing the requested field. nil for the title, which always exists.
     func row(of request: FocusRequest) -> UUID? {
         guard case .block(let field) = request.field else { return nil }
         return page(request.pageID).flatMap { root(of: field, in: $0) }
     }
 
-    /// Erst nach dem Update: Oft bekommt sofort ein anderes Feld den Fokus.
+    /// Only after the update: often another field receives focus right away.
     func parkCaret(_ caret: ParkedCaret) {
         Task {
             guard selectedPageID == caret.pageID, focusRequest == nil, blockSelection == nil, let page = page(caret.pageID),
@@ -25,7 +25,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Setzt die Schreibmarke zurück in ihren Text.
+    /// Puts the caret back into its text.
     func restoreParkedCaret(scrolls: Bool) {
         guard let caret = parkedCaret else { return }
         focus(.block(caret.blockID), of: caret.pageID, at: caret.utf16Offset, scrolls: scrolls)
@@ -37,8 +37,8 @@ extension WorkspaceModel {
     }
 }
 
-/// Hält den Tastaturfokus für eine verschwundene Zeile. Der erste Tastendruck rollt zu ihr zurück,
-/// alle Eingaben bis dahin werden dort nachgeholt.
+/// Holds keyboard focus for a vanished row. The first key press scrolls back to it,
+/// and all input up to then is replayed there.
 struct CaretKeeper: NSViewRepresentable {
     @Environment(WorkspaceModel.self) private var model
     let caret: ParkedCaret?
@@ -62,7 +62,7 @@ struct CaretKeeper: NSViewRepresentable {
             caret = new
             guard new != nil else { return }
             DispatchQueue.main.async { [weak self] in
-                // Ein anderes Textfeld, etwa die Suche, behält den Fokus.
+                // Another text field, such as search, keeps focus.
                 guard let self, caret != nil, let window, !(window.firstResponder is NSTextView) else { return }
                 window.makeFirstResponder(self)
             }
@@ -83,7 +83,7 @@ struct CaretKeeper: NSViewRepresentable {
                 guard let self else { return }
                 if model?.parkedCaret == caret { model?.parkedCaret = nil }
                 for action in actions {
-                    // Return kann den Fokus schon in den nächsten Block bewegt haben.
+                    // Return may already have moved focus to the next block.
                     guard let view = window?.firstResponder as? GrowingTextView else { return }
                     action(view)
                 }

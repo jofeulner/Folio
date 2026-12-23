@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = WorkspaceModel()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Ohne App-Bundle, also bei "swift run", wäre Folio sonst ein Hintergrundprozess.
+        // Without an app bundle, as with "swift run", Folio would otherwise be a background process.
         NSApp.setActivationPolicy(.regular)
         if let icon = Self.icon { NSApp.applicationIconImage = icon }
     }
@@ -18,10 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Ohne App-Bundle kennt macOS das Symbol nicht. Vorlage ist Folio.png im Projektordner.
+    /// Without an app bundle macOS does not know the icon. The source artwork is Folio.png in the project folder.
     static var icon: NSImage? { Bundle.resources.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) }
 
-    /// Ordnerwahl über die Befehlszeile, für Entwicklung und Tests.
+    /// Folder choice on the command line, for development and tests.
     private static func argument(_ name: String) -> String? {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .alertSecondButtonReturn:
                 var urls: [URL] = []
                 for id in failed {
-                    // Ohne gesicherte Kopie nicht beenden, die Fehlermeldung zeigt das Fenster.
+                    // Do not quit without a rescue copy; the window shows the error message.
                     guard let url = await model.writeRescueCopy(of: id) else { return false }
                     urls.append(url)
                 }

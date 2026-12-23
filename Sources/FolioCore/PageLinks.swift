@@ -1,6 +1,6 @@
 import Foundation
 
-/// Verweis auf eine Seite im Text: eine Link-Markierung mit eigener Adresse über dem zuletzt bekannten Titel.
+/// Link to a page in the text: a link mark with its own address over the last known title.
 public enum PageLink {
     private static let prefix = "folio:page/"
 
@@ -16,16 +16,16 @@ extension TextMark {
 }
 
 extension RichText {
-    /// Setzt aktuelle Titel ein. Ohne bekannten Titel bleibt der gespeicherte stehen.
+    /// Inserts current titles. Without a known title the stored one remains.
     public func refreshingPageLinks(_ title: (UUID) -> String?) -> RichText {
         var result = self
-        // Von hinten, damit die vorderen Positionen gültig bleiben.
+        // From the end, so that earlier positions stay valid.
         for mark in marks.reversed() {
             guard let id = mark.linkedPageID, let title = title(id), !title.isEmpty else { continue }
             let old = result.slice(mark.start..<mark.end)
             guard old.text != title else { continue }
             let length = (title as NSString).length
-            // Formatierung, die den ganzen Verweis bedeckt, gilt auch für den neuen Titel.
+            // Formatting that covers the whole link also applies to the new title.
             let marks = old.marks.filter { $0.length == old.length }.map {
                 TextMark(start: 0, length: length, style: $0.style, value: $0.value)
             }
@@ -36,7 +36,7 @@ extension RichText {
 }
 
 extension Page {
-    /// Alle Seiten, auf die diese Seite verweist, im Text, als Seitenblock oder über eine Verknüpfung.
+    /// All pages this page links to, in the text, as a page block or through a relation.
     public var linkTargets: Set<UUID> {
         var result: Set<UUID> = []
         for block in blocks {
@@ -49,7 +49,7 @@ extension Page {
 }
 
 public enum Backlinks {
-    /// Ziel zu verweisenden Seiten. Ohne Papierkorb, Selbstverweise und den Seitenblock der übergeordneten Seite.
+    /// Target to linking pages. Without trash, self links and the page block of the parent page.
     public static func index(_ pages: [Page]) -> [UUID: Set<UUID>] {
         let hidden = PageTree.trashedIDs(in: pages)
         let parents = Dictionary(pages.map { ($0.id, $0.parentID) }) { first, _ in first }
@@ -63,14 +63,14 @@ public enum Backlinks {
         return result
     }
 
-    /// Text des ersten Blocks, der die Seite erwähnt.
+    /// Text of the first block that mentions the page.
     public static func snippet(of target: UUID, in page: Page) -> String? {
         page.blocks.lazy.flatMap(\.contents).first { $0.marks.contains { $0.linkedPageID == target } }?.text
     }
 }
 
 private extension Page {
-    /// Erwähnung im Text oder Verknüpfung, im Unterschied zum Seitenblock.
+    /// Mention in the text or relation, as opposed to a page block.
     func mentions(_ target: UUID) -> Bool {
         for case .relation(let ids) in values.values where ids.contains(target) { return true }
         return blocks.contains { $0.contents.contains { $0.marks.contains { $0.linkedPageID == target } } }

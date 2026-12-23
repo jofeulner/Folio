@@ -10,15 +10,15 @@ public struct PageNode: Identifiable, Hashable, Sendable {
 
 public struct PageTree: Equatable, Sendable {
     public private(set) var roots: [PageNode] = []
-    /// Seiten, deren Elternseite fehlt, samt ihren Unterseiten.
+    /// Pages whose parent is missing, including their subpages.
     public private(set) var orphans: [PageNode] = []
-    /// Seiten in oder unter einem Elternzyklus, bewusst flach.
+    /// Pages in or below a parent cycle, deliberately flat.
     public private(set) var cyclic: [PageNode] = []
     public private(set) var favorites: [PageNode] = []
 
     public init() {}
 
-    /// Seiten im Papierkorb und alles darunter bleiben außen vor.
+    /// Pages in the trash and everything below them are left out.
     public init(pages all: [Page]) {
         let hidden = Self.trashedIDs(in: all)
         let pages = all.filter { !hidden.contains($0.id) }
@@ -26,11 +26,11 @@ public struct PageTree: Equatable, Sendable {
         let byParent = Dictionary(grouping: pages.filter { $0.parentID != nil }) { $0.parentID! }
         var reached: Set<UUID> = []
 
-        // Von Wurzeln und Waisen aus ist kein Zyklus erreichbar: Jede Seite hat genau eine Elternseite.
+        // No cycle is reachable from roots and orphans: every page has exactly one parent.
         func node(_ page: Page) -> PageNode {
             reached.insert(page.id)
             let children = (byParent[page.id] ?? []).sorted(by: Self.precedes).map(node)
-            // Einträge stehen in der Datenbank selbst, nicht in der Seitenleiste.
+            // Entries appear in the database itself, not in the sidebar.
             let isDatabase = page.database != nil
             return PageNode(
                 id: page.id, title: page.title, icon: page.icon, isDatabase: isDatabase, children: isDatabase ? [] : children
@@ -46,7 +46,7 @@ public struct PageTree: Equatable, Sendable {
         favorites = flat(pages.filter(\.isFavorite))
     }
 
-    /// Seiten im Papierkorb samt allen Unterseiten.
+    /// Pages in the trash including all subpages.
     public static func trashedIDs(in pages: [Page]) -> Set<UUID> {
         let byID = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
         return Set(pages.filter { page in
@@ -60,7 +60,7 @@ public struct PageTree: Equatable, Sendable {
         }.map(\.id))
     }
 
-    /// Eine Seite und alles darunter, auch bei Zyklen endlich.
+    /// A page and everything below it, finite even with cycles.
     public static func subtreeIDs(of id: UUID, in pages: [Page]) -> Set<UUID> {
         let byParent = Dictionary(grouping: pages.filter { $0.parentID != nil }) { $0.parentID! }
         var result: Set<UUID> = []

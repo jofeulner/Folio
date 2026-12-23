@@ -10,7 +10,7 @@ public struct LoadedPage: Equatable, Sendable {
     }
 }
 
-/// Eine Datei, die Folio anzeigt, aber nie verändert.
+/// A file that Folio shows but never changes.
 public struct PageProblem: Identifiable, Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
         case format(PageFormatError)
@@ -28,13 +28,13 @@ public struct WorkspaceSnapshot: Equatable, Sendable {
     public var workspaceID: UUID
     public var pages: [LoadedPage]
     public var problems: [PageProblem]
-    /// Seiten, für die das System ungelöste Dateiversionen führt.
+    /// Pages for which the system keeps unresolved file versions.
     public var unresolvedConflicts: Set<UUID>
 }
 
 public enum SaveOutcome: Equatable, Sendable {
     case saved(LoadedPage)
-    /// Der Entwurf liegt als eigene Seite vor. current ist nil, wenn das Original fehlt oder unlesbar ist.
+    /// The draft exists as a page of its own. current is nil if the original is missing or unreadable.
     case conflict(copy: LoadedPage, current: LoadedPage?)
 }
 
@@ -49,37 +49,37 @@ public enum WorkspaceError: Error, Equatable, Sendable {
     case changedExternally
     case invalidAssetName
     case assetMissing
-    /// Ordner und Pakete lassen sich nicht anhängen.
+    /// Folders and packages cannot be attached.
     case notAFile
-    /// Nicht jede Seite ist lesbar. Eine davon könnte eine scheinbar ungenutzte Datei brauchen.
+    /// Not every page is readable. One of them could need a file that seems unused.
     case assetUseUnknown
 }
 
 public protocol WorkspaceStore: Sendable {
-    /// Öffnet einen Workspace oder initialisiert einen leeren Ordner.
+    /// Opens a workspace or initializes an empty folder.
     func open() async throws -> WorkspaceSnapshot
     func load() async throws -> WorkspaceSnapshot
     func create(_ page: Page) async throws -> LoadedPage
     func save(_ page: Page, basedOn fingerprint: Fingerprint) async throws -> SaveOutcome
-    /// Sichert einen Entwurf außerhalb des Workspace.
+    /// Saves a draft outside the workspace.
     func writeRescueCopy(of page: Page) async throws -> URL
     func requestDownload(fileName: String) async throws
-    /// Entfernt eine Seitendatei nach einer lokalen Sicherung, sofern sie unverändert ist.
+    /// Removes a page file after a local backup, provided it is unchanged.
     func delete(_ id: UUID, basedOn fingerprint: Fingerprint) async throws
-    /// Legt eine Datei unter Assets/ ab und liefert ihren Namen.
+    /// Stores a file under Assets/ and returns its name.
     func addAsset(_ data: Data, fileExtension: String) async throws -> String
-    /// Kopiert eine Datei beliebiger Größe nach Assets/ und liefert ihren Namen.
+    /// Copies a file of any size to Assets/ and returns its name.
     func addAsset(copying source: URL) async throws -> String
-    /// Kopiert eine Datei aus Assets/ an einen freien Ort außerhalb.
+    /// Copies a file from Assets/ to a free location outside.
     func copyAsset(_ name: String, to destination: URL) async throws
-    /// Fordert bei Bedarf den Download aus iCloud an und scheitert bis dahin mit pageNotDownloaded.
+    /// Requests the download from iCloud if needed and fails with pageNotDownloaded until then.
     func assetData(_ name: String) async throws -> Data
-    /// Sicherungen dieses Workspace und welche davon beim Ausdünnen entfallen.
+    /// Backups of this workspace and which of them are dropped when thinning.
     func backupReport() async throws -> BackupReport
-    /// Löscht endgültig, was davon weiterhin entbehrlich ist. Liefert die Anzahl.
+    /// Permanently deletes what is still dispensable. Returns the number.
     func removeBackups(_ files: [StoredFile]) async throws -> Int
-    /// Dateien unter Assets/, die keine Seite nennt. alsoUsed ergänzt Namen aus Entwürfen.
+    /// Files under Assets/ that no page mentions. alsoUsed adds names from drafts.
     func unusedAssets(alsoUsed: Set<String>) async throws -> [StoredFile]
-    /// Legt in den Papierkorb des Systems, was davon weiterhin ungenutzt ist. Liefert die Anzahl.
+    /// Moves what is still unused to the system trash. Returns the number.
     func trashAssets(_ files: [StoredFile], alsoUsed: Set<String>) async throws -> Int
 }

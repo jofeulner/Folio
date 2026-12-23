@@ -1,7 +1,7 @@
 import FolioCore
 import Foundation
 
-/// Sucht Texte im Ressourcenpaket des Targets. Schlüssel sind die deutschen Texte.
+/// Looks up texts in the resource bundle. The keys are the German texts.
 func L(_ key: String.LocalizationValue) -> String {
     String(localized: key, bundle: .resources)
 }
@@ -49,7 +49,7 @@ extension BlockKind {
         }
     }
 
-    /// Weitere Suchwörter für das Slash-Menü, unabhängig von der Sprache.
+    /// Additional search terms for the slash menu, independent of the language.
     var keywords: [String] {
         switch self {
         case .paragraph: ["absatz", "paragraph"]
@@ -198,13 +198,13 @@ extension BlockColor {
 enum LinkAddress {
     private static let schemes: Set = ["http", "https", "mailto"]
 
-    /// Nur Web- und Mail-Links. Seitendateien sollen keine anderen Programme starten können.
+    /// Web and mail links only. Page files must not be able to launch other apps.
     static func url(_ address: String) -> URL? {
         guard let url = URL(string: address), let scheme = url.scheme?.lowercased(), schemes.contains(scheme) else { return nil }
         return scheme == "mailto" || url.host()?.isEmpty == false ? url : nil
     }
 
-    /// Ergänzt https:// bei Eingaben wie "example.org".
+    /// Adds https:// to input such as "example.org".
     static func normalized(_ address: String) -> String? {
         guard !address.contains(where: \.isWhitespace) else { return nil }
         if url(address) != nil { return address }

@@ -1,11 +1,11 @@
 import Foundation
 
-/// Kommagetrennte Werte nach RFC 4180, auch mit Zeilenumbrüchen in Anführungszeichen.
+/// Comma-separated values according to RFC 4180, including line breaks inside quotes.
 enum CSVParser {
     static func rows(_ text: String) -> [[String]] {
         var rows: [[String]] = [], row: [String] = [], field = ""
         var isQuoted = false
-        // Unicode-Skalare, weil Swift "\r\n" sonst als ein Zeichen liest.
+        // Unicode scalars, because Swift otherwise reads "\r\n" as one character.
         let input = Array((text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text).unicodeScalars)
         var index = 0
         func endRow() {
@@ -45,7 +45,7 @@ enum CSVParser {
     }
 }
 
-/// Leitet Spaltentypen ab. Nur wenn jeder Wert verlustfrei passt, sonst bleibt es Text.
+/// Infers property types. Only if every value fits without loss, otherwise it stays text.
 enum ColumnInference {
     static func column(named name: String, values: [String]) -> (property: DatabaseProperty, values: [PropertyValue?]) {
         let trimmed = values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -64,7 +64,7 @@ enum ColumnInference {
         if let result = plain(.date, { date($0).map(PropertyValue.date) }) { return result }
         if let result = plain(.url, { InlineMarkdown.isWebAddress($0) && !$0.hasPrefix("mailto") ? .url($0) : nil }) { return result }
 
-        // Auswahl nur bei kurzen Werten, die sich im Schnitt mindestens einmal wiederholen.
+        // Select only for short values that repeat at least once on average.
         func isChoice(_ items: [String], limit: Int) -> Bool {
             let distinct = Set(items)
             return distinct.count <= limit && distinct.count * 2 <= items.count
@@ -84,7 +84,7 @@ enum ColumnInference {
         return text()
     }
 
-    /// Anders als beim Tippen bleiben Schreibweisen getrennt, damit nichts zusammenfällt.
+    /// Unlike when typing, different spellings stay separate so that nothing is merged.
     private static func exactOption(_ name: String, in property: inout DatabaseProperty) -> UUID {
         if let known = property.options?.first(where: { $0.name == name }) { return known.id }
         let count = property.options?.count ?? 0
@@ -93,14 +93,14 @@ enum ColumnInference {
         return new.id
     }
 
-    /// Keine führenden Nullen und höchstens 15 Stellen, sonst gingen Telefonnummern oder Kennungen kaputt.
+    /// No leading zeros and at most 15 digits, otherwise phone numbers or identifiers would break.
     static func number(_ text: String) -> Double? {
         guard text.wholeMatch(of: /-?(0|[1-9][0-9]*|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]+)?/) != nil,
               text.filter(\.isNumber).count <= 15 else { return nil }
         return Double(text.replacingOccurrences(of: ",", with: ""))
     }
 
-    /// Nur reine Tage. Uhrzeiten und Zeiträume kann Folio nicht speichern, sie bleiben Text.
+    /// Plain days only. Folio cannot store times and periods; they stay text.
     static func date(_ text: String) -> CalendarDay? {
         if let match = text.wholeMatch(of: /([A-Za-z]+) ([0-9]{1,2}), ([0-9]{4})/) {
             let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]

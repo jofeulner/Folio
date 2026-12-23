@@ -1,7 +1,7 @@
 import FolioCore
 import SwiftUI
 
-/// Einfache Tabelle im Text. Jede Zelle ist ein Textfeld wie ein Block.
+/// Simple table in the text. Every cell is a text view like a block.
 struct TableBlockView: View {
     private static let minimumColumnWidth: CGFloat = 120
 
@@ -65,7 +65,7 @@ struct TableBlockView: View {
 
     private func isHeader(_ row: Int, _ column: Int) -> Bool { table.hasHeaderRow && row == 0 || table.hasHeaderColumn && column == 0 }
 
-    /// Auch neben einem kurzen Text setzt ein Klick den Cursor in die Zelle.
+    /// A click next to a short text also puts the caret into the cell.
     private func cellBackground(_ cell: TableCell, row: Int, column: Int) -> some View {
         Button { model.focus(.block(cell.id), of: pageID) } label: {
             Rectangle().fill(.theme(isHeader(row, column) ? Theme.sidebar : Theme.page)).contentShape(.rect)
@@ -75,7 +75,7 @@ struct TableBlockView: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: Zeilen und Spalten
+    // MARK: Rows and columns
 
     private func rowMenu(_ row: Int, isVisible: Bool) -> some View {
         menu(L("Aktionen für Zeile \(String(row + 1))"), isVisible: isVisible, size: CGSize(width: 7, height: 20)) {
@@ -135,7 +135,7 @@ struct TableBlockView: View {
     }
 }
 
-/// Eigene Ansicht, damit beim Tippen nur die geänderte Zelle neu entsteht.
+/// A view of its own so that only the changed cell is rebuilt while typing.
 private struct TableCellView: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID

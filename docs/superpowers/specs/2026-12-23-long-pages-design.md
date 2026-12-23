@@ -1,23 +1,23 @@
-# Sehr lange Seiten
-**Stand:** umgesetzt am 23.12.2026. Zweiter Teil von Etappe M.
+# Very long pages
+**Status:** implemented on December 23, 2026. Second part of stage M.
 
-**Ziel:** Öffnen und Tippen bleiben auch auf Seiten mit tausenden Blöcken flüssig.
+**Goal:** Opening and typing stay fluid even on pages with thousands of blocks.
 
-## Messung
-Debug-Build, gemischte Blocktypen, Fenster 1000 × 700. Vorher war der Release-Build nicht schneller, die Zeit ging in das Layout aller Zeilen.
+## Measurement
+Debug build, mixed block types, window 1000 × 700. Before the change the release build was no faster; the time went into the layout of all rows.
 
-| Blöcke | Öffnen vorher | nachher | je Zeichen vorher | nachher | Return vorher | nachher |
+| Blocks | Opening before | after | per character before | after | Return before | after |
 |---|---|---|---|---|---|---|
-| 200 | 0,33 s | 0,03 s | 52 ms | 7 ms | 88 ms | 11 ms |
-| 1.000 | 2,99 s | 0,02 s | 281 ms | 9 ms | 690 ms | 10 ms |
-| 3.000 | 19,2 s | 0,02 s | 1.020 ms | 15 ms | 3.480 ms | 12 ms |
+| 200 | 0.33 s | 0.03 s | 52 ms | 7 ms | 88 ms | 11 ms |
+| 1,000 | 2.99 s | 0.02 s | 281 ms | 9 ms | 690 ms | 10 ms |
+| 3,000 | 19.2 s | 0.02 s | 1,020 ms | 15 ms | 3,480 ms | 12 ms |
 
-## Umsetzung
-- `LazyVStack` legt nur Zeilen in der Nähe des Bildes an. Textfelder merken sich ihre Höhe je Breite bis zur nächsten Textänderung.
-- Fokus und Markieren per Tastatur rollen zu Zeilen, die es gerade nicht gibt.
-- Verschwindet die Zeile mit der Schreibmarke, hält `CaretKeeper` den Tastaturfokus. Der nächste Tastendruck rollt zurück, alle Eingaben bis dahin landen dort. Beim Zurückrollen kehrt die Schreibmarke still zurück.
-- Beim Ziehen mit der Maus bleibt die Ausgangszeile bis zum Loslassen erhalten.
+## Implementation
+- `LazyVStack` only creates rows near the visible area. Text views remember their height per width until the text changes.
+- Focus and keyboard selection scroll to rows that currently do not exist.
+- If the row with the caret vanishes, `CaretKeeper` holds keyboard focus. The next key press scrolls back, and all input up to then ends up there. When scrolling back, the caret returns silently.
+- While dragging with the mouse, the starting row is kept until release.
 
-**Verworfen:** vergleichbare Zeilen (`Equatable`), ohne messbare Wirkung.
+**Rejected:** comparable rows (`Equatable`), without a measurable effect.
 
-**Grenzen:** Eine Markierung im Text geht verloren, wenn ihr Block aus dem Bild rollt, nur die Schreibmarke bleibt. Die Länge des Rollbalkens ist geschätzt. Eine einzelne sehr große Tabelle wird weiter vollständig angelegt (1.000 Zellen: etwa 1 s).
+**Limitations:** A selection in the text is lost when its block scrolls out of view, only the caret stays. The length of the scroll bar is estimated. A single very large table is still created completely (1,000 cells: about 1 s).

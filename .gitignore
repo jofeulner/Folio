@@ -11,7 +11,7 @@ xcuserdata/
 *.xcodeproj/project.xcworkspace/
 *.xcresult
 
-# Lokale Einstellungen, Zugangsdaten und Signierung
+# Local settings, credentials and signing
 .claude/settings.local.json
 .env
 .env.*
@@ -20,6 +20,6 @@ xcuserdata/
 *.mobileprovision
 *.provisionprofile
 
-# Fertige Programme
+# Built apps
 *.app
 *.dmg

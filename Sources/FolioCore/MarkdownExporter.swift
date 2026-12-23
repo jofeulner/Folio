@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MarkdownExporter {
-    /// assetFolder ist der Ordner der Bilder und Dateien neben der Markdown-Datei.
+    /// assetFolder is the folder of images and files next to the Markdown file.
     public static func markdown(
         for page: Page, untitled: String = "Ohne Titel", assetFolder: String = "Assets",
         properties: [(name: String, text: String)] = [],
@@ -14,7 +14,7 @@ public enum MarkdownExporter {
         return output + body(page, untitled: untitled, assetFolder: assetFolder, pageTitle: pageTitle) + "\n"
     }
 
-    /// Nur Blöcke, etwa für die Zwischenablage.
+    /// Blocks only, for example for the pasteboard.
     public static func markdown(
         for blocks: [Block], untitled: String = "Ohne Titel", pageTitle: (UUID) -> String? = { _ in nil }
     ) -> String {
@@ -59,7 +59,7 @@ public enum MarkdownExporter {
         return output
     }
 
-    /// Eine Ansicht als Tabelle, mit ihren Filtern, ihrer Sortierung und ihren sichtbaren Spalten.
+    /// A view as a table, with its filters, its sorting and its visible properties.
     public static func table(
         for page: Page, database: Database, view: SavedView, entries: [Page],
         index: PageIndex = .empty, titleColumn: String = "Name", untitled: String = "Ohne Titel"
@@ -80,14 +80,14 @@ public enum MarkdownExporter {
     private static func fenced(_ code: String, language: String?) -> String {
         var fence = "```"
         while code.contains(fence) { fence += "`" }
-        // Der Name steht in der Zaunzeile und darf sie nicht verlassen.
+        // The name is part of the fence line and must not leave it.
         let tag = language.map { $0.filter { !$0.isWhitespace && $0 != "`" } } ?? ""
         return fence + tag + "\n" + code + "\n" + fence
     }
 
-    /// Setzt Bereiche in verschachtelte Markdown-Zeichen um. Farben haben keine Entsprechung.
+    /// Converts ranges into nested Markdown marks. Colors have no equivalent.
     private static func inline(_ content: RichText) -> String {
-        // Seitenverweise führen nur innerhalb von Folio irgendwohin.
+        // Page links only lead somewhere within Folio.
         let marks = content.marks.filter { $0.style != .color && $0.style != .background && $0.linkedPageID == nil }
         guard !marks.isEmpty else { return content.text }
         func delimiters(_ mark: TextMark) -> (String, String) {
@@ -108,7 +108,7 @@ public enum MarkdownExporter {
         for (position, next) in zip(bounds, bounds.dropFirst() + [source.length]) {
             while open.contains(where: { $0.end <= position }) { output += delimiters(open.removeLast()).1 }
             let starting = marks.filter { $0.start <= position && $0.end > position && !open.contains($0) }
-            // Code zuletzt öffnen, darin gelten keine anderen Zeichen.
+            // Open code last, no other marks apply inside it.
             for mark in starting.sorted(by: { ($0.style == .code ? 1 : 0, -$0.end) < ($1.style == .code ? 1 : 0, -$1.end) }) {
                 output += delimiters(mark).0
                 open.append(mark)

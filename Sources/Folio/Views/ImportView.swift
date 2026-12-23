@@ -1,7 +1,7 @@
 import FolioCore
 import SwiftUI
 
-/// Vorschau und Fortschritt eines Imports.
+/// Preview and progress of an import.
 struct ImportView: View {
     @Environment(WorkspaceModel.self) private var model
     @State private var showsWarnings = false

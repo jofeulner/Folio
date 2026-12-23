@@ -1,69 +1,69 @@
-# Paket 4: Import aus Notion und Markdown
+# Package 4: Import from Notion and Markdown
 
-**Stand:** freigegeben und umgesetzt am 21.12.2026, Ansatz 1.
+**Status:** approved and implemented on December 21, 2026, approach 1.
 
-**Ziel:** Vorhandene Notizen in einem Schritt nach Folio holen, aus einem Notion-Export oder aus einem Ordner mit Markdown-Dateien, etwa aus Obsidian. Die Quelle bleibt unverändert, nichts geht stillschweigend verloren.
+**Goal:** Bring existing notes into Folio in one step, from a Notion export or from a folder of Markdown files, for example from Obsidian. The source stays unchanged, nothing is lost silently.
 
-**Nicht-Ziele:** Laufender Abgleich mit der Quelle, Verbindung zum Notion-Konto, HTML- und PDF-Exporte, einzelne CSV-Dateien ohne Notion, Kommentare. „Ausbau“ aus dem Paketnamen ist damit nicht abgedeckt und bekommt einen eigenen Entwurf.
+**Non-goals:** ongoing sync with the source, connection to the Notion account, HTML and PDF exports, individual CSV files without Notion, comments. "Extensions" from the package name is not covered by this and gets a design of its own.
 
-## Ablauf
+## Flow
 
 ```
-Ablage > Importieren …        (⇧⌘I, auch im Plus neben „Seiten“)
-  1. ZIP-Datei, Ordner oder einzelne .md-Dateien wählen
-  2. Vorschau:
+Ablage > Importieren …        (⇧⌘I, also in the plus button next to "Seiten")
+  1. Choose a ZIP file, a folder or individual .md files
+  2. Preview:
 
      Notion-Export „Export-2026.zip“
      142 Seiten · 3 Datenbanken · 38 Bilder
      ⚠ 4 Dateien werden nicht übernommen   [anzeigen]
                           [Abbrechen]  [Importieren]
 
-  3. Fortschritt mit Abbrechen
-  4. Eine neue Seite „Import 21.12.2026“ mit allem darunter
-     und einem Bericht als Text
+  3. Progress with cancel
+  4. A new page "Import 21.12.2026" with everything below it
+     and a report as text
 ```
 
-- Vor dem Klick auf „Importieren“ schreibt Folio nichts in den Workspace.
-- Alles landet unter einer neuen Seite. Vorhandene Seiten werden nie geändert oder zusammengeführt. Wer den Import nicht behalten will, legt diese eine Seite in den Papierkorb.
-- Ein zweiter Import derselben Quelle legt alles noch einmal an.
-- Bricht der Import ab oder scheitert er, bleibt das bis dahin Übernommene unter der Importseite. Der Bericht nennt die Stelle.
+- Folio writes nothing to the workspace before "Importieren" is clicked.
+- Everything is placed under a new page. Existing pages are never changed or merged. To discard the import, move this one page to the trash.
+- Importing the same source a second time creates everything once more.
+- If the import is cancelled or fails, what has been imported so far stays under the import page. The report names the point.
 
-## Was übernommen wird
+## What is imported
 
-| Quelle | In Folio |
+| Source | In Folio |
 |---|---|
-| Überschriften, Listen, Aufgaben, Zitate, Code, Trennlinien | dieselben Blöcke, mit Einrückung |
-| Fett, kursiv, durchgestrichen, Code, Weblinks | Formatierung |
-| Bilder neben den Dateien | Bildblöcke, Kopie unter `Assets/` |
-| Links zwischen den Dateien, `[[Titel]]` | Seitenverweise mit Rückverweisen |
-| Ordner (Markdown), Unterseiten (Notion) | Seitenbaum |
-| Hinweisboxen von Notion (`<aside>`) | Hinweisblöcke |
-| Datenbanken von Notion (CSV mit Eintragsdateien) | Datenbanken, jeder Eintrag eine Seite |
-| YAML-Kopf (Obsidian) | `title` als Titel, der Rest bleibt als Codeblock am Seitenanfang |
-| Tabellen im Text | Codeblock mit dem Originaltext, denn Folio hat noch keinen Tabellenblock |
-| Andere Anhänge, etwa PDF | nicht übernommen, der Name bleibt im Text und steht im Bericht |
+| Headings, lists, tasks, quotes, code, dividers | the same blocks, with indentation |
+| Bold, italic, strikethrough, code, web links | formatting |
+| Images next to the files | image blocks, copy under `Assets/` |
+| Links between the files, `[[Title]]` | page links with backlinks |
+| Folders (Markdown), subpages (Notion) | page tree |
+| Callouts from Notion (`<aside>`) | callout blocks |
+| Databases from Notion (CSV with entry files) | databases, every entry a page |
+| YAML header (Obsidian) | `title` as the title, the rest stays as a code block at the top of the page |
+| Tables in the text | code block with the original text, because Folio does not have a table block yet |
+| Other attachments, such as PDF | not imported, the name stays in the text and is listed in the report |
 
-**Datenbanken:** Eine CSV-Datei nennt keine Spaltentypen. Folio leitet Zahl, Datum, Kontrollkästchen, Link und Auswahl nur ab, wenn alle Werte der Spalte passen, sonst wird es Text. Der Typ lässt sich danach ändern. Verknüpfungen, Auswertungen und Formeln werden Text mit dem exportierten Wert. Ansichten und Filter stehen nicht im Export.
+**Databases:** A CSV file does not name property types. Folio infers number, date, checkbox, link and select only if all values of the column fit, otherwise it becomes text. The type can be changed afterwards. Relations, rollups and formulas become text with the exported value. Views and filters are not part of the export.
 
-**Beschriftete Links:** Ein Seitenverweis zeigt in Folio immer den Titel. Weicht die Beschriftung ab, bleibt sie davor stehen: „siehe hier (Umzug)“.
+**Labeled links:** A page link in Folio always shows the title. If the label differs, it stays in front: "see here (Moving)".
 
-**Auswahl** wird eine Spalte nur, wenn sich kurze Werte im Schnitt mindestens einmal wiederholen. Daten mit Uhrzeit bleiben Text, weil Folio nur Tage speichert.
+**Select** is only used for a column if short values repeat at least once on average. Dates with a time stay text, because Folio only stores days.
 
-## Ansätze
-1. **Dateien lesen, erst planen, dann schreiben (gewählt).** Der Import baut im Speicher einen vollständigen Plan aus Seiten, Bildern und Warnungen. Die Vorschau zeigt ihn, erst danach wird geschrieben. Beide Quellen nutzen denselben Weg, Notion ergänzt nur IDs in Dateinamen, CSV und Hinweisboxen. ZIP-Dateien entpackt das mitgelieferte macOS-Werkzeug in einen temporären Ordner.
-2. **Direkt über die Notion-Schnittstelle.** Liefert Spaltentypen und Verknüpfungen genauer. Braucht aber einen Zugangsschlüssel und Netz, und Folio soll keine Zugangsdaten verwalten.
-3. **HTML-Export von Notion.** Enthält mehr Gestaltung, ist aber aufwendig zu lesen und hilft bei Markdown nicht.
+## Approaches
+1. **Read files, plan first, then write (chosen).** The import builds a complete plan of pages, images and warnings in memory. The preview shows it; only then is anything written. Both sources use the same path, Notion only adds IDs in file names, CSV and callouts. ZIP files are unpacked into a temporary folder by the tool included with macOS.
+2. **Directly through the Notion API.** Provides property types and relations more precisely. But it needs an access key and a network connection, and Folio should not manage credentials.
+3. **HTML export from Notion.** Contains more of the design, but is laborious to read and does not help with Markdown.
 
-## Sicherheit und Daten
-- Pfade aus Archiven und Links dürfen nicht aus dem gewählten Ordner hinausführen. Symbolische Links werden übersprungen.
-- Obergrenzen für Dateigröße und entpackte Größe schützen vor beschädigten Archiven. Überschreitungen stehen im Bericht.
-- Das Dateiformat ändert sich nicht. Temporäre Dateien werden nach dem Import gelöscht.
-- Kein Netzzugriff: Bilder mit Webadresse bleiben Links.
+## Safety and data
+- Paths from archives and links must not lead out of the chosen folder. Symbolic links are skipped.
+- Limits for file size and unpacked size protect against damaged archives. Exceeding them is listed in the report.
+- The file format does not change. Temporary files are deleted after the import.
+- No network access: images with a web address stay links.
 
-## Prüfung
-- Automatisch mit künstlichen Exporten: Seitenbaum, Umlaute in Pfaden, doppelte Titel, Links in beide Richtungen, Bilder, Datenbanken mit und ohne Werte, defekte Dateien, Abbruch, Ausbruch aus dem Ordner. Die Quelle ist danach Byte für Byte unverändert.
-- Ein Import von 1.000 Seiten wird gemessen.
-- **Unsicher:** Notion beschreibt den Aufbau des Exports nicht vollständig. IDs in Dateinamen und `_all.csv` sind nur durch fremde Werkzeuge belegt. Ein echter Export muss deshalb von Hand geprüft werden, durch den Nutzer in der App.
+## Verification
+- Automated with artificial exports: page tree, umlauts in paths, duplicate titles, links in both directions, images, databases with and without values, broken files, cancelling, escaping from the folder. Afterwards the source is unchanged byte for byte.
+- An import of 1,000 pages is measured.
+- **Uncertain:** Notion does not fully describe the structure of the export. IDs in file names and `_all.csv` are only documented by third-party tools. A real export must therefore be checked by hand, by the user in the app.
 
-## Reihenfolge
-Teil A: Markdown-Ordner mit Vorschau und Bericht. Teil B: Notion-Export samt Datenbanken. Die App bleibt nach jedem Teil startbar.
+## Order
+Part A: Markdown folder with preview and report. Part B: Notion export including databases. The app stays launchable after every part.

@@ -116,7 +116,7 @@ struct SidebarToggle: View {
     }
 }
 
-/// Aktionen einer Seite, im Kontextmenü und in der Kopfzeile.
+/// Actions of a page, in the context menu and the top bar.
 struct PageActions: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID
@@ -151,7 +151,7 @@ private struct PageRow: View {
     @Environment(WorkspaceModel.self) private var model
     let node: PageNode
     let level: Int
-    /// Favoriten sind flach und behalten ihren Platz im Baum.
+    /// Favorites are flat and keep their place in the tree.
     var isMovable = true
     @State private var isHovering = false
     @State private var zone: DropZone?
@@ -201,7 +201,7 @@ private struct PageRow: View {
         .accessibilityLabel(displayTitle(node.title))
         .accessibilityAddTraits(model.selectedPageID == node.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.select(node.id) }
-        // Die Knöpfe der Zeile erscheinen nur unter dem Mauszeiger.
+        // The buttons of the row only appear under the mouse pointer.
         .accessibilityActions { PageActions(pageID: node.id) }
     }
 
@@ -211,7 +211,7 @@ private struct PageRow: View {
         return isHovering ? .theme(Theme.hover) : .clear
     }
 
-    /// Das Symbol wird beim Überfahren zum Pfeil, wenn es Unterseiten gibt.
+    /// The icon turns into an arrow on hover if there are subpages.
     @ViewBuilder
     private var disclosure: some View {
         if isMovable, !node.children.isEmpty {
@@ -336,7 +336,7 @@ private struct TrashView: View {
     }
 }
 
-/// Endgültiges Löschen, immer mit Rückfrage.
+/// Permanent deletion, always with confirmation.
 struct DeleteButton: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID

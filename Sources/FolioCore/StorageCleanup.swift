@@ -21,18 +21,18 @@ public struct BackupReport: Equatable, Sendable {
 }
 
 extension Page {
-    /// Namen unter Assets/, die diese Seite braucht.
+    /// Names under Assets/ that this page needs.
     public var assetNames: Set<String> { Set(blocks.compactMap(\.asset) + [cover?.asset].compactMap { $0 }) }
 }
 
-/// Aufräumen nur auf ausdrücklichen Wunsch. Vor jedem Löschen wird neu geprüft.
+/// Cleans up only on explicit request. Everything is checked again before each deletion.
 extension FileWorkspaceStore {
-    /// So lange gilt eine Datei nie als ungenutzt: Ihre Seite kann noch unterwegs sein, etwa von einem anderen Mac.
+    /// A file never counts as unused for this long: its page may still be on its way, for example from another Mac.
     static let assetGracePeriod: TimeInterval = 7 * 86_400
-    /// Aus diesem Zeitraum bleibt jede Sicherung, davor die neueste je Seite und Tag (UTC).
+    /// Every backup from this period is kept; before that, the newest per page and day (UTC).
     static let fullBackupPeriod: TimeInterval = 86_400
 
-    // MARK: Sicherungen
+    // MARK: Backups
 
     public func backupReport() throws -> BackupReport {
         guard let workspaceID else { throw WorkspaceError.notOpened }
@@ -62,22 +62,22 @@ extension FileWorkspaceStore {
         return removable.count
     }
 
-    /// Etwa 20251221-120000000-1a2b3c4d.json, wie backUp sie anlegt.
+    /// Such as 20251221-120000000-1a2b3c4d.json, as created by backUp.
     private static func isBackupName(_ name: String) -> Bool {
         name.wholeMatch(of: /[0-9]{8}-[0-9]{9}-[0-9A-Fa-f]{8}\.json/) != nil
     }
 
-    // MARK: Ungenutzte Dateien
+    // MARK: Unused files
 
     public func unusedAssets(alsoUsed: Set<String>) throws -> [StoredFile] {
         let snapshot = try load()
         guard snapshot.problems.isEmpty, snapshot.unresolvedConflicts.isEmpty else { throw WorkspaceError.assetUseUnknown }
         guard files.state(of: assetsURL) == .available else { return [] }
-        // Auf üblichen Volumes ist die Schreibweise egal, also auch hier.
+        // On common volumes the case of names does not matter, so it does not matter here either.
         let used = Set(snapshot.pages.flatMap(\.page.assetNames).map { $0.lowercased() }).union(alsoUsed.map { $0.lowercased() })
         let cutoff = now().addingTimeInterval(-Self.assetGracePeriod)
         return try files.list(assetsURL).compactMap { name in
-            // Folio benennt seine Dateien nach einer UUID. Alles andere stammt nicht von Folio.
+            // Folio names its files after a UUID. Everything else is not from Folio.
             guard UUID(uuidString: (name as NSString).deletingPathExtension) != nil, !used.contains(name.lowercased()) else { return nil }
             let url = assetsURL.appending(path: name)
             guard files.state(of: url) == .available else { return nil }

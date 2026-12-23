@@ -2,7 +2,7 @@ import FolioCore
 
 struct StorageOverview: Equatable {
     let backups: BackupReport
-    /// nil, wenn eine unlesbare Seite oder ein Konflikt die Prüfung verhindert.
+    /// nil if an unreadable page or a conflict prevents the check.
     let unusedAssets: [StoredFile]?
 }
 
@@ -12,7 +12,7 @@ enum StoragePhase: Equatable {
 }
 
 extension WorkspaceModel {
-    /// Namen, die nur im Speicher vorkommen: Entwürfe, Widerrufen-Schritte und die Zwischenablage.
+    /// Names that only exist in memory: drafts, undo steps and the pasteboard.
     private var assetNamesInMemory: Set<String> {
         var names = Set(pagesInMemory.flatMap(\.assetNames))
         names.formUnion(BlockClipboard.read()?.blocks.compactMap(\.asset) ?? [])
@@ -21,7 +21,7 @@ extension WorkspaceModel {
 
     func measureStorage() async { await updateStorage { _ in } }
 
-    /// Löscht nur, was die Übersicht zuletzt als entbehrlich gezeigt hat.
+    /// Deletes only what the overview last showed as dispensable.
     func thinBackups() async {
         guard case .ready(let overview) = storagePhase else { return }
         await updateStorage { _ = try await $0.removeBackups(overview.backups.removable) }
@@ -35,7 +35,7 @@ extension WorkspaceModel {
 
     func closeStorage() { storagePhase = nil }
 
-    /// Führt die Aktion aus und misst danach neu, auch wenn sie nur teilweise gelang.
+    /// Performs the action and then measures again, even if it succeeded only partly.
     private func updateStorage(_ action: (any WorkspaceStore) async throws -> Void) async {
         guard let store, phase == .ready, storagePhase != .working else { return }
         storagePhase = .working
@@ -52,7 +52,7 @@ extension WorkspaceModel {
         } catch {
             failure = failure ?? describe(error)
         }
-        // Inzwischen geschlossen oder ein anderer Workspace geöffnet.
+        // Closed in the meantime, or another workspace was opened.
         if storagePhase == .working { storagePhase = result.map(StoragePhase.ready) }
         if let failure { storagePhase = nil; errorMessage = failure }
     }

@@ -6,14 +6,14 @@ struct StorageCleanupTests {
     let folder: TemporaryFolder
     init() throws { folder = try TemporaryFolder() }
 
-    private static let noon = Date(timeIntervalSince1970: 1_766_318_400) // 21.12.2025, 12:00 UTC
+    private static let noon = Date(timeIntervalSince1970: 1_766_318_400) // December 21, 2025, 12:00 UTC
     private var trash: URL { folder.url.appending(path: "Trash") }
 
     private func store(files: (any FileAccess)? = nil, now: Date = noon) -> FileWorkspaceStore {
         FileWorkspaceStore(root: folder.workspace, backupRoot: folder.backups, files: files ?? localFiles, now: { now })
     }
 
-    /// Verschiebt in einen Testordner statt in den echten Papierkorb.
+    /// Moves to a test folder instead of the real trash.
     private var localFiles: LocalFileAccess {
         let trash = trash
         return LocalFileAccess(moveToTrash: {
@@ -22,7 +22,7 @@ struct StorageCleanupTests {
         })
     }
 
-    /// Dateien wirken durch die vorgestellte Uhr alt genug.
+    /// Files appear old enough because the clock is set ahead.
     private func laterStore(files: (any FileAccess)? = nil) -> FileWorkspaceStore {
         store(files: files, now: Date().addingTimeInterval(30 * 86_400))
     }
@@ -38,7 +38,7 @@ struct StorageCleanupTests {
         return directory
     }
 
-    // MARK: Sicherungen
+    // MARK: Backups
 
     @Test func missingBackupFolderCountsAsEmpty() async throws {
         let store = store()
@@ -55,7 +55,7 @@ struct StorageCleanupTests {
         let directory = try writeBackups(old + recent, in: "\(workspaceID.uuidString)/\(UUID().uuidString)")
         let report = try await store.backupReport()
         #expect(report.total.count == 7 && report.total.reduce(0) { $0 + $1.size } == 35)
-        // Vom 20.12. bleibt die neueste, sie liegt innerhalb der letzten 24 Stunden.
+        // The newest one from December 20 stays; it lies within the last 24 hours.
         #expect(Set(report.removable.map(\.url.lastPathComponent)) == [old[0], old[2], old[3]])
 
         #expect(try await store.removeBackups(report.removable) == 3)
@@ -72,7 +72,7 @@ struct StorageCleanupTests {
         let foreign = try writeBackups(old, in: "\(workspaceID.uuidString)/Eigene Kopien")
         let page = try writeBackups(["Notiz.json", "20251201-alt.json"], in: "\(workspaceID.uuidString)/\(UUID().uuidString)")
         #expect(try await store.backupReport() == BackupReport(total: [], removable: []))
-        // Auch eine untergeschobene Liste löscht nichts davon.
+        // Even a forged list does not delete any of these.
         let files = [rescue, other, foreign].flatMap { folder in old.map { StoredFile(url: folder.appending(path: $0), size: 5) } }
         #expect(try await store.removeBackups(files) == 0)
         #expect([rescue, other, foreign, page].allSatisfy { names(in: $0).count == 2 })
@@ -87,7 +87,7 @@ struct StorageCleanupTests {
         #expect(try await store.backupReport().total.count == 1)
     }
 
-    // MARK: Ungenutzte Dateien
+    // MARK: Unused files
 
     @Test func onlyUnreferencedFolioFilesAreUnused() async throws {
         let store = laterStore()
@@ -116,7 +116,7 @@ struct StorageCleanupTests {
     @Test func recentlyAddedFilesAreNotReported() async throws {
         let store = store(now: Date().addingTimeInterval(6 * 86_400))
         _ = try await store.open()
-        // Das Änderungsdatum des Originals sagt nichts darüber, seit wann die Kopie hier liegt.
+        // The modification date of the original says nothing about how long the copy has been here.
         let source = folder.url.appending(path: "Alt.pdf")
         try Data("alt".utf8).write(to: source)
         let past = Date(timeIntervalSince1970: 0)

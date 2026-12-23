@@ -1,7 +1,7 @@
 import FolioCore
 import SwiftUI
 
-/// Monatsansicht. Jeder Eintrag steht an dem Tag seiner Datumsspalte.
+/// Month view. Each entry appears on the day of its date property.
 struct DatabaseCalendar: View {
     fileprivate static let chipHeight: CGFloat = 22
     private static let minimumWeekHeight: CGFloat = 100
@@ -131,7 +131,7 @@ private struct DayCell: View {
         let label = DatabaseCalendar.format(day, .dateTime.weekday(.wide).day().month(.wide).year())
         let room = max(Int((height - 28) / (DatabaseCalendar.chipHeight + 2)), 1)
         let shown = entries.count > room ? max(room - 1, 1) : entries.count
-        // Die Knöpfe zum Anlegen liegen neben den Einträgen statt dahinter, damit ein Klick eindeutig ist.
+        // The buttons for creating lie beside the entries rather than behind them, so that a click is unambiguous.
         VStack(alignment: .leading, spacing: 2) {
             Button(action: create) {
                 HStack {
@@ -200,7 +200,7 @@ private struct CalendarChip: View {
 
     private var visible: [DatabaseProperty] { database.properties.filter { !(view.hidden ?? []).contains($0.id) } }
 
-    /// Farbe der ersten sichtbaren Auswahl.
+    /// Color of the first visible select value.
     private var color: BlockColor? {
         for property in visible where property.kind == .select {
             if case .select(let id) = database.value(of: property, in: entry) { return property.option(id)?.color }
@@ -254,7 +254,7 @@ private struct CalendarChip: View {
 }
 
 private extension [Page] {
-    /// Der gerade benannte Eintrag steht vorn, damit sein Textfeld immer zu sehen ist.
+    /// The entry being named comes first so that its text field is always visible.
     func editedFirst(_ id: UUID?) -> [Page] {
         guard let id, let index = firstIndex(where: { $0.id == id }) else { return self }
         return [self[index]] + self[..<index] + self[(index + 1)...]
@@ -274,7 +274,7 @@ private extension View {
     }
 }
 
-/// Einträge ohne Datum, damit sie im Kalender nicht verschwinden. Hierher gezogen verliert ein Eintrag sein Datum.
+/// Entries without a date, so that they do not vanish from the calendar. An entry dragged here loses its date.
 private struct UndatedList: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID

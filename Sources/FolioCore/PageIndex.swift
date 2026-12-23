@@ -1,12 +1,12 @@
 import Foundation
 
-/// Nachschlagewerk über alle geladenen Seiten. Grundlage für Verknüpfungen, Gegenspalten und Auswertungen,
-/// die deshalb nie in Dateien stehen müssen.
+/// Lookup across all loaded pages. Basis for relations, reverse properties and rollups,
+/// which therefore never have to be stored in files.
 public struct PageIndex: Sendable {
     public static let empty = PageIndex([])
 
     private let pages: [UUID: Page]
-    /// Verknüpfungsspalte, dann Zieleintrag, dann verknüpfende Einträge.
+    /// Relation property, then target entry, then linking entries.
     private let sources: [UUID: [UUID: [UUID]]]
     private let untitled: String
 
@@ -25,7 +25,7 @@ public struct PageIndex: Sendable {
         self.untitled = untitled
     }
 
-    /// Nur Seiten außerhalb des Papierkorbs.
+    /// Only pages outside the trash.
     public func page(_ id: UUID) -> Page? { pages[id] }
 
     public func title(_ id: UUID) -> String { pages[id].map { $0.title.isEmpty ? untitled : $0.title } ?? "" }
@@ -34,7 +34,7 @@ public struct PageIndex: Sendable {
         pages.values.filter { $0.parentID == database }.sorted(by: PageTree.precedes)
     }
 
-    /// Einträge aus `ids`, die es in der Datenbank gibt.
+    /// Entries from `ids` that exist in the database.
     func known(_ ids: [UUID], in database: UUID?) -> [UUID] {
         var seen: Set<UUID> = []
         return ids.filter { pages[$0] != nil && pages[$0]?.parentID == database && seen.insert($0).inserted }
@@ -50,7 +50,7 @@ public struct PageIndex: Sendable {
 public enum RollupFunction: String, Codable, Sendable, CaseIterable {
     case count, sum, average, min, max
 
-    /// nil, wenn es nichts zu rechnen gibt.
+    /// nil if there is nothing to calculate.
     func apply(_ numbers: [Double]) -> Double? {
         guard !numbers.isEmpty else { return nil }
         let result: Double? = switch self {
@@ -75,7 +75,7 @@ extension Database {
         }
     }
 
-    /// Rechnet nur über gespeicherte Zahlen, nie über andere Auswertungen. Ein Kreis kann so nicht entstehen.
+    /// Calculates only over stored numbers, never over other rollups. That way no cycle can arise.
     func rollup(_ property: DatabaseProperty, _ page: Page, _ index: PageIndex) -> Double? {
         guard let relation = property.relationID.flatMap(self.property), let function = property.function,
               relation.kind == .relation || relation.kind == .reverse else { return nil }

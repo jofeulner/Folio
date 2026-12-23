@@ -1,12 +1,12 @@
-# Produkt und Abnahme
-Folio richtet sich zunächst an eine Person mit mehreren Macs. Sie kann ohne Anmeldung von einem leeren Ordner zur ersten strukturierten Notiz gelangen und diese offline bearbeiten.
+# Product and acceptance
+Folio is initially aimed at one person with several Macs. They can get from an empty folder to a first structured note without signing in, and edit it offline.
 
-## Erster Durchlauf
-1. „Ordner auswählen“ öffnet den nativen Ordnerdialog. Erkläre, dass ein lokaler Ordner oder ein Ordner in iCloud Drive möglich ist. Initialisiere nur einen leeren Ordner oder öffne einen erkannten Folio-Workspace.
-2. ⌘N erstellt „Ohne Titel“ und fokussiert das Titelfeld. Gleiche Titel sind erlaubt. Return wechselt in den ersten Textblock.
-3. Am Anfang eines leeren Blocks öffnet / die Blockauswahl. Unterstütze Absatz, Überschrift und Aufgabe. Return fügt einen Block ein, Escape schließt das Menü. Deutsche Umlaute und mehrzeiliges Einfügen erhalten.
-4. Eine Unterseite lässt sich über das Kontextmenü anlegen. ⌘K durchsucht Titel und Blocktexte ohne Beachtung der Großschreibung. Ein Treffer öffnet die Seite.
-5. Schließen und erneutes Öffnen erhält Reihenfolge, Titel, Hierarchie und Häkchen. Ein Markdown-Export ist ohne Folio lesbar.
+## First run
+1. "Ordner auswählen" opens the native folder dialog. Explain that a local folder or a folder in iCloud Drive can be used. Initialize only an empty folder, or open a recognized Folio workspace.
+2. ⌘N creates "Ohne Titel" and focuses the title field. Identical titles are allowed. Return moves to the first text block.
+3. At the start of an empty block, / opens the block menu. Support paragraph, heading and task. Return inserts a block, Escape closes the menu. Preserve German umlauts and multi-line pasting.
+4. A subpage can be created through the context menu. ⌘K searches titles and block texts, ignoring case. A hit opens the page.
+5. Closing and reopening preserves order, titles, hierarchy and check marks. A Markdown export is readable without Folio.
 
-## Grenzen
-Folio ist für eine Person gedacht. Teamarbeit (Freigaben, Kommentare, Gäste, Echtzeitbearbeitung) ist dauerhaft ausgeschlossen. Keine Garantie für sofortigen Abgleich. Keine automatische Löschung. Datenbanken, iOS und KI folgen erst nach stabiler Dateiverwaltung.
+## Limits
+Folio is meant for one person. Teamwork (sharing, comments, guests, real-time editing) is permanently excluded. No guarantee of immediate syncing. No automatic deletion. Databases, iOS and AI follow only once file handling is stable.

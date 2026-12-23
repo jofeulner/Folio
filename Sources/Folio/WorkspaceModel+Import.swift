@@ -13,7 +13,7 @@ enum ImportFailure: Equatable {
 }
 
 extension WorkspaceModel {
-    /// Liest die Quelle und zeigt danach die Vorschau. Schreibt nichts.
+    /// Reads the source and then shows the preview. Writes nothing.
     func prepareImport(_ urls: [URL], temporaryRoot: URL = FileManager.default.temporaryDirectory) {
         guard phase == .ready, importPhase == nil, let first = urls.first else { return }
         let name = urls.count == 1 ? first.lastPathComponent : L("\(String(urls.count)) Dateien")
@@ -37,7 +37,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Beim Lesen und in der Vorschau verwirft das alles, beim Schreiben hält es nach der laufenden Seite an.
+    /// While reading and in the preview this discards everything; while writing it stops after the current page.
     func cancelImport() {
         importTask?.cancel()
         switch importPhase {
@@ -58,7 +58,7 @@ extension WorkspaceModel {
     private func performImport(_ plan: ImportPlan, name: String) async {
         let date = Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().locale(Locale(identifier: "de_DE")))
         var root = Page(id: plan.rootID, title: L("Import \(date)"))
-        // Steht schon in der Datei, falls Folio während des Imports beendet wird.
+        // Already in the file in case Folio quits during the import.
         root.blocks = [Block(text: L("Dieser Import aus „\(name)“ wurde nicht abgeschlossen."))]
         let result = await writeImport(plan, root: root) { importPhase = .writing(done: $0, total: plan.pages.count) }
         mutate(plan.rootID, .untracked) { $0.blocks = Self.report(plan, name: name, written: result.count, failure: result.failure) }
@@ -83,7 +83,7 @@ extension WorkspaceModel {
         let warnings = plan.warnings
         if !warnings.isEmpty {
             blocks.append(Block(kind: .heading3, text: L("Hinweise")))
-            // Der Bericht soll auch bei sehr vielen Hinweisen eine benutzbare Seite bleiben.
+            // The report should remain a usable page even with a great many warnings.
             blocks += warnings.prefix(500).map { Block(kind: .bulleted, text: "\($0.path): \(describe($0.reason))") }
             if warnings.count > 500 { blocks.append(Block(text: L("Weitere Hinweise: \(String(warnings.count - 500))"))) }
         }

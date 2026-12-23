@@ -2,7 +2,7 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Emoji der Seite oder ein neutrales Blatt.
+/// Emoji of the page or a neutral sheet.
 struct PageIcon: View {
     let icon: String?
     var isDatabase = false
@@ -59,7 +59,7 @@ struct PageIconView: View {
     let pageID: UUID
     let icon: String?
     let hasCover: Bool
-    /// Für Datenbanken, deren Kopf beim Scrollen stehen bleibt.
+    /// For databases whose header stays in place while scrolling.
     var isCompact = false
     @State private var isHovering = false
 
@@ -183,7 +183,7 @@ struct EmojiButton<Label: View>: View {
 }
 
 extension Character {
-    /// Ziffern und # gelten in Unicode ebenfalls als Emoji und werden hier ausgeschlossen.
+    /// Unicode also treats digits and # as emoji; they are excluded here.
     var isEmoji: Bool {
         guard let first = unicodeScalars.first, first.properties.isEmoji else { return false }
         return first.properties.isEmojiPresentation || unicodeScalars.contains { $0.value == 0xFE0F }

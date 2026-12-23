@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Fehler und Konflikte einer Seite, jeweils mit einer möglichen Aktion.
+/// Errors and conflicts of a page, each with a possible action.
 struct PageNotices: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID

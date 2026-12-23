@@ -1,12 +1,12 @@
-# Releaseplan
-## 0.1 · Lokale Vorschau
-Startbares Swift-Paket, Workspace, Seiten, drei Blocktypen, Speichern, Wiederöffnen, Suche und Export. Erst freigeben, wenn die lokalen Tests in TESTING.md bestehen.
+# Release plan
+## 0.1 · Local preview
+Launchable Swift package, workspace, pages, three block types, saving, reopening, search and export. Release only once the local tests in TESTING.md pass.
 
 ## 0.2 · iCloud Drive
-Koordinierter Dateizugriff, Konfliktkopien, lokale Historie und Wiederherstellung. Erst nach Tests auf zwei Macs als synchronisierbar bewerben.
+Coordinated file access, conflict copies, local history and recovery. Advertise as syncable only after tests on two Macs.
 
-## 0.3 · Öffentliche Beta
-Sandbox, Signierung, Barrierefreiheit, Papierkorb, Favoriten, Import einfacher Markdown-Dateien. README, CONTRIBUTING, Lizenzentscheidung und macOS-CI vor Veröffentlichung prüfen.
+## 0.3 · Public beta
+Sandbox, signing, accessibility, trash, favorites, import of simple Markdown files. Check README, CONTRIBUTING, the license decision and macOS CI before release.
 
-## Danach
-Tabellen und Kanban auf denselben Datensätzen. iPhone und iPad mit gemeinsamem FolioCore. Anhänge, Backlinks und optionale lokale KI je nach Nachfrage.
+## Later
+Tables and Kanban on the same records. iPhone and iPad with a shared FolioCore. Attachments, backlinks and optional local AI depending on demand.

@@ -1,9 +1,10 @@
-# Architektur
-Erstelle Package.swift mit Bibliothek FolioCore, ausführbarem Target Folio und FolioCoreTests. Öffne das Paket direkt in Xcode. Für die spätere signierte Distribution ein App-Target mit Sandbox und benutzergewähltem Lese-/Schreibzugriff ergänzen.
+# Architecture
+`Folio.xcodeproj` is the project for working in Xcode. It contains the app Folio, the framework FolioCore and the test targets FolioTests and FolioCoreTests. `Package.swift` describes the same targets for `swift build` and `swift test`. Both use the same folders, so new files need no entry in either. Changes to targets, build settings or resources must be made in both. For later signed distribution, add a sandbox with user-selected read and write access.
 
-- FolioCore enthält Codable-Werttypen, Validierung, Markdown-Export und ein WorkspaceStore-Protokoll. Kein SwiftUI-Import.
-- FileWorkspaceStore als actor serialisiert lokale Lese- und Schreibvorgänge. Abhängigkeiten für Dateizugriff und Uhr injizieren, damit sich Fehler simulieren lassen.
-- @MainActor @Observable WorkspaceModel hält Auswahl, Entwürfe und Speicherstatus pro Seiten-ID. Eine abgeschlossene ältere Speicherung darf einen neueren Entwurf nicht als gespeichert markieren.
-- SwiftUI verbindet NavigationSplitView, Seitenbaum, Editor und Suche. Jede Blockzeile verwendet ihre stabile ID als Identität. Keine Dateioperationen in body.
-- Änderungen nach 500 ms Ruhe speichern. Beim Seitenwechsel ausstehende Änderungen sichern. Beim Beenden ggf. über NSApplicationDelegate auf Abschluss warten. Bei Fehlern Abbruch oder erneuten Versuch ermöglichen.
-- Für den Prototyp Ordner bei Bedarf neu wählen. In einer Sandbox Zugriff über Security-Scoped Bookmarks lokal verwalten. Keine Bookmarks im Workspace speichern.
+- FolioCore contains Codable value types, validation, Markdown export and a WorkspaceStore protocol. It does not import SwiftUI.
+- FileWorkspaceStore, an actor, serializes local reads and writes. Inject dependencies for file access and the clock so that errors can be simulated.
+- @MainActor @Observable WorkspaceModel holds the selection, drafts and save status per page ID. A completed older save must not mark a newer draft as saved.
+- SwiftUI connects NavigationSplitView, page tree, editor and search. Every block row uses its stable ID as its identity. No file operations in body.
+- Save changes after 500 ms of inactivity. Save pending changes when switching pages. When quitting, wait for completion through NSApplicationDelegate if necessary. On errors, allow cancelling or trying again.
+- `Bundle.resources` finds texts and the icon: in the app itself for the Xcode project, in the resource bundle for the package.
+- For the prototype, choose the folder again when needed. In a sandbox, manage access locally through security-scoped bookmarks. Do not store bookmarks in the workspace.

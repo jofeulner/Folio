@@ -4,13 +4,13 @@ import UniformTypeIdentifiers
 
 extension WorkspaceModel {
     enum FilePlacement {
-        /// Unter dem Block. Bilder werden zu Bildblöcken.
+        /// Below the block. Images become image blocks.
         case after(UUID)
-        /// Füllt einen leeren Dateiblock.
+        /// Fills an empty file block.
         case into(UUID)
     }
 
-    /// Kopiert Dateien in den Workspace und fügt sie in einem Schritt ein.
+    /// Copies files into the workspace and inserts them in one step.
     func addFiles(_ urls: [URL], _ placement: FilePlacement, of id: UUID) async {
         guard let store, !urls.isEmpty else { return }
         filesBeingAdded += urls.count
@@ -38,7 +38,7 @@ extension WorkspaceModel {
                 case .after(let blockID): anchor = blockID
                 case .into(let blockID):
                     anchor = blockID
-                    // Der Block kann sich während des Kopierens geändert haben.
+                    // The block may have changed while copying.
                     if let index = page.index(of: blockID), page.blocks[index].kind == .file, page.blocks[index].asset == nil {
                         var first = rest.removeFirst()
                         first.id = blockID
@@ -56,13 +56,13 @@ extension WorkspaceModel {
         UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true && NSImage(contentsOf: url) != nil
     }
 
-    /// Name für eine Kopie außerhalb. Der Text stammt aus der Seitendatei und darf keinen Pfad bilden.
+    /// Name for a copy outside the workspace. The text comes from the page file and must not form a path.
     static func fileName(of block: Block) -> String {
         let name = block.text.components(separatedBy: CharacterSet(charactersIn: "/:\0\n")).joined(separator: "-")
         return name.isEmpty || name.hasPrefix(".") ? block.asset ?? "Datei" : String(name.suffix(200))
     }
 
-    /// Zeigt eine Kopie. So starten Programme und Skripte nie durch einen Klick, und die Ablage bleibt unverändert.
+    /// Shows a copy. That way a click never launches apps or scripts, and the stored file stays unchanged.
     func previewFile(_ block: Block) async {
         guard let store, let asset = block.asset else { return }
         let folder = previewFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -78,10 +78,10 @@ extension WorkspaceModel {
         }
     }
 
-    /// Erst beim Beenden, denn aus der Vorschau heraus kann ein anderes Programm die Kopie geöffnet haben.
+    /// Only on quit, because another app may have opened the copy from the preview.
     func removePreviews() { try? FileManager.default.removeItem(at: previewFolder) }
 
-    /// Schreibt den Anhang an einen gewählten Ort. Eine vorhandene Datei wird erst ersetzt, wenn die Kopie fertig ist.
+    /// Writes the attachment to a chosen location. An existing file is only replaced once the copy is complete.
     func saveFile(_ block: Block, to url: URL) async {
         guard let store, let asset = block.asset else { return }
         do {

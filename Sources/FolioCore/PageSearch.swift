@@ -4,12 +4,12 @@ public struct SearchHit: Identifiable, Hashable, Sendable {
     public var id: UUID { pageID }
     public let pageID: UUID
     public let title: String
-    /// Text des ersten passenden Blocks, nil bei einem reinen Titeltreffer.
+    /// Text of the first matching block, nil for a pure title match.
     public let snippet: String?
 }
 
 public enum PageSearch {
-    /// Höchstens ein Treffer je Seite, Titeltreffer zuerst.
+    /// At most one hit per page, title matches first.
     public static func hits(for query: String, in pages: [Page]) -> [SearchHit] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }

@@ -1,18 +1,18 @@
-# Mehrere Blöcke markieren
-**Stand:** umgesetzt am 21.12.2026. Letzter Teil von Etappe L.
+# Selecting several blocks
+**Status:** implemented on December 21, 2026. Last part of stage L.
 
-**Ziel:** Mehrere Blöcke auswählen und zusammen kopieren, löschen oder verschieben. Beim Kopieren bleibt die Formatierung.
+**Goal:** Select several blocks and copy, delete or move them together. Copying keeps the formatting.
 
-## Ansätze
-1. **Ganze Blöcke markieren (gewählt), wie in Notion.** Innerhalb eines Blocks wird weiter Text markiert, darüber hinaus ganze Blöcke. Funktioniert für Bilder, Tabellen und Dateien genauso.
-2. Ein einziges Textfeld für die ganze Seite: freie Markierung mitten im Satz über Blöcke hinweg, dafür ein neuer Editor mit hohem Risiko für vorhandene Funktionen.
+## Approaches
+1. **Select whole blocks (chosen), as in Notion.** Within a block, text is still selected; beyond it, whole blocks. Works the same way for images, tables and files.
+2. A single text view for the whole page: free selection mid-sentence across blocks, but a new editor with a high risk for existing features.
 
-## Verhalten
-- **Maus:** Aus einem Block in einen anderen ziehen. Rechts neben dem Text beginnt das Ziehen gleich mit ganzen Blöcken. ⇧Klick erweitert.
-- **Tastatur:** ⇧↑ und ⇧↓ am Rand des Texts, Esc für den aktuellen Block, zweimal ⌘A für alle. Pfeiltasten wandern, Return oder Esc führt zurück in den Text.
-- **Befehle:** ⌘C, ⌘X, ⌘V (fügt darunter ein), Löschen, ⌘D, Tab und ⇧Tab, ⇧⌘↑ und ⇧⌘↓. Am Griff eines markierten Blocks gelten Menü und Ziehen für alle. Jeder Befehl ist ein Schritt für ⌘Z.
-- Unterblöcke gehören immer dazu, auch zugeklappte.
-- Buchstaben ersetzen die Markierung nicht, damit ein Tippfehler keine Absätze löscht.
-- **Zwischenablage:** Folio legt die Blöcke vollständig ab, andere Programme bekommen Markdown. Auch ein Textausschnitt behält beim Einfügen in Folio Formatierung und Verweise. Aus einem anderen Ordner kommen Bilder und Dateien nicht mit, Folio weist darauf hin.
+## Behavior
+- **Mouse:** Drag from one block to another. To the right of the text, dragging starts with whole blocks right away. ⇧ click extends.
+- **Keyboard:** ⇧↑ and ⇧↓ at the edge of the text, Esc for the current block, ⌘A twice for all. Arrow keys move, Return or Esc leads back into the text.
+- **Commands:** ⌘C, ⌘X, ⌘V (inserts below), delete, ⌘D, Tab and ⇧Tab, ⇧⌘↑ and ⇧⌘↓. On the grip of a selected block, menu and dragging apply to all. Every command is one step for ⌘Z.
+- Children always belong to the selection, including collapsed ones.
+- Letters do not replace the selection, so that a typo does not delete paragraphs.
+- **Pasteboard:** Folio stores the blocks completely, other apps get Markdown. A piece of text also keeps its formatting and links when pasted into Folio. Images and files from another folder do not come along; Folio points this out.
 
-**Nicht enthalten:** Markierung mitten im Satz über mehrere Blöcke, Farbe oder Typ für mehrere Blöcke zugleich, Beginn des Ziehens im Seitentitel oder weit außerhalb der Textspalte.
+**Not included:** selection mid-sentence across several blocks, color or type for several blocks at once, starting to drag in the page title or far outside the text column.

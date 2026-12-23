@@ -2,7 +2,7 @@ import FolioCore
 import Foundation
 
 extension WorkspaceModel {
-    /// Ändert eine Tabelle in einem Schritt. Liefert die Änderung eine Zelle, bekommt sie den Cursor.
+    /// Changes a table in one step. If the change returns a cell, it receives the caret.
     func editTable(_ blockID: UUID, of id: UUID, _ change: (inout TextTable) -> UUID?) {
         var target: UUID?
         mutate(id) { page in
@@ -13,7 +13,7 @@ extension WorkspaceModel {
         if let target { focus(.block(target), of: id) }
     }
 
-    /// Verteilt kopierte Tabellenzellen. Liefert false, wenn der Text keine enthält.
+    /// Distributes copied table cells. Returns false if the text contains none.
     func pasteCells(_ text: String, into cellID: UUID, of id: UUID) -> Bool {
         guard text.contains("\t"), let block = page(id)?.tableBlock(containing: cellID) else { return false }
         let lines = (text.hasSuffix("\n") ? String(text.dropLast()) : text).components(separatedBy: "\n")

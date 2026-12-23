@@ -1,50 +1,50 @@
-# Persistenzformat v7
-Nur Datenbanken mit einer Kalenderansicht werden als schemaVersion 7 geschrieben, alle anderen Seiten behalten ihre Version. Einträge ändern ihr Format nicht. Ältere Folio-Stände zeigen v7-Seiten als unbekannte Version an und lassen sie unverändert.
+# Persistence format v7
+Only databases with a calendar view are written as schemaVersion 7; all other pages keep their version. The format of entries does not change. Older Folio builds show v7 pages as an unknown version and leave them unchanged.
 
-- **views**: `layout` kann auch `calendar` sein. `dateBy` nennt optional die Datumsspalte, sonst gilt die erste.
+- **views**: `layout` can also be `calendar`. `dateBy` optionally names the date property, otherwise the first one applies.
 
-## Persistenzformat v6
-Nur Seiten mit einem Dateiblock werden als schemaVersion 6 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v6-Seiten als unbekannte Version an und lassen sie unverändert.
+## Persistence format v6
+Only pages with a file block are written as schemaVersion 6; all others keep their version. Older Folio builds show v6 pages as an unknown version and leave them unchanged.
 
-- Blocktyp **file**: `text` ist der ursprüngliche Dateiname, `asset` der Name unter `Assets/`, `fileSize` optional die Größe in Byte. Ohne `asset` ist noch keine Datei gewählt.
-- Folio löscht Dateien unter `Assets/` nie von selbst. Ungenutzte legt es nur nach Bestätigung in den Papierkorb von macOS.
+- Block type **file**: `text` is the original file name, `asset` the name under `Assets/`, `fileSize` optionally the size in bytes. Without `asset`, no file has been chosen yet.
+- Folio never deletes files under `Assets/` on its own. It moves unused ones to the macOS trash only after confirmation.
 
-## Persistenzformat v5
-Nur Seiten mit einer Tabelle im Text werden als schemaVersion 5 geschrieben, alle anderen behalten ihre Version. Ältere Folio-Stände zeigen v5-Seiten als unbekannte Version an und lassen sie unverändert.
+## Persistence format v5
+Only pages with a table in the text are written as schemaVersion 5; all others keep their version. Older Folio builds show v5 pages as an unknown version and leave them unchanged.
 
-- Blocktyp **table** mit dem Feld `table`: `rows` ist eine Liste von Zeilen, jede Zeile eine Liste von Zellen `{"id", "text", "marks"}`. Dazu optional `headerRow` und `headerColumn`.
-- Alle Zeilen haben gleich viele Zellen, mindestens eine. Zellen-IDs sind auf der Seite eindeutig, auch gegenüber Blöcken.
+- Block type **table** with the field `table`: `rows` is a list of rows, each row a list of cells `{"id", "text", "marks"}`. Optionally also `headerRow` and `headerColumn`.
+- All rows have the same number of cells, at least one. Cell IDs are unique on the page, including against blocks.
 
-## Persistenzformat v4
-Nur Datenbanken mit Verknüpfung, Gegenspalte oder Auswertung und Einträge mit Verknüpfungen werden als schemaVersion 4 geschrieben. Alle anderen Seiten bleiben v2 oder v3. Ältere Folio-Stände zeigen v4-Seiten als unbekannte Version an und lassen sie unverändert.
+## Persistence format v4
+Only databases with a relation, reverse property or rollup and entries with relations are written as schemaVersion 4. All other pages stay v2 or v3. Older Folio builds show v4 pages as an unknown version and leave them unchanged.
 
-- **relation**: `databaseID` nennt die Zieldatenbank. Der Wert im Eintrag ist `{"relation": [IDs]}`. IDs fehlender Einträge bleiben erhalten.
-- **reverse**: `databaseID` und `relationID` nennen die Verknüpfung in der anderen Datenbank. Kein Wert in der Datei.
-- **rollup**: `relationID` nennt eine Verknüpfung oder Gegenspalte derselben Datenbank, `columnID` eine Zahlenspalte der verknüpften, `function` ist count, sum, average, min oder max. Kein Wert in der Datei.
-- **Seitenverweise im Text** brauchen kein neues Format: Markierung `link` mit dem Wert `folio:page/<ID>` über dem zuletzt bekannten Titel. Aktuelle Titel setzt Folio beim Anzeigen ein und schreibt sie erst mit der nächsten Bearbeitung.
+- **relation**: `databaseID` names the target database. The value in the entry is `{"relation": [IDs]}`. IDs of missing entries are preserved.
+- **reverse**: `databaseID` and `relationID` name the relation in the other database. No value in the file.
+- **rollup**: `relationID` names a relation or reverse property of the same database, `columnID` a number property of the linked one, `function` is count, sum, average, min or max. No value in the file.
+- **Page links in the text** need no new format: a `link` mark with the value `folio:page/<ID>` over the last known title. Folio inserts current titles when displaying and writes them only with the next edit.
 
-## Persistenzformat v3
-Nur Datenbanken und Einträge mit Werten werden als schemaVersion 3 geschrieben, alle anderen Seiten bleiben v2. Ältere Folio-Stände zeigen v3-Seiten als unbekannte Version an und lassen sie unverändert.
+## Persistence format v3
+Only databases and entries with values are written as schemaVersion 3; all other pages stay v2. Older Folio builds show v3 pages as an unknown version and leave them unchanged.
 
-- **database** macht eine Seite zur Datenbank: `properties` (id, name, kind, options) und `views` (id, name, layout, hidden, widths, groupBy, sort, filters), mindestens eine Ansicht. Einträge sind die Unterseiten, also Seiten mit passender parentID.
-- **values** steht im Eintrag: Eigenschafts-ID zu einem Objekt mit genau einem Feld, etwa `{"number": 3}`. Typen: text, number, select (ID), multiSelect (IDs), date (`JJJJ-MM-TT`, ohne Zeitzone), checkbox, url.
-- Werte ohne passende Spalte oder mit anderem Typ bleiben erhalten und werden nicht angezeigt.
+- **database** makes a page a database: `properties` (id, name, kind, options) and `views` (id, name, layout, hidden, widths, groupBy, sort, filters), at least one view. Entries are the subpages, meaning pages with a matching parentID.
+- **values** is stored in the entry: property ID to an object with exactly one field, such as `{"number": 3}`. Types: text, number, select (ID), multiSelect (IDs), date (`YYYY-MM-DD`, without a time zone), checkbox, url.
+- Values without a matching property or with a different type are preserved and not shown.
 
-## Persistenzformat v2
-Der Ordner enthält workspace.json (eigenes schemaVersion 1 und eine stabile workspaceID), `Pages/<UUID>.json` je Seite und `Assets/` für Bilder. v1-Seiten werden gelesen und erst beim ersten Bearbeiten als v2 geschrieben, nach der üblichen Sicherung. **Folio 0.1 kann v2-Seiten nicht öffnen**, zeigt sie als unbekannte Version an und lässt sie unverändert.
+## Persistence format v2
+The folder contains workspace.json (its own schemaVersion 1 and a stable workspaceID), `Pages/<UUID>.json` for each page and `Assets/` for images. v1 pages are read and written as v2 only when first edited, after the usual backup. **Folio 0.1 cannot open v2 pages**, shows them as an unknown version and leaves them unchanged.
 
-Felder der Seite zusätzlich zu v1, alle bis auf position optional: icon (Emoji), cover (`{"preset": Name}` oder `{"asset": Dateiname}`), favorite, position (Reihenfolge unter Geschwistern, dann Titel, dann ID), trashedAt (ISO 8601).
+Page fields in addition to v1, all optional except position: icon (emoji), cover (`{"preset": name}` or `{"asset": file name}`), favorite, position (order among siblings, then title, then ID), trashedAt (ISO 8601).
 
-Blocktypen: paragraph, heading1, heading2, heading3, task, bulleted, numbered, toggle, quote, callout, code, divider, image, page. Die Liste ist flach, indent gibt die Ebene an. Unterblöcke sind die folgenden, tiefer eingerückten Blöcke. Weitere Felder: marks, checked (nur task), collapsed, color, background, icon, asset, pageID, language (nur code, etwa `swift`; unbekannte Namen bleiben erhalten).
+Block types: paragraph, heading1, heading2, heading3, task, bulleted, numbered, toggle, quote, callout, code, divider, image, page. The list is flat, indent gives the level. Children are the following blocks with greater indentation. Further fields: marks, checked (task only), collapsed, color, background, icon, asset, pageID, language (code only, such as `swift`; unknown names are preserved).
 
-marks sind Bereiche in UTF-16-Einheiten: `{"start": 0, "length": 4, "style": "bold"}`. Stile: bold, italic, underline, strikethrough, code, link, color, background. value enthält bei link die Adresse, bei Farben gray, brown, orange, yellow, green, blue, purple, pink oder red.
+marks are ranges in UTF-16 units: `{"start": 0, "length": 4, "style": "bold"}`. Styles: bold, italic, underline, strikethrough, code, link, color, background. value contains the address for link and gray, brown, orange, yellow, green, blue, purple, pink or red for colors.
 
-Asset-Namen dürfen nicht aus dem Ordner herausführen. Geöffnet werden nur Links mit http, https oder mailto. Bilder löscht Folio nie von selbst.
+Asset names must not lead out of the folder. Only links with http, https or mailto are opened. Folio never deletes images on its own.
 
-## Persistenzformat v1
-Ein Ordner enthält workspace.json mit schemaVersion 1 und einer stabilen workspaceID (UUID). Unter Pages/ liegt pro Seite eine Datei namens <UUID>.json. Die ID bleibt beim Umbenennen oder Verschieben gleich.
+## Persistence format v1
+A folder contains workspace.json with schemaVersion 1 and a stable workspaceID (UUID). Under Pages/ there is one file per page named <UUID>.json. The ID stays the same when renaming or moving.
 
-Beispiel für eine Seite
+Example of a page
 
 ```json
 {
@@ -60,6 +60,6 @@ Beispiel für eine Seite
 }
 ```
 
-Blocktypen paragraph, heading und task. checked nur bei task erforderlich. Arrayposition bestimmt die Reihenfolge. Geschwister nach Titel, dann ID sortieren. Revision bei jedem Speichern als neue UUID erzeugen. Ungültige IDs, Zyklen, unbekannte Versionen oder Blocktypen niemals still verwerfen. Betroffene Dateien unverändert lassen und Fehler anzeigen. Verwaiste Seiten separat anzeigen.
+Block types paragraph, heading and task. checked is required only for task. The array position determines the order. Sort siblings by title, then ID. Generate revision as a new UUID with every save. Never silently discard invalid IDs, cycles, unknown versions or block types. Leave affected files unchanged and show an error. Show orphaned pages separately.
 
-JSON ist die einzige bearbeitete Quelle. Markdown beim Export erzeugen, mit Seitentitel als H1, Überschriften als H2 und Aufgaben als - [ ] bzw. - [x]. Keine parallele Speicherung zweier Wahrheiten. Suche zunächst im Speicher. Spätere Tabellen erhalten ein eigenes Schema und je Datensatz eine Datei.
+JSON is the only source that is edited. Generate Markdown on export, with the page title as H1, headings as H2 and tasks as - [ ] or - [x]. No parallel storage of two truths. Search in memory at first. Later tables get their own schema and one file per record.

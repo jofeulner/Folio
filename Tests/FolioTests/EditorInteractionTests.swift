@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import Folio
 
-/// Bedient die echte Oberfläche in einem Fenster dieses Prozesses, ohne Systemtastatur.
+/// Operates the real interface in a window of this process, without the system keyboard.
 @MainActor @Suite(.serialized)
 final class EditorInteractionTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "FolioTests-\(UUID().uuidString)")
@@ -56,7 +56,7 @@ final class EditorInteractionTests {
         try await settle()
     }
 
-    /// Schreibt ein Bild, wenn FOLIO_SNAPSHOT_DIR gesetzt ist.
+    /// Writes an image if FOLIO_SNAPSHOT_DIR is set.
     private func snapshot(_ name: String) throws {
         guard let directory = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"], let view = window.contentView,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
@@ -144,7 +144,7 @@ final class EditorInteractionTests {
         try await settle()
         #expect(try focusedView().selectedRange() == NSRange(location: 0, length: 4))
         try snapshot("format")
-        // Am Ende des fetten Worts wird fett weitergeschrieben.
+        // At the end of the bold word, typing continues in bold.
         try focusedView().setSelectedRange(NSRange(location: 4, length: 0))
         try type("er")
         try await settle()
@@ -194,7 +194,7 @@ final class EditorInteractionTests {
         #expect(model.page(id)?.blocks[2].indent == 1)
     }
 
-    /// Mausklick an einem Punkt des Fensters. Das Fenster ist dafür geöffnet, aber durchsichtig.
+    /// Mouse click at a point in the window. The window is open for this, but transparent.
     private func click(_ point: NSPoint) async throws {
         window.alphaValue = 0
         window.orderFrontRegardless()
@@ -260,7 +260,7 @@ final class EditorInteractionTests {
         #expect(NSApp.windows.count > before)
     }
 
-    /// Seite mit fünf Blöcken, der zweite hat einen Unterblock und fetten Text.
+    /// Page with five blocks; the second has a child and bold text.
     private func makeNote() async throws -> (id: UUID, blocks: [Block]) {
         await model.createPage()
         let id = try #require(model.selectedPageID)
@@ -285,7 +285,7 @@ final class EditorInteractionTests {
 
     private var pressed: NSView?
 
-    /// Stellt Mausereignisse selbst zu. Den ersten Klick in ein inaktives Fenster verwirft macOS.
+    /// Delivers mouse events itself. macOS discards the first click into an inactive window.
     private func mouse(_ type: NSEvent.EventType, _ point: NSPoint, _ flags: NSEvent.ModifierFlags = []) async throws {
         let event = try #require(NSEvent.mouseEvent(
             with: type, location: point, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -316,13 +316,13 @@ final class EditorInteractionTests {
         let start = first.convert(NSPoint(x: 2, y: 8), to: nil)
         try await mouse(.leftMouseDown, start)
         #expect(window.firstResponder === first && model.blockSelection == nil)
-        // Im selben Block wird Text markiert.
+        // Within the same block, text is selected.
         try await mouse(.leftMouseDragged, NSPoint(x: start.x + 200, y: start.y))
         #expect(first.selectedRange().length == 4 && model.blockSelection == nil)
         try await mouse(.leftMouseDragged, last.convert(NSPoint(x: 20, y: 8), to: nil))
         #expect(selectedTexts() == ["Eins", "Zwei fett", "Drei", "", "Vier"])
         #expect(window.firstResponder is BlockSelectionKeys.KeyView && first.selectedRange().length == 0)
-        // Zurück im ersten Block markiert die Maus wieder Text, danach erneut Blöcke.
+        // Back in the first block the mouse selects text again, then blocks once more.
         try await mouse(.leftMouseDragged, NSPoint(x: start.x + 200, y: start.y))
         #expect(model.blockSelection == nil && first.selectedRange().length == 4)
         let second = try textView("Zwei fett")
@@ -334,7 +334,7 @@ final class EditorInteractionTests {
         try await settle()
         try snapshot("selection-dark")
 
-        // ⇧Klick erweitert, ein einfacher Klick führt zurück in den Text.
+        // Shift-click extends, a plain click leads back into the text.
         let end = last.convert(NSPoint(x: 5, y: 8), to: nil)
         try await mouse(.leftMouseDown, end, .shift)
         try await mouse(.leftMouseUp, end, .shift)
@@ -343,7 +343,7 @@ final class EditorInteractionTests {
         try await mouse(.leftMouseUp, end)
         #expect(model.blockSelection == nil && window.firstResponder === last)
 
-        // Neben dem Text beginnt das Ziehen gleich mit ganzen Blöcken.
+        // Beside the text, dragging starts with whole blocks right away.
         let margin = NSPoint(x: end.x + 0, y: second.convert(NSPoint(x: 0, y: 8), to: nil).y)
         let edge = NSPoint(x: first.convert(first.bounds, to: nil).maxX + 30, y: margin.y)
         try await mouse(.leftMouseDown, edge)
@@ -379,7 +379,7 @@ final class EditorInteractionTests {
         try await settle()
         #expect(model.page(id)?.blocks == blocks)
 
-        // Einfügen im Text behält Formatierung und Einrückung.
+        // Pasting into text keeps formatting and indentation.
         model.focusBlock(blocks[4].id, of: id, at: 4)
         try await settle()
         try focusedView().paste(nil)
@@ -390,7 +390,7 @@ final class EditorInteractionTests {
         model.undo()
         try await settle()
 
-        // Esc markiert den Block, ⌘A im leeren oder ganz markierten Text alle.
+        // Esc selects the block, Command-A in empty or fully selected text selects all.
         model.focusBlock(blocks[4].id, of: id, at: 1)
         try await settle()
         try await press(#selector(NSResponder.cancelOperation(_:)))
@@ -420,7 +420,7 @@ final class EditorInteractionTests {
         model.mutate(id, .untracked) { $0.blocks[0].text = "a\nb\nc" }
         model.focusBlock(blocks[0].id, of: id, at: 5)
         try await settle()
-        // Nach oben markieren und zurück darf nicht in ganze Blöcke springen.
+        // Selecting upwards and back must not jump to whole blocks.
         for _ in 0..<2 { try await press(#selector(NSResponder.moveUpAndModifySelection(_:))) }
         #expect(try focusedView().selectedRange().length >= 4 && model.blockSelection == nil)
         try await press(#selector(NSResponder.moveDownAndModifySelection(_:)))
@@ -439,7 +439,7 @@ final class EditorInteractionTests {
         try focusedView().paste(nil)
         try await settle()
         #expect(model.page(id)?.blocks[0].content == RichText("Einsi fett", marks: [TextMark(start: 6, length: 4, style: .bold)]))
-        // Im Titel bleibt nur der Text.
+        // Only the text remains in the title.
         model.focusTitle(of: id)
         try await settle()
         try focusedView().paste(nil)
@@ -492,7 +492,7 @@ final class EditorInteractionTests {
         try type("bald")
         #expect(model.page(id)?.blocks[0].content.marks == block.content.marks)
 
-        // Die Schreibmarke bleibt außerhalb, die Markierung nimmt den ganzen Verweis.
+        // The caret stays outside, the selection takes the whole link.
         let view = try focusedView()
         view.setSelectedRange(NSRange(location: 11, length: 0))
         view.doCommand(by: #selector(NSResponder.moveLeft(_:)))
@@ -515,7 +515,7 @@ final class EditorInteractionTests {
         #expect(try focusedView().selectedRange().location == 6)
     }
 
-    /// Datenbank mit drei Einträgen und mehreren Eigenschaften.
+    /// Database with three entries and several properties.
     private func makeDatabase() async throws -> UUID {
         await model.createDatabase()
         let id = try #require(model.selectedPageID)
@@ -551,7 +551,7 @@ final class EditorInteractionTests {
         #expect(texts() == [["", ""], ["", ""], ["", ""]])
         #expect(try focusedView().accessibilityLabel() == "Zeile 1, Spalte 1")
 
-        // Kürzel und Blockauswahl gibt es in Zellen nicht.
+        // Shortcuts and the block menu do not exist in cells.
         try type("# /")
         try await press(#selector(NSResponder.insertTab(_:)))
         try type("B")
@@ -567,7 +567,7 @@ final class EditorInteractionTests {
         #expect(model.page(id)?.textBlock(selection.blockID)?.content.marks.map(\.style) == [.bold])
         try await settle()
 
-        // Tab in der letzten Zelle legt eine Zeile an, Return darunter verlässt die Tabelle.
+        // Tab in the last cell adds a row, Return below it leaves the table.
         for _ in 0..<3 { try await press(#selector(NSResponder.insertTab(_:))) }
         #expect(texts().count == 4)
         #expect(try focusedView().accessibilityLabel() == "Zeile 4, Spalte 1")
@@ -584,7 +584,7 @@ final class EditorInteractionTests {
         try await press(#selector(NSResponder.moveUp(_:)))
         #expect(try focusedView().accessibilityLabel() == "Zeile 4, Spalte 1")
 
-        // Klick in die leere Fläche einer Zelle, dann auf "Zeile anfügen".
+        // Click into the empty area of a cell, then on "Zeile anfügen".
         window.alphaValue = 0
         let field = try focusedView()
         let frame = field.convert(field.bounds, to: nil)
@@ -681,12 +681,12 @@ final class EditorInteractionTests {
         let rotors: [NSAccessibilityCustomRotor]
     }
 
-    /// Der Baum, den auch VoiceOver bekommt. SwiftUI baut ihn erst auf, wenn sich ein Hilfsprogramm meldet.
+    /// The tree that VoiceOver gets as well. SwiftUI only builds it once an assistive app announces itself.
     private func accessibilityTree() async throws -> [AccessibleItem] {
         let attribute = "AXEnhancedUserInterface"
         window.alphaValue = 0
         window.orderFrontRegardless()
-        // Ohne Selector warnt der Compiler: Einen neueren Weg dafür gibt es nicht.
+        // Without a selector the compiler warns: there is no newer way to do this.
         let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
         _ = NSApp.perform(setter, with: true, with: attribute)
         defer {
@@ -738,7 +738,7 @@ final class EditorInteractionTests {
         let actions = try #require(tree.first { $0.name == "Blockaktionen: Inhalt heading1" })
         #expect(actions.actions.contains("Block darunter einfügen") && actions.actions.contains("Nach oben"))
         #expect(tree.contains { $0.name == "Blockaktionen: Trennlinie" })
-        // Ein Halt für die Aktionen je Block, nicht zwei.
+        // One stop for the actions per block, not two.
         #expect(!tree.contains { $0.name == "Block darunter einfügen" })
         #expect(tree.contains { $0.role == "AXTextArea" && $0.name == "Nummerierte Liste, 1" })
         #expect(!tree.contains { $0.role == "AXStaticText" && $0.value == "1." })
@@ -809,13 +809,13 @@ final class EditorInteractionTests {
         var found: [String] = []
         while found.count < 5, let result = rotor.itemSearchDelegate?.rotor(rotor, resultFor: search) {
             found.append(result.customLabel ?? "?")
-            // Ferne Zeilen lädt VoiceOver über ein Token nach.
+            // VoiceOver loads distant rows through a token.
             let element = result.itemLoadingToken.flatMap { rotor.itemLoadingDelegate?.accessibilityElement(withToken: $0) } as? NSObject
             try await settle()
             #expect(element?.value(forKey: "accessibilityValue") as? String == result.customLabel)
             search.currentItem = result
         }
-        // Auch die Überschrift weit unterhalb des Bildes.
+        // Also the heading far below the visible area.
         #expect(found == ["Block 10", "Block 250"])
         #expect(model.blockRows.contains(blocks[250].id))
     }
@@ -983,7 +983,7 @@ final class EditorInteractionTests {
         try await settle()
         try snapshot("relations")
 
-        // Klick in die Zelle der Gegenspalte öffnet die Auswahl.
+        // A click into the cell of the reverse property opens the picker.
         window.alphaValue = 0
         let before = NSApp.windows.count
         try await click(NSPoint(x: 248 + 54 + 280 + 180 + 170, y: 700 - tableTop - 34 - 17))
@@ -1001,7 +1001,7 @@ final class EditorInteractionTests {
         try await settle()
         try snapshot("table")
 
-        // Klick in die erste Titelzelle öffnet das Textfeld, Return übernimmt.
+        // A click into the first title cell opens the text field, Return commits.
         let titleCell = NSPoint(x: 248 + 54 + 60, y: 700 - tableTop - 34 - 17)
         try await click(titleCell)
         let first = try #require(model.rows(of: id).first?.id)
@@ -1019,7 +1019,7 @@ final class EditorInteractionTests {
         window.appearance = NSAppearance(named: .darkAqua)
         try await settle()
         try snapshot("board-dark")
-        // Zweite Spalte, erste Karte.
+        // Second column, first card.
         try await click(NSPoint(x: 248 + 54 + 282 + 100, y: 700 - tableTop - 14 - 8 - 24 - 8 - 20))
         #expect(model.selectedPageID == first)
         try snapshot("entry")
@@ -1032,7 +1032,7 @@ final class EditorInteractionTests {
         model.addView(.calendar, to: id)
         let view = try #require(model.currentView(of: id))
         let property = try #require(model.page(id)?.database?.dateProperty(of: view)?.id)
-        // Ohne Datumsspalte erklärt die Ansicht, was fehlt.
+        // Without a date property the view explains what is missing.
         model.changeDatabase(id) { $0.removeProperty(property) }
         try await settle()
         try snapshot("calendar-empty")
@@ -1042,12 +1042,12 @@ final class EditorInteractionTests {
         let month = CalendarMonth(day)
         model.calendarMonths[view.id] = month
         let entries = model.rows(of: id).map(\.id)
-        // Einer bleibt ohne Datum, damit die Liste am Rand steht.
+        // One stays without a date so that the list at the side appears.
         for entry in entries.dropFirst() { model.setValue(.date(CalendarDay("2026-12-09")!), of: property, in: entry) }
         try await settle()
 
         let weeks = month.weeks(firstWeekday: Calendar.current.firstWeekday)
-        // Beim Einblenden begrenzt macOS das Fenster auf die Höhe des Bildschirms, deshalb erst danach messen.
+        // When showing the window macOS limits it to the height of the screen, so measure only afterwards.
         window.alphaValue = 0
         window.orderFrontRegardless()
         try await settle()
@@ -1058,7 +1058,7 @@ final class EditorInteractionTests {
             let height = max(100, ((size.height - top - 12) / CGFloat(weeks.count)).rounded(.down))
             return NSPoint(x: left + (CGFloat(column) + 0.5) * width / 7, y: size.height - top - CGFloat(row) * height - y)
         }
-        // Freier Platz im Tag legt an, das Textfeld nimmt sofort Eingaben.
+        // Free space in a day creates an entry, the text field accepts input immediately.
         try await click(try point(day, y: 70))
         let new = try #require(model.cellEdit?.pageID)
         #expect(!entries.contains(new) && model.page(new)?.values[property] == .date(day))
@@ -1068,7 +1068,7 @@ final class EditorInteractionTests {
         editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         try await settle()
         #expect(model.page(new)?.title == "Zahnarzt" && model.cellEdit == nil)
-        // Ein voller Tag zeigt nur so viele Einträge, wie hineinpassen.
+        // A full day only shows as many entries as fit.
         for _ in 0..<7 { await model.createEntry(in: id, values: [property: .date(CalendarDay("2026-12-22")!)]) }
         model.cancelCell()
         try await settle()
@@ -1076,14 +1076,14 @@ final class EditorInteractionTests {
         window.appearance = NSAppearance(named: .darkAqua)
         try await settle()
         try snapshot("calendar-dark")
-        // Ein Klick auf den Eintrag öffnet ihn, statt einen neuen anzulegen.
+        // A click on the entry opens it instead of creating a new one.
         let count = model.entries(of: id).count
         try await click(try point(day, y: 4 + 22 + 2 + 11))
         #expect(model.entries(of: id).count == count)
         #expect(model.selectedPageID == new)
         model.select(id)
         try await settle()
-        // „weitere“ und der Monatswechsel legen ebenfalls nichts an.
+        // "weitere" and changing the month do not create anything either.
         try await click(try point(#require(CalendarDay("2026-12-22")), y: 4 + 22 + 2 + 2 * 24 + 10))
         #expect(model.entries(of: id).count == count && model.selectedPageID == id)
         for child in window.childWindows ?? [] { child.close() }
@@ -1092,7 +1092,7 @@ final class EditorInteractionTests {
         #expect(model.calendarMonths[view.id] == month.adding(1) && model.entries(of: id).count == count)
     }
 
-    /// Unterkante der Werkzeugleiste: Kopfzeile, Symbol, Titel, Leiste, Linie.
+    /// Bottom edge of the toolbar: top bar, icon, title, toolbar, line.
     private var tableTop: CGFloat {
         func find(_ view: NSView) -> GrowingTextView? {
             if let field = view as? GrowingTextView, field.accessibilityLabel() == "Seitentitel" { return field }

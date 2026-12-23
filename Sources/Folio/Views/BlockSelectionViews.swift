@@ -2,14 +2,14 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// Findet zu einem Punkt im Fenster die Blockzeile.
+/// Finds the block row for a point in the window.
 @MainActor
 final class BlockRowRegistry {
     private let rows = NSHashTable<BlockRowAnchor.AnchorView>.weakObjects()
 
     fileprivate func add(_ view: BlockRowAnchor.AnchorView) { rows.add(view) }
 
-    /// Neben und zwischen den Zeilen gilt die nächste.
+    /// Beside and between rows, the nearest one counts.
     func block(at point: NSPoint, in window: NSWindow) -> UUID? {
         func distance(_ view: NSView) -> CGFloat {
             let frame = view.convert(view.bounds, to: nil)
@@ -18,10 +18,10 @@ final class BlockRowRegistry {
         return shown(in: window).min { distance($0) < distance($1) }?.blockID
     }
 
-    /// Rollt zu einer Zeile, die es in der Oberfläche gerade nicht gibt.
+    /// Scrolls to a row that currently does not exist in the interface.
     var scrollToMissing: (UUID) -> Void = { _ in }
 
-    /// SwiftUI hält verschwundene Zeilen eine Weile versteckt vor. Sie zählen nicht.
+    /// SwiftUI keeps vanished rows around hidden for a while. They do not count.
     private func shown(in window: NSWindow?) -> [BlockRowAnchor.AnchorView] {
         rows.allObjects.filter { $0.window != nil && $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
     }
@@ -34,11 +34,11 @@ final class BlockRowRegistry {
     }
 }
 
-/// Meldet Bewegungen mit gedrückter Maustaste weiter und rollt am Rand der Seite.
+/// Forwards movements while the mouse button is down and scrolls at the edge of the page.
 @MainActor
 final class SelectionDrag {
     private var timer: Timer?
-    /// Hält die Ausgangszeile fest, auch wenn sie beim Rollen aus der Oberfläche verschwindet.
+    /// Holds on to the starting row even if it vanishes from the interface while scrolling.
     private var origin: NSView?
     private var last: NSEvent?
     private var action: ((NSPoint, NSWindow) -> Void)?
@@ -54,7 +54,7 @@ final class SelectionDrag {
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self, weak content, weak window] _ in
             MainActor.assumeIsolated {
                 guard let self, let origin = self.origin, let content, let window, NSEvent.pressedMouseButtons & 1 == 1 else { self?.stop(); return }
-                // Eine verschwundene Zeile bekommt keine Mausereignisse mehr, also selbst nachsehen.
+                // A vanished row no longer receives mouse events, so check for ourselves.
                 let isGone = origin.window == nil || origin.isHiddenOrHasHiddenAncestor
                 if isGone { self.last = Self.drag(in: window) }
                 guard let last = self.last else { return }
@@ -82,7 +82,7 @@ final class SelectionDrag {
     }
 }
 
-/// Liegt in jeder Blockzeile. Kennt ihre Lage und markiert, wenn man rechts neben dem Text zu ziehen beginnt.
+/// Sits in every block row. Knows its position and selects when a drag starts to the right of the text.
 struct BlockRowAnchor: NSViewRepresentable {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID
@@ -105,7 +105,7 @@ struct BlockRowAnchor: NSViewRepresentable {
         private let drag = SelectionDrag()
         private var start: NSPoint?
 
-        /// Nur der leere Rand rechts. Für AppKit liegt diese Ansicht über Griff und Knöpfen der Zeile.
+        /// Only the empty right margin. For AppKit this view lies above the row's grip and buttons.
         override func hitTest(_ point: NSPoint) -> NSView? {
             let local = convert(point, from: superview)
             return bounds.contains(local) && local.x > bounds.maxX - Theme.gutter + 20 ? self : nil
@@ -133,7 +133,7 @@ struct BlockRowAnchor: NSViewRepresentable {
     }
 }
 
-/// Nimmt Tasten und Menübefehle entgegen, solange Blöcke markiert sind.
+/// Receives keys and menu commands while blocks are selected.
 struct BlockSelectionKeys: NSViewRepresentable {
     @Environment(WorkspaceModel.self) private var model
     let selection: BlockSelection?
@@ -161,7 +161,7 @@ struct BlockSelectionKeys: NSViewRepresentable {
             }
             self.count = count
             guard isNew else { return }
-            // Erst nach dem Update: Ein Fokuswechsel verändert selbst Modellzustand.
+            // Only after the update: a focus change modifies model state itself.
             DispatchQueue.main.async { [weak self] in
                 guard let self, serial != nil, model?.blockSelection?.serial == serial else { return }
                 window?.makeFirstResponder(self)
@@ -177,10 +177,10 @@ struct BlockSelectionKeys: NSViewRepresentable {
             return super.resignFirstResponder()
         }
 
-        // MARK: Tasten
+        // MARK: Keys
 
         override func keyDown(with event: NSEvent) { interpretKeyEvents([event]) }
-        /// Buchstaben ersetzen die Markierung nicht, sonst löschte ein Tippfehler ganze Absätze.
+        /// Letters do not replace the selection, otherwise a typo would delete whole paragraphs.
         override func insertText(_ insertString: Any) { NSSound.beep() }
 
         override func doCommand(by selector: Selector) {
@@ -215,7 +215,7 @@ struct BlockSelectionKeys: NSViewRepresentable {
             return true
         }
 
-        // MARK: Menü „Bearbeiten“
+        // MARK: Edit menu
 
         @objc func copy(_ sender: Any?) { model?.copySelectedBlocks() }
         @objc func cut(_ sender: Any?) { model?.cutSelectedBlocks() }

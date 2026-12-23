@@ -8,12 +8,12 @@ public enum TextStyle: String, Codable, Sendable, CaseIterable {
     case bold, italic, underline, strikethrough, code, link, color, background
 }
 
-/// Formatierter Bereich in UTF-16-Einheiten, passend zu NSRange.
+/// Formatted range in UTF-16 units, matching NSRange.
 public struct TextMark: Hashable, Codable, Sendable {
     public var start: Int
     public var length: Int
     public var style: TextStyle
-    /// Adresse bei link, Farbname bei color und background.
+    /// Address for link, color name for color and background.
     public var value: String?
 
     public var end: Int { start + length }
@@ -26,7 +26,7 @@ public struct TextMark: Hashable, Codable, Sendable {
     }
 }
 
-/// Text mit Formatierung. Die Bereiche sind immer sortiert, zusammengefasst und gültig.
+/// Text with formatting. The ranges are always sorted, merged and valid.
 public struct RichText: Hashable, Sendable {
     public let text: String
     public let marks: [TextMark]
@@ -78,7 +78,7 @@ public struct RichText: Hashable, Sendable {
         })
     }
 
-    /// Wahr, wenn der ganze Bereich den Stil trägt.
+    /// True if the whole range carries the style.
     public func covers(_ range: Range<Int>, with style: TextStyle, value: String? = nil) -> Bool {
         guard !range.isEmpty else { return false }
         var position = range.lowerBound

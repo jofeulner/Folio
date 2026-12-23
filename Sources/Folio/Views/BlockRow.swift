@@ -9,7 +9,7 @@ struct BlockRow: View {
     let block: Block
     let number: Int?
     var isSelected = false
-    /// Verbindet Überschriften mit der Navigation von VoiceOver.
+    /// Connects headings to VoiceOver navigation.
     let headings: Namespace.ID
     @State private var isHovering = false
     @State private var isMenuPresented = false
@@ -72,7 +72,7 @@ struct BlockRow: View {
         }
     }
 
-    // MARK: Plus und Griff
+    // MARK: Plus button and grip
 
     private var controls: some View {
         HStack(spacing: 0) {
@@ -81,12 +81,12 @@ struct BlockRow: View {
             }
             .buttonStyle(HoverButtonStyle(padding: 2))
             .help(L("Block darunter einfügen"))
-            // Steckt in den Aktionen des Griffs, sonst hätte jeder Block einen Halt mehr.
+            // Part of the grip's actions, otherwise every block would have one more stop.
             .accessibilityHidden(true)
             grip
         }
         .foregroundStyle(.theme(Theme.placeholder))
-        // Nicht ganz 0: Sonst wären die Knöpfe auch für VoiceOver und Klicks weg.
+        // Not quite 0: otherwise the buttons would also be gone for VoiceOver and clicks.
         .opacity(isHovering || isMenuPresented ? 1 : 0.01)
     }
 
@@ -121,13 +121,13 @@ struct BlockRow: View {
         .accessibilityAction(named: L("Nach unten")) { model.moveBlock(block.id, by: 1, of: pageID) }
     }
 
-    /// Anfang des Texts, sonst die Art des Blocks.
+    /// Beginning of the text, otherwise the kind of block.
     private var spokenName: String {
         if block.kind == .page, let page = block.pageID.flatMap(model.page) { return displayTitle(page.title) }
         return block.text.isEmpty ? block.kind.label : String(block.text.prefix(40))
     }
 
-    // MARK: Inhalt
+    // MARK: Content
 
     @ViewBuilder
     private var content: some View {
@@ -239,7 +239,7 @@ struct BlockRow: View {
 
     private var languageMenu: some View {
         let current = block.language.flatMap(CodeLanguage.init(tag:))
-        // Eine unbekannte Sprache aus der Datei wird mit ihrem Namen gezeigt.
+        // An unknown language from the file is shown by its name.
         let title = current?.name ?? block.language ?? L("Reiner Text")
         return Menu {
             Picker(L("Programmiersprache"), selection: Binding {
@@ -380,10 +380,10 @@ struct BlockRow: View {
     }
 }
 
-/// Trennt Klick und Ziehen selbst. SwiftUI-Gesten kamen hier nicht zuverlässig an.
+/// Tells clicks and drags apart itself. SwiftUI gestures did not arrive reliably here.
 private struct GripHandle: NSViewRepresentable {
     let onClick: () -> Void
-    /// Liefert den Text für die Zwischenablage des Ziehvorgangs.
+    /// Returns the text for the dragging pasteboard.
     let onDrag: () -> String
 
     func makeNSView(context: Context) -> HandleView { HandleView() }
@@ -424,7 +424,7 @@ private struct GripHandle: NSViewRepresentable {
             beginDraggingSession(with: [item], event: event, source: self)
         }
 
-        /// Nur innerhalb von Folio, sonst landete der Text beim Verfehlen in anderen Programmen.
+        /// Only within Folio, otherwise a missed drop would put the text into other apps.
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
             context == .withinApplication ? .move : []
         }
@@ -435,7 +435,7 @@ private struct BlockMenu: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID
     let block: Block
-    /// Der Block gehört zu mehreren markierten, die Aktionen gelten für alle.
+    /// The block is one of several selected ones, so the actions apply to all of them.
     let isMultiple: Bool
     let close: () -> Void
 
@@ -524,7 +524,7 @@ private struct BlockMenu: View {
     }
 }
 
-/// Sammelt abgelegte Dateien, bis alle da sind, damit ihre Reihenfolge erhalten bleibt.
+/// Collects dropped files until all have arrived, so that their order is preserved.
 @MainActor
 private final class FileDrop {
     private var urls: [URL?]
@@ -544,7 +544,7 @@ private final class FileDrop {
     }
 }
 
-/// Nimmt verschobene Blöcke und Dateien an.
+/// Accepts moved blocks and files.
 private struct BlockDropDelegate: DropDelegate {
     let model: WorkspaceModel
     let pageID: UUID
@@ -588,7 +588,7 @@ private struct BlockDropDelegate: DropDelegate {
     }
 }
 
-/// Bild aus dem Ordner Assets. Lädt nach, wenn es noch in iCloud liegt.
+/// Image from the Assets folder. Loads later if it is still in iCloud.
 struct AssetImage: View {
     @Environment(WorkspaceModel.self) private var model
     let name: String

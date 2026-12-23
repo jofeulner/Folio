@@ -1,7 +1,7 @@
 import Foundation
 @testable import FolioCore
 
-/// Temporärer Ordner, der mit dem Test wieder verschwindet.
+/// Temporary folder that disappears with the test.
 final class TemporaryFolder: Sendable {
     let url: URL
     var workspace: URL { url.appending(path: "Workspace") }
@@ -25,7 +25,7 @@ final class TemporaryFolder: Sendable {
 
 struct SimulatedFailure: Error {}
 
-/// Lässt Schreibvorgänge scheitern oder Dateien als nicht geladen erscheinen.
+/// Makes writes fail or files appear as not downloaded.
 final class FaultyFileAccess: FileAccess, @unchecked Sendable {
     private let base = LocalFileAccess()
     private let lock = NSLock()

@@ -26,7 +26,7 @@ enum Panels {
         model.prepareImport(panel.urls)
     }
 
-    /// Übergibt Inhalt und Dateiendung des gewählten Bildes.
+    /// Passes on the content and file extension of the chosen image.
     static func chooseImage(for model: WorkspaceModel, _ use: @escaping @MainActor (Data, String) async -> Void) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
@@ -76,7 +76,7 @@ enum Panels {
         }
     }
 
-    /// Bilder und Dateien landen in einem Ordner neben der Datei. Vorhandene Dateien darin bleiben unberührt.
+    /// Images and files go into a folder next to the file. Existing files in it stay untouched.
     static func writeMarkdown(_ page: Page, to url: URL, from model: WorkspaceModel) async throws {
         let folderName = url.deletingPathExtension().lastPathComponent
             .components(separatedBy: CharacterSet(charactersIn: "<>")).joined(separator: "-") + "-Dateien"

@@ -1,18 +1,18 @@
 import AppKit
 import FolioCore
 
-/// Blöcke oder formatierter Text in der Zwischenablage. Andere Programme bekommen daneben Text.
+/// Blocks or formatted text on the pasteboard. Other apps get plain text alongside.
 struct BlockClipboard: Codable {
     private static let type = NSPasteboard.PasteboardType("org.folio.blocks")
-    /// Tests verwenden eine eigene, um die des Macs nicht zu überschreiben.
+    /// Tests use their own so they do not overwrite the Mac's pasteboard.
     @MainActor static var pasteboard = NSPasteboard.general
 
     let workspaceID: UUID?
     var blocks: [Block]
-    /// Ein Textausschnitt, der sich in einen Block einfügt.
+    /// A piece of text that is inserted into a block.
     var isInline = false
 
-    /// Ersetzt den Inhalt der Zwischenablage.
+    /// Replaces the contents of the pasteboard.
     @MainActor
     func write(text: String) {
         Self.pasteboard.clearContents()
@@ -20,7 +20,7 @@ struct BlockClipboard: Codable {
         add()
     }
 
-    /// Ergänzt, was schon in der Zwischenablage steht.
+    /// Adds to what is already on the pasteboard.
     @MainActor
     func add() {
         guard let data = try? JSONEncoder().encode(self) else { return }

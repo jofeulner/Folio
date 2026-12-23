@@ -2,9 +2,9 @@ import AppKit
 import FolioCore
 
 extension WorkspaceModel {
-    // MARK: Markieren
+    // MARK: Selecting
 
-    /// Lage der markierten Blöcke. nil, wenn nichts markiert ist oder ein Ende inzwischen fehlt.
+    /// Position of the selected blocks. nil if nothing is selected or one end no longer exists.
     func selectedRange(in page: Page) -> Range<Int>? {
         guard let selection = blockSelection, selection.pageID == page.id else { return nil }
         return page.blockRange(from: selection.anchor, to: selection.head)
@@ -26,17 +26,17 @@ extension WorkspaceModel {
         if new != blockSelection { blockSelection = new }
     }
 
-    /// Ohne Nummer in jedem Fall, sonst nur diese Markierung.
+    /// Without a serial always, otherwise only this selection.
     func clearBlockSelection(serial: Int? = nil) {
         if let current = blockSelection, serial == nil || serial == current.serial { blockSelection = nil }
     }
 
-    /// Block einer Tabellenzelle, sonst der Block selbst.
+    /// Block of a table cell, otherwise the block itself.
     func root(of field: UUID, in page: Page) -> UUID? {
         page.index(of: field) != nil ? field : page.tableBlock(containing: field)?.id
     }
 
-    /// Wechselt aus dem Text zu ganzen Blöcken.
+    /// Switches from the text to whole blocks.
     func startBlockSelection(_ command: EditorCommand, at field: UUID, of page: Page) -> Bool {
         guard let root = root(of: field, in: page) else { return false }
         switch command {
@@ -58,7 +58,7 @@ extension WorkspaceModel {
         selectBlocks(from: first.id, to: last.id, of: id)
     }
 
-    /// Ziehen mit der Maus. Liefert false, solange der Zeiger im Ausgangsblock bleibt und dort Text markiert.
+    /// Dragging with the mouse. Returns false while the pointer stays in the starting block and selects text there.
     func dragSelection(from field: UUID, to point: NSPoint, in window: NSWindow, includesStart: Bool = false, of pageID: UUID) -> Bool {
         let id = target(for: pageID)
         guard let page = page(id), let root = root(of: field, in: page),
@@ -71,7 +71,7 @@ extension WorkspaceModel {
         return true
     }
 
-    /// ⇧Klick: von der bisherigen Stelle bis zum angeklickten Block.
+    /// Shift-click: from the previous position to the clicked block.
     func extendSelection(from origin: UUID?, to field: UUID, of pageID: UUID) -> Bool {
         let id = target(for: pageID)
         guard let page = page(id), let target = root(of: field, in: page) else { return false }
@@ -81,7 +81,7 @@ extension WorkspaceModel {
         return true
     }
 
-    /// Pfeiltasten. Beim Erweitern überspringt das Ende Blöcke, die schon als Unterblöcke markiert sind.
+    /// Arrow keys. When extending, the end skips blocks that are already selected as children.
     func moveBlockSelection(by step: Int, extending: Bool) {
         guard let selection = blockSelection, let page = page(selection.pageID), let range = selectedRange(in: page) else { return }
         let visible = page.visibleBlocks
@@ -100,7 +100,7 @@ extension WorkspaceModel {
         }
     }
 
-    /// Return und Esc: zurück in den Text des zuletzt erreichten Blocks.
+    /// Return and Esc: back to the text of the block reached last.
     func editSelectedBlock() {
         guard let selection = blockSelection, let page = page(selection.pageID) else { return }
         clearBlockSelection()
@@ -109,7 +109,7 @@ extension WorkspaceModel {
         }
     }
 
-    // MARK: Befehle
+    // MARK: Commands
 
     private func changeSelection(_ change: (inout Page, Range<Int>) -> Void) {
         guard let id = blockSelection?.pageID else { return }
@@ -122,7 +122,7 @@ extension WorkspaceModel {
     func indentSelectedBlocks() { changeSelection { $0.indentBlocks($1) } }
     func outdentSelectedBlocks() { changeSelection { $0.outdentBlocks($1) } }
 
-    /// Markiert danach die Kopien.
+    /// Selects the copies afterwards.
     func duplicateSelectedBlocks() {
         var copies: [UUID] = []
         changeSelection { page, range in copies = page.blocks[page.duplicateBlocks(range)].map(\.id) }
@@ -133,7 +133,7 @@ extension WorkspaceModel {
         if let id = blockSelection?.pageID, let first = ids.first, let last = ids.last { selectBlocks(from: first, to: last, of: id) }
     }
 
-    /// Löscht die Blöcke in einem Schritt. Weitergeschrieben wird davor, sonst dahinter.
+    /// Deletes the blocks in one step. Writing continues before them, otherwise after them.
     func deleteSelectedBlocks() {
         guard let old = blockSelection.flatMap({ page($0.pageID) }), let range = selectedRange(in: old) else { return }
         let selected = Set(old.blocks[range].map(\.id))
@@ -145,7 +145,7 @@ extension WorkspaceModel {
         focus(Self.lastField(in: before) ?? Self.firstField(in: after) ?? .title, of: old.id)
     }
 
-    /// Griff ziehen: Gehört der Block zur Markierung, wandert sie ganz mit.
+    /// Dragging the grip: if the block belongs to the selection, the whole selection moves along.
     func dropBlock(_ source: UUID, _ edge: Page.DropEdge, _ targetID: UUID, of id: UUID) -> Bool {
         guard let page = page(id), let range = selectedRange(in: page), page.index(of: source).map(range.contains) == true
         else { return moveBlock(source, edge, targetID, of: id) }
@@ -154,7 +154,7 @@ extension WorkspaceModel {
         return moved
     }
 
-    // MARK: Zwischenablage
+    // MARK: Pasteboard
 
     func copySelectedBlocks() {
         guard let page = blockSelection.flatMap({ page($0.pageID) }), let range = selectedRange(in: page) else { return }
@@ -163,7 +163,7 @@ extension WorkspaceModel {
         BlockClipboard(workspaceID: workspaceID, blocks: blocks).write(text: text)
     }
 
-    /// Ergänzt kopierten Text eines Blocks um seine Formatierung.
+    /// Adds the formatting to copied text of a block.
     func addToClipboard(_ content: RichText) {
         var block = Block()
         block.content = content
@@ -175,7 +175,7 @@ extension WorkspaceModel {
         deleteSelectedBlocks()
     }
 
-    /// Fügt unter der Markierung ein und ersetzt sie nicht, damit nichts verloren geht.
+    /// Inserts below the selection and does not replace it, so that nothing is lost.
     func pasteBelowSelection() {
         guard let page = blockSelection.flatMap({ page($0.pageID) }), let range = selectedRange(in: page) else { return }
         let new: [Block]
@@ -196,7 +196,7 @@ extension WorkspaceModel {
         selectInserted(new.map(\.id))
     }
 
-    /// Blöcke mit neuen IDs. Aus einem anderen Ordner fehlen Bilder und Dateien.
+    /// Blocks with new IDs. Coming from another folder, images and files are missing.
     func blocks(from clipboard: BlockClipboard) -> [Block] {
         var blocks = clipboard.blocks.map { $0.withNewIDs() }
         if clipboard.workspaceID != workspaceID, blocks.contains(where: { $0.asset != nil }) {

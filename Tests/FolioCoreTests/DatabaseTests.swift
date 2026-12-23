@@ -69,7 +69,7 @@ struct DatabaseTests {
         #expect(page.schemaVersion == 7)
         let data = try PageCodec.encode(page)
         #expect(try PageCodec.decode(data) == page)
-        // Ältere Programme erkennen an der Versionsnummer, dass sie die Seite nicht anfassen dürfen.
+        // Older apps recognize by the version number that they must not touch the page.
         let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 7", with: "\"schemaVersion\" : 6")
         #expect(throws: PageFormatError.self) { try PageCodec.decode(Data(old.utf8)) }
     }
@@ -98,11 +98,11 @@ struct DatabaseTests {
         func weeks(_ day: String, _ firstWeekday: Int) throws -> [[String?]] {
             CalendarMonth(try #require(CalendarDay(day))).weeks(firstWeekday: firstWeekday).map { $0.map { $0?.iso } }
         }
-        // Der 1. Dezember 2026 ist ein Dienstag.
+        // December 1, 2026 is a Tuesday.
         let december = try weeks("2026-12-21", 2)
         #expect(december.count == 5 && december[0][0] == "2026-11-30" && december[0][1] == "2026-12-01" && december[4][6] == "2027-01-03")
         #expect(try weeks("2026-12-21", 1)[0][0] == "2026-11-29")
-        // Februar 2027 beginnt am Montag und füllt genau vier Wochen, August 2026 braucht sechs.
+        // February 2027 starts on a Monday and fills exactly four weeks, August 2026 needs six.
         #expect(try weeks("2027-02-01", 2).count == 4)
         #expect(try weeks("2026-08-01", 2).count == 6)
         #expect(try weeks("2028-02-01", 2).joined().contains("2028-02-29"))
@@ -153,7 +153,7 @@ struct DatabaseTests {
             ViewFilter(propertyID: amount.id, condition: .isNotEmpty),
             ViewFilter(propertyID: status.id, condition: .equals, value: .select(done.id))
         ) == "A")
-        // Halb ausgefüllt oder ohne Spalte: blendet nichts aus.
+        // Half filled in or without a property: hides nothing.
         #expect(titles(ViewFilter(propertyID: status.id, condition: .equals)) == "ABC")
         #expect(titles(ViewFilter(propertyID: UUID(), condition: .isEmpty)) == "ABC")
     }

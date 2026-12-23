@@ -1,6 +1,6 @@
 import Foundation
 
-/// Meldet Änderungen anderer Programme und von iCloud am Workspace-Ordner.
+/// Reports changes to the workspace folder made by other apps and iCloud.
 final class WorkspacePresenter: NSObject, NSFilePresenter, Sendable {
     let presentedItemURL: URL?
     let presentedItemOperationQueue = OperationQueue()

@@ -1,7 +1,7 @@
 import FolioCore
 import Foundation
 
-/// Stelle der Schreibmarke und ihre Lage im Textfeld.
+/// Caret offset and its position in the text view.
 struct TextCaret: Equatable {
     let utf16Offset: Int
     let rect: CGRect
@@ -12,11 +12,11 @@ enum MentionOption: Hashable {
     case create(String)
 }
 
-/// Seitensuche an der Schreibmarke, geöffnet durch @ oder [[.
+/// Page search at the caret, opened by @ or [[.
 struct MentionMenu: Equatable {
     let blockID: UUID
     let trigger: String
-    /// Beginn des Auslösers in UTF-16-Einheiten.
+    /// Start of the trigger in UTF-16 units.
     let start: Int
     var query = ""
     var rect: CGRect
@@ -28,7 +28,7 @@ struct MentionMenu: Equatable {
 }
 
 extension WorkspaceModel {
-    /// Text eines Verweises: Emoji und Titel.
+    /// Text of a link: emoji and title.
     func linkText(for id: UUID) -> String? {
         page(id).map { ($0.icon.map { $0 + " " } ?? "") + displayTitle($0.title) }
     }
@@ -41,7 +41,7 @@ extension WorkspaceModel {
         }
     }
 
-    // MARK: Auswahl
+    // MARK: Choosing
 
     func updateMentionMenu(in block: Block, old: RichText, caret: TextCaret, of id: UUID) {
         let text = block.text as NSString
@@ -59,9 +59,9 @@ extension WorkspaceModel {
         } else if block.kind != .code, block.content.length > old.length {
             for trigger in ["@", "[["] where head.hasSuffix(trigger) {
                 let start = head.length - trigger.utf16.count
-                // Kein Menü in Mailadressen.
+                // No menu inside email addresses.
                 if trigger == "@", let previous = head.substring(to: start).last, previous.isLetter || previous.isNumber { continue }
-                // Ohne andere Seiten ist die Liste leer, bis ein Name zum Anlegen getippt ist.
+                // Without other pages the list is empty until a name to create has been typed.
                 mentionMenu = MentionMenu(
                     blockID: block.id, trigger: trigger, start: start, rect: caret.rect, options: mentionOptions(for: "", on: id)
                 )
@@ -98,7 +98,7 @@ extension WorkspaceModel {
 
     private func insertMention(of target: UUID, for menu: MentionMenu, in id: UUID) {
         guard let title = linkText(for: target), let content = page(id)?.textBlock(menu.blockID)?.content,
-              // Der Text kann sich inzwischen geändert haben, dann wird nichts ersetzt.
+              // The text may have changed in the meantime, in which case nothing is replaced.
               content.slice(menu.range).text == menu.typed else { return }
         let length = (title as NSString).length
         let link = RichText(title, marks: [TextMark(start: 0, length: length, style: .link, value: PageLink.address(target))])
@@ -110,7 +110,7 @@ extension WorkspaceModel {
         focusBlock(menu.blockID, of: id, at: menu.start + length + 1)
     }
 
-    // MARK: Rückverweise
+    // MARK: Backlinks
 
     struct BacklinkItem: Identifiable {
         let page: Page

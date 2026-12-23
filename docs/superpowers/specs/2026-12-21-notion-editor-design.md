@@ -1,19 +1,19 @@
-# Paket 1: Editor und Seiten im Stil von Notion
+# Package 1: Editor and pages in the style of Notion
 
-**Ziel:** Folio soll den Funktionsumfang von Notion für eine einzelne Person bieten. Alle Daten bleiben im gewählten Ordner, lokal oder in iCloud Drive. Reihenfolge der Pakete: 1 Editor und Seiten, 2 Datenbanken, 3 Verknüpfungen, 4 Import und Ausbau.
+**Goal:** Folio should offer the feature set of Notion for a single person. All data stays in the chosen folder, locally or in iCloud Drive. Order of the packages: 1 editor and pages, 2 databases, 3 relations, 4 import and extensions.
 
-**Nicht-Ziele:** Teamarbeit jeder Art (Freigaben, Kommentare, Gäste, Live-Bearbeitung), eigener Server, Name, Logo oder Grafiken von Notion.
+**Non-goals:** teamwork of any kind (sharing, comments, guests, live editing), own server, Notion's name, logo or graphics.
 
-## Entscheidungen
-- **Blockliste flach mit Einrückung** statt verschachtelter Kinder. Teilen, Verschieben und Konfliktvergleich bleiben einfach. Unterblöcke sind die folgenden, tiefer eingerückten Blöcke.
-- **Formatierung als Bereiche** (`marks`) neben reinem Text. Suche und fremde Werkzeuge lesen den Text weiterhin direkt.
-- **Format v2 mit träger Übernahme:** v1-Seiten werden gelesen und erst beim ersten Bearbeiten als v2 geschrieben, nach der üblichen Sicherung.
-- **Rückgängig je Seite** im Modell statt je Textfeld, damit ⌘Z auch Blockoperationen erfasst.
-- **Papierkorb als Feld** `trashedAt`. Endgültig gelöscht wird nur auf ausdrücklichen Befehl und nach einer lokalen Sicherung.
-- **Bilder** liegen unter `Assets/` und werden nie automatisch gelöscht.
+## Decisions
+- **Flat block list with indentation** instead of nested children. Splitting, moving and comparing conflicts stay simple. Children are the following blocks with greater indentation.
+- **Formatting as ranges** (`marks`) alongside plain text. Search and other tools can still read the text directly.
+- **Format v2 with lazy conversion:** v1 pages are read and written as v2 only when first edited, after the usual backup.
+- **Undo per page** in the model instead of per text view, so that ⌘Z also covers block operations.
+- **Trash as a field** `trashedAt`. Permanent deletion happens only on explicit command and after a local backup.
+- **Images** are stored under `Assets/` and are never deleted automatically.
 
-## Gestaltung
-Graue Seitenleiste, weiße Schreibfläche (dunkel entsprechend), Brotkrumen, Titelbild und Emoji-Symbol, 708 pt Textbreite, Griff und Plus links vom Block, schwebende Formatleiste, zehn Text- und Hintergrundfarben.
+## Design
+Gray sidebar, white writing area (correspondingly dark), breadcrumbs, cover and emoji icon, 708 pt text width, grip and plus button to the left of the block, floating format bar, ten text and background colors.
 
-## Bekannte Grenze
-Text lässt sich nicht über mehrere Blöcke hinweg markieren.
+## Known limitation
+Text cannot be selected across several blocks.

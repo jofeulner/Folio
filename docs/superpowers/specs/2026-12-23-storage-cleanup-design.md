@@ -1,17 +1,17 @@
-# Speicher aufräumen
-**Stand:** umgesetzt am 23.12.2026. Erster Teil von Etappe M.
+# Storage cleanup
+**Status:** implemented on December 23, 2026. First part of stage M.
 
-**Ziel:** Wachsende Sicherungen und ungenutzte Dateien sichtbar machen und auf Wunsch entfernen.
+**Goal:** Make growing backups and unused files visible and remove them on request.
 
-## Ansätze
-1. **Nur auf Knopfdruck (gewählt).** Passt zur Regel „Keine automatische Löschung“.
-2. Automatisch ausdünnen: bequemer, widerspricht aber der Spezifikation.
-3. Seltener sichern: löscht nichts, verliert aber Zwischenstände.
+## Approaches
+1. **On demand only (chosen).** Fits the rule "No automatic deletion".
+2. Thin out automatically: more convenient, but contradicts the specification.
+3. Back up less often: deletes nothing, but loses intermediate states.
 
-## Verhalten
-- Sicherungen: Alle der letzten 24 Stunden bleiben, davor die neueste je Seite und Tag (UTC). Der Rest wird endgültig gelöscht. Rettungskopien, andere Workspaces und fremde Dateien bleiben unberührt.
-- Ungenutzt ist eine Datei nur, wenn Folio sie benannt hat, sie seit mindestens 7 Tagen im Ordner liegt und weder Seiten (auch im Papierkorb) noch Entwürfe, Widerrufen-Schritte oder die Zwischenablage sie nennen. Sie kommt in den Papierkorb von macOS.
-- Ist eine Seite unlesbar, nicht geladen oder im Konflikt, wird keine Datei als ungenutzt gemeldet.
-- Direkt vor dem Löschen prüft der Store erneut.
+## Behavior
+- Backups: all from the last 24 hours stay, before that the newest per page and day (UTC). The rest is deleted permanently. Rescue copies, other workspaces and foreign files stay untouched.
+- A file is only unused if Folio named it, it has been in the folder for at least 7 days, and neither pages (including those in the trash) nor drafts, undo steps or the pasteboard mention it. It goes to the macOS trash.
+- If a page is unreadable, not downloaded or in conflict, no file is reported as unused.
+- The store checks again immediately before deleting.
 
-**Grenzen:** Änderungen, die noch auf einem anderen Mac liegen, sind unbekannt. Sicherungen zählen nicht als Verwendung, eine alte Sicherung kann also eine entfernte Datei nennen.
+**Limitations:** Changes that are still on another Mac are unknown. Backups do not count as use, so an old backup can mention a removed file.

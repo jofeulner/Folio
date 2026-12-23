@@ -1,7 +1,7 @@
 import FolioCore
 import SwiftUI
 
-/// Seitenauswahl nach @ oder [[.
+/// Page choice after @ or [[.
 struct MentionMenuView: View {
     static let width: CGFloat = 320
     private static let rowHeight: CGFloat = 32
@@ -59,7 +59,7 @@ struct MentionMenuView: View {
     }
 }
 
-/// Zahl der Rückverweise unter dem Titel, aufklappbar.
+/// Number of backlinks below the title, expandable.
 struct BacklinksView: View {
     @Environment(WorkspaceModel.self) private var model
     let pageID: UUID

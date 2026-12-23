@@ -1,12 +1,12 @@
-# Paket 3: Verknüpfungen und Rückverweise
+# Package 3: Relations and backlinks
 
-**Stand:** freigegeben und umgesetzt am 21.12.2026, jeweils Ansatz 1.
+**Status:** approved and implemented on December 21, 2026, approach 1 in each case.
 
-**Ziel:** Seiten verweisen im Text aufeinander, und jede Seite zeigt, wo sie erwähnt wird. Einträge verschiedener Datenbanken lassen sich verknüpfen und auswerten, etwa Aufgaben mit Projekten.
+**Goal:** Pages link to each other in the text, and every page shows where it is mentioned. Entries of different databases can be linked and evaluated, such as tasks with projects.
 
-**Nicht-Ziele:** Formeln, Graph-Ansicht, Erwähnen von Personen oder Daten, Verweise auf einzelne Blöcke, eigener Linktext für Seitenverweise, eingebettete Datenbankansichten in Textseiten.
+**Non-goals:** formulas, graph view, mentioning people or dates, links to individual blocks, custom link text for page links, embedded database views in text pages.
 
-## Teil A: Verweise im Text
+## Part A: Links in the text
 
 ```
 Siehe @Umz|
@@ -22,18 +22,18 @@ Siehe @Umz|
     📄 Finanzen      Rücklage für Umzug
 ```
 
-- `@` oder `[[` öffnet die Seitensuche an der Schreibmarke. Pfeile, Return und Escape wirken wie im Slash-Menü. Die letzte Zeile legt eine neue Unterseite an.
-- Der Verweis zeigt Symbol und aktuellen Titel, ein Klick öffnet die Seite. Er verhält sich wie ein Zeichen: Löschen entfernt ihn ganz.
-- Unter dem Titel steht die Zahl der Rückverweise. Ein Klick klappt die Liste mit Textausschnitt auf. Ohne Rückverweise steht dort nichts. Seitenblöcke der übergeordneten Seite zählen nicht.
-- Im Papierkorb liegende Ziele erscheinen grau. Fehlt ein Ziel, bleibt der letzte Titel stehen, denn die Datei ist vielleicht nur noch nicht synchronisiert. Folio entfernt Verweise nie selbst.
-- Der Markdown-Export schreibt den Titel als Text.
+- `@` or `[[` opens the page search at the caret. Arrows, Return and Escape work as in the slash menu. The last row creates a new subpage.
+- The link shows the icon and current title, a click opens the page. It behaves like one character: deleting removes it completely.
+- The number of backlinks appears below the title. A click expands the list with text excerpts. Without backlinks nothing is shown there. Page blocks of the parent page do not count.
+- Targets in the trash appear gray. If a target is missing, the last title remains, because the file may just not be synced yet. Folio never removes links itself.
+- The Markdown export writes the title as text.
 
-### Ansätze
-1. **Link-Markierung mit Seiten-ID (gewählt).** Im Text steht das Emoji der Seite mit dem zuletzt bekannten Titel, die Markierung `link` trägt `folio:page/<ID>`. Beim Anzeigen setzt Folio den aktuellen Titel ein, geschrieben wird er erst mit der nächsten eigenen Bearbeitung der Seite. Der Text bleibt für Suche und andere Werkzeuge lesbar, Umbenennen ändert keine fremden Dateien, das Format bleibt v2. Nachteil: Bis dahin steht in der Datei der alte Titel.
-2. **Platzhalterzeichen mit ID.** Immer aktuell, aber ohne Folio ist der Text unvollständig, und das Format ändert sich.
-3. **`[[Titel]]` als reiner Text.** Am einfachsten, bricht aber beim Umbenennen und bei doppelten Titeln.
+### Approaches
+1. **Link mark with the page ID (chosen).** The text contains the emoji of the page with the last known title, the `link` mark carries `folio:page/<ID>`. Folio inserts the current title when displaying; it is written only with the next edit of the page itself. The text stays readable for search and other tools, renaming changes no other files, the format stays v2. Drawback: until then the file contains the old title.
+2. **Placeholder character with an ID.** Always current, but the text is incomplete without Folio, and the format changes.
+3. **`[[Title]]` as plain text.** The simplest, but breaks on renaming and with duplicate titles.
 
-## Teil B: Verknüpfte Datenbanken
+## Part B: Linked databases
 
 ```
 Projekte
@@ -42,28 +42,28 @@ Projekte
  Steuer       [Belege sortieren]                      3
 ```
 
-- **Verknüpfung:** neuer Spaltentyp mit einer Zieldatenbank, auch der eigenen. Die Zelle öffnet eine Suche über deren Einträge, mehrere sind möglich. Ein Klick auf ein Schild auf der Eintragsseite öffnet den Eintrag.
-- **Gegenrichtung:** Beim Anlegen bietet Folio an, in der Zieldatenbank eine Gegenspalte zu zeigen. Sie wird berechnet. Wer dort etwas auswählt, ändert den verknüpften Eintrag.
-- **Auswertung:** neuer Spaltentyp, der über eine Verknüpfung rechnet: Anzahl, Summe, Durchschnitt, kleinster und größter Wert einer Zahlenspalte. Nur lesbar, sortierbar.
-- **Filter** für Verknüpfungen: enthält, enthält nicht, ist leer, ist nicht leer.
-- Verknüpfungen zählen auch als Rückverweise.
-- Verknüpfung, Gegenspalte und Auswertung lassen sich nicht in andere Typen umwandeln. Der Entwurf sah einen Wechsel ohne Umwandlung vor, der nur leere Spalten erzeugt hätte.
-- Wer eine Verknüpfung löscht, löscht auch ihre Gegenspalte. ⌘Z stellt beide wieder her. Die Werte bleiben in den Einträgen.
+- **Relation:** new property type with a target database, which may be the same one. The cell opens a search across its entries; several are possible. Clicking a tag on the entry page opens the entry.
+- **Reverse direction:** On creation, Folio offers to show a reverse property in the target database. It is computed. Choosing something there changes the linked entry.
+- **Rollup:** new property type that calculates over a relation: count, sum, average, smallest and largest value of a number property. Read-only, sortable.
+- **Filters** for relations: contains, does not contain, is empty, is not empty.
+- Relations also count as backlinks.
+- Relation, reverse property and rollup cannot be converted to other types. The draft planned a change without conversion, which would only have produced empty properties.
+- Deleting a relation also deletes its reverse property. ⌘Z restores both. The values stay in the entries.
 
-### Ansätze
-1. **Eine Seite speichert, die andere rechnet (gewählt).** Jede Änderung betrifft eine Datei. Beide Richtungen können sich nie widersprechen, auch nicht nach einem iCloud-Konflikt.
-2. **Beide Seiten speichern.** Schneller nachzuschlagen, aber jede Verknüpfung schreibt zwei Dateien. Kommt nur eine an, widersprechen sie sich.
-3. **Eigene Datei für alle Verknüpfungen.** Einfach auszuwerten, aber jede Änderung auf zwei Macs trifft dieselbe Datei.
+### Approaches
+1. **One side stores, the other computes (chosen).** Every change affects one file. The two directions can never contradict each other, not even after an iCloud conflict.
+2. **Both sides store.** Faster to look up, but every relation writes two files. If only one arrives, they contradict each other.
+3. **A separate file for all relations.** Easy to evaluate, but every change on two Macs hits the same file.
 
-## Daten
-- Rückverweise, Gegenspalten und Auswertungen stehen nie als Werte in Dateien. Folio berechnet sie aus den geladenen Seiten.
-- Teil A braucht kein neues Format. Ältere Stände zeigen einen Verweis als Link, der sich nicht öffnen lässt.
-- Teil B schreibt Datenbanken mit den neuen Spaltentypen und Einträge mit Verknüpfungen als v4. Alle anderen Seiten behalten ihre Version. Ältere Stände zeigen v4-Seiten als unbekannte Version an und lassen sie unverändert.
+## Data
+- Backlinks, reverse properties and rollups are never stored as values in files. Folio computes them from the loaded pages.
+- Part A needs no new format. Older builds show a page link as a link that cannot be opened.
+- Part B writes databases with the new property types and entries with relations as v4. All other pages keep their version. Older builds show v4 pages as an unknown version and leave them unchanged.
 
-## Reihenfolge und Prüfung
-Teil A zuerst, dann Teil B, die App bleibt nach jedem Teil startbar. Automatisch geprüft werden:
-- Umbenennen schreibt keine fremde Datei, und der neue Titel erscheint im Verweis.
-- Verweise überstehen Neustart, Rückgängig, fehlende Ziele und Konfliktkopien.
-- Beide Richtungen einer Verknüpfung stimmen überein, auch nach dem Löschen eines Eintrags.
-- Auswertungen ohne Werte, mit fehlenden Einträgen und bei Spalten, die auf sich selbst verweisen, führen nicht zu Endlosschleifen.
-- Rückverweise bei 1.000 Seiten werden gemessen.
+## Order and verification
+Part A first, then part B; the app stays launchable after every part. Checked automatically:
+- Renaming writes no other file, and the new title appears in the link.
+- Links survive a restart, undo, missing targets and conflict copies.
+- Both directions of a relation match, even after deleting an entry.
+- Rollups without values, with missing entries and with properties that refer to themselves do not lead to endless loops.
+- Backlinks with 1,000 pages are measured.

@@ -23,17 +23,17 @@ enum BlockTextStyle {
 }
 
 extension NSAttributedString.Key {
-    /// Formatierung eines Bereichs als [TextStyle: Wert]. Schrift und Farben werden daraus abgeleitet.
+    /// Formatting of a range as [TextStyle: value]. Font and colors are derived from it.
     static let folioStyles = NSAttributedString.Key("folio.styles")
 }
 
-/// Übersetzt zwischen RichText und der Darstellung im Textfeld.
+/// Translates between RichText and its display in the text view.
 @MainActor
 struct TextRenderer: Equatable {
     var style: BlockTextStyle
     var color: BlockColor?
     var language: CodeLanguage?
-    /// Verlinkte Seiten, die fehlen oder im Papierkorb liegen.
+    /// Linked pages that are missing or in the trash.
     var unavailablePages: Set<UUID> = []
 
     func render(_ content: RichText) -> NSAttributedString {
@@ -100,8 +100,8 @@ struct TextRenderer: Equatable {
     }
 }
 
-/// Mitwachsendes Textfeld auf Basis von NSTextView. SwiftUI-Textfelder geben Return, Rücktaste
-/// und Pfeiltasten nicht mit Cursorposition weiter.
+/// Growing text view based on NSTextView. SwiftUI text fields do not pass on Return, Backspace
+/// and arrow keys together with the caret position.
 struct BlockTextView: NSViewRepresentable {
     let content: RichText
     let style: BlockTextStyle
@@ -112,32 +112,32 @@ struct BlockTextView: NSViewRepresentable {
     let placeholder: String
     let showsPlaceholderAlways: Bool
     let focus: FocusRequest?
-    /// Zweiter Wert: Eine Eingabemethode setzt gerade noch ein Zeichen zusammen.
+    /// Second value: an input method is still composing a character.
     let onContent: (RichText, Bool, TextCaret) -> Void
     let onCommand: (EditorCommand) -> Bool
     let onFocusApplied: (Int) -> Void
     var onFocusLost: () -> Void = {}
-    /// Markierter Bereich und seine Lage im Textfeld.
+    /// Selected range and its position in the text view.
     var onSelection: ((NSRange, CGRect)?) -> Void = { _ in }
-    /// Mehrzeiliger Text an der Cursorposition. Ohne Handler wird er als reiner Text eingefügt.
+    /// Multi-line text at the caret. Without a handler it is inserted as plain text.
     var onPaste: (([Block], Int) -> Void)?
-    /// Zellen mit Tabulatoren. Liefert false, wenn der Text normal eingefügt werden soll.
+    /// Tab-separated cells. Returns false if the text should be inserted normally.
     var onPasteCells: (String) -> Bool = { _ in false }
-    /// Im Finder kopierte Dateien.
+    /// Files copied in the Finder.
     var onPasteFiles: (([URL]) -> Void)?
     var onPasteImage: ((Data) -> Void)?
-    /// In Folio kopierte Blöcke an der Cursorposition.
+    /// Blocks copied in Folio, at the caret.
     var onPasteBlocks: ((BlockClipboard, Int) -> Void)?
-    /// Block oder Zelle, zu der das Feld gehört. Nur damit lassen sich ganze Blöcke markieren.
+    /// Block or cell the view belongs to. Whole blocks can only be selected with it.
     var blockID: UUID?
-    /// Ziehen bis zu diesem Punkt im Fenster. Liefert true, sobald ganze Blöcke markiert sind.
+    /// Dragging up to this point in the window. Returns true as soon as whole blocks are selected.
     var onDragSelect: ((NSPoint, NSWindow) -> Bool)?
-    /// ⇧Klick, ausgehend vom Feld mit dieser ID.
+    /// Shift-click, starting from the view with this ID.
     var onShiftClick: (UUID?) -> Bool = { _ in false }
-    /// Ergänzt die Zwischenablage um die Formatierung des kopierten Texts.
+    /// Adds the formatting of the copied text to the pasteboard.
     var onCopy: (RichText) -> Void = { _ in }
     var onOpenPage: (UUID) -> Void = { _ in }
-    /// Die Zeile verschwindet beim Rollen, während sie den Fokus hat. Wert: Lage der Schreibmarke.
+    /// The row vanishes while scrolling although it has focus. Value: caret position.
     var onFocusedRemoval: (Int) -> Void = { _ in }
 
     private var renderer: TextRenderer {
@@ -205,7 +205,7 @@ struct BlockTextView: NSViewRepresentable {
             let selects = view.selectedRange().length > 0
             guard selects || hasSelection else { return }
             hasSelection = selects
-            // Erst nach dem Update: Die Markierung ändert sich auch beim Neuzeichnen.
+            // Only after the update: the selection also changes while redrawing.
             DispatchQueue.main.async { [weak self, weak view] in
                 guard let self, let view else { return }
                 let range = view.selectedRange()
@@ -219,7 +219,7 @@ struct BlockTextView: NSViewRepresentable {
             (view as? GrowingTextView)?.snapped(new, from: old) ?? new
         }
 
-        /// Ein Seitenverweis wird nur als Ganzes ersetzt oder gelöscht.
+        /// A page link is only ever replaced or deleted as a whole.
         func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
             guard let view = view as? GrowingTextView, let replacementString, !view.hasMarkedText() else { return true }
             let whole = view.wholeLinks(in: range)
@@ -247,7 +247,7 @@ struct BlockTextView: NSViewRepresentable {
             case #selector(NSResponder.moveDownAndModifySelection(_:)):
                 return view.isSelectionAtEdge(1) && parent.onCommand(.extendSelection(by: 1))
             case #selector(NSResponder.insertNewline(_:)):
-                // Im Codeblock umgekehrt: Return bricht um, ⇧Return verlässt den Block.
+                // The other way round in a code block: Return breaks the line, Shift-Return leaves the block.
                 if parent.style != .title, isShift != (parent.style == .code) {
                     view.insertNewlineIgnoringFieldEditor(nil)
                     return true
@@ -263,7 +263,7 @@ struct BlockTextView: NSViewRepresentable {
                 return parent.onCommand(.moveDown(atEdge: view.isCaretInLastLine))
             case #selector(NSResponder.insertTab(_:)):
                 if parent.style == .code { return false }
-                // Auch ohne mögliche Einrückung kein Tabzeichen einfügen.
+                // Do not insert a tab character even when indenting is not possible.
                 _ = parent.onCommand(.indent)
                 return true
             case #selector(NSResponder.insertBacktab(_:)):
@@ -293,20 +293,20 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     var onDragSelect: ((NSPoint, NSWindow) -> Bool)?
     var onShiftClick: (UUID?) -> Bool = { _ in false }
     var onCopy: (RichText) -> Void = { _ in }
-    /// Festes Ende der Markierung.
+    /// Fixed end of the selection.
     var selectionAnchor = 0
     private var isDragSelecting = false
-    /// Verweis unter der gedrückten Maustaste. Loslassen öffnet ihn, Ziehen markiert.
+    /// Link under the pressed mouse button. Releasing opens it, dragging selects.
     private var pressedLink: (link: Any, index: Int, start: NSPoint)?
     private let drag = SelectionDrag()
     private(set) var renderer = TextRenderer(style: .body)
     var onFocusedRemoval: (Int) -> Void = { _ in }
     private var pendingFocus: FocusRequest?
-    /// Höhe je Breite, gültig bis zur nächsten Textänderung.
+    /// Height per width, valid until the text changes.
     private var heights: [CGFloat: CGFloat] = [:]
 
     static func make() -> GrowingTextView {
-        // TextKit 1, weil Höhe und Zeilenlage synchron gebraucht werden.
+        // TextKit 1, because height and line positions are needed synchronously.
         let storage = NSTextStorage()
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: Theme.columnWidth, height: CGFloat.greatestFiniteMagnitude))
@@ -319,19 +319,19 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         view.textContainerInset = .zero
         view.importsGraphics = false
         view.usesFontPanel = false
-        // Rückgängig führt das Modell je Seite.
+        // The model handles undo for each page.
         view.allowsUndo = false
         view.drawsBackground = false
         view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
-        // Sonst würde aus --- ein Gedankenstrich statt einer Trennlinie.
+        // Otherwise --- would become a dash instead of a divider.
         view.isAutomaticDashSubstitutionEnabled = false
         view.insertionPointColor = Theme.text
         view.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         return view
     }
 
-    // MARK: Inhalt
+    // MARK: Content
 
     var content: RichText { textStorage.map(TextRenderer.content) ?? RichText(string) }
 
@@ -349,12 +349,12 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         needsDisplay = true
     }
 
-    /// Färbt nur die Darstellung. Text und gespeicherte Formatierung bleiben unberührt.
+    /// Colors only the display. Text and stored formatting stay untouched.
     func highlight() {
         guard let layoutManager else { return }
         let length = (string as NSString).length
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: length))
-        // Sehr lange Texte bleiben schlicht, damit das Tippen flüssig ist.
+        // Very long texts stay plain so that typing remains fluid.
         guard renderer.style == .code, let language = renderer.language, length <= 100_000 else { return }
         for token in SyntaxHighlighter.tokens(in: string, language: language) {
             layoutManager.addTemporaryAttribute(
@@ -363,7 +363,7 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         }
     }
 
-    // MARK: Seitenverweise
+    // MARK: Page links
 
     private var pageLinkRanges: [NSRange] {
         guard let textStorage else { return [] }
@@ -374,13 +374,13 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return ranges
     }
 
-    /// Dehnt den Bereich auf angeschnittene Verweise aus. Eine Einfügestelle bleibt, wie sie ist.
+    /// Extends the range to partially covered links. An insertion point stays as it is.
     func wholeLinks(in range: NSRange) -> NSRange {
         guard range.length > 0 else { return range }
         return pageLinkRanges.reduce(range) { NSIntersectionRange($0, $1).length > 0 ? NSUnionRange($0, $1) : $0 }
     }
 
-    /// Hält die Schreibmarke aus Verweisen heraus. Kanten springen in Bewegungsrichtung.
+    /// Keeps the caret out of links. Edges jump in the direction of movement.
     func snapped(_ new: NSRange, from old: NSRange) -> NSRange {
         func edge(_ position: Int, forward: Bool) -> Int {
             guard let link = pageLinkRanges.first(where: { $0.location < position && position < $0.upperBound }) else { return position }
@@ -400,11 +400,11 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
 
     private var typingStyles: [String: String] { typingAttributes[.folioStyles] as? [String: String] ?? [:] }
 
-    /// Hinter einem Link soll normaler Text weitergehen.
+    /// Normal text should continue after a link.
     func leaveLinkAtItsEnd() {
         let range = selectedRange()
         if range.length == 0, typingStyles[TextStyle.link.rawValue].flatMap(PageLink.pageID) != nil {
-            // Neben einem Verweis beginnt immer normaler Text, auch davor.
+            // Normal text always starts next to a page link, in front of it as well.
             var styles = typingStyles
             styles[TextStyle.link.rawValue] = nil
             typingAttributes = renderer.attributes(styles)
@@ -449,13 +449,13 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return true
     }
 
-    /// Dateien und Blöcke nimmt die Blockzeile an, nicht das Textfeld.
+    /// The block row accepts files and blocks, not the text view.
     override func updateDragTypeRegistration() { unregisterDraggedTypes() }
 
-    // MARK: Größe und Zeilenlage
+    // MARK: Size and line positions
 
-    /// SwiftUI fragt bei jeder Änderung der Seite alle Blöcke, oft mit mehreren Breiten. Ohne die gemerkten
-    /// Höhen würde jedes Mal der Text aller Blöcke neu gesetzt.
+    /// SwiftUI asks all blocks whenever the page changes, often with several widths. Without the cached
+    /// heights, the text of all blocks would be laid out again every time.
     func height(forWidth width: CGFloat) -> CGFloat {
         if let height = heights[width] { return height }
         guard let layoutManager, let textContainer else { return 0 }
@@ -465,7 +465,7 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         layoutManager.ensureLayout(for: textContainer)
         let line = layoutManager.defaultLineHeight(for: renderer.style.font)
         let height = ceil(max(layoutManager.usedRect(for: textContainer).height, line))
-        // Eine Probe mit anderer Breite darf den sichtbaren Umbruch nicht ändern.
+        // A probe with a different width must not change the visible line breaks.
         if bounds.width > 0, bounds.width != width {
             textContainer.size = NSSize(width: bounds.width, height: .greatestFiniteMagnitude)
         }
@@ -512,15 +512,15 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
     }
 
-    // MARK: Fokus
+    // MARK: Focus
 
     func requestFocus(_ request: FocusRequest) {
         pendingFocus = request
-        // Erst nach dem Update: Ein Fokuswechsel verändert selbst Modellzustand.
+        // Only after the update: a focus change modifies model state itself.
         DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() }
     }
 
-    /// SwiftUI versteckt Zeilen außerhalb des Bildes, bevor es sie entfernt.
+    /// SwiftUI hides rows outside the visible area before removing them.
     override func viewDidUnhide() {
         super.viewDidUnhide()
         if pendingFocus != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() } }
@@ -558,9 +558,9 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return resigned
     }
 
-    // MARK: Markieren
+    // MARK: Selecting
 
-    /// Ob ⇧↑ oder ⇧↓ im Text nichts mehr dazunehmen kann.
+    /// Whether Shift-Up or Shift-Down cannot add anything more within the text.
     func isSelectionAtEdge(_ step: Int) -> Bool {
         let range = selectedRange()
         if step < 0 { return range.location == 0 && (range.length == 0 || selectionAnchor != 0) }
@@ -568,13 +568,13 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return range.upperBound == length && (range.length == 0 || selectionAnchor != length)
     }
 
-    /// Ist der Text schon ganz markiert, folgen alle Blöcke.
+    /// Once the text is fully selected, all blocks follow.
     override func selectAll(_ sender: Any?) {
         if selectedRange().length == (string as NSString).length, onCommand(.selectAllBlocks) { return }
         super.selectAll(sender)
     }
 
-    /// Den einfachen Klick führt Folio selbst, weil NSTextView beim Ziehen an seinem Rand endet.
+    /// Folio handles the single click itself because NSTextView stops dragging at its own edge.
     override func mouseDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if flags == .shift, window?.firstResponder !== self,
@@ -582,7 +582,7 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         let point = convert(event.locationInWindow, from: nil)
         let index = characterIndexForInsertion(at: point)
         let link = link(at: point)
-        // Markierten Text lässt AppKit ziehen, ein Verweis darin öffnet sich trotzdem.
+        // AppKit drags selected text; a link inside it still opens.
         guard onDragSelect != nil, event.clickCount == 1, flags.isEmpty, !hasMarkedText(),
               link != nil || !NSLocationInRange(index, selectedRange()) else { return super.mouseDown(with: event) }
         selectionAnchor = index
@@ -607,7 +607,7 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         guard let onDragSelect else { return }
         if onDragSelect(point, window) { return setSelectedRange(NSRange(location: selectionAnchor, length: 0)) }
         guard self.window === window, !isHiddenOrHasHiddenAncestor else { return }
-        // Zurück im Ausgangsblock wird wieder Text markiert.
+        // Back in the starting block, text is selected again.
         if window.firstResponder !== self { window.makeFirstResponder(self) }
         let index = characterIndexForInsertion(at: convert(point, from: nil))
         let start = min(selectionAnchor, (string as NSString).length)
@@ -634,7 +634,7 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return textStorage.attribute(.link, at: index, effectiveRange: nil).map { ($0, index) }
     }
 
-    // MARK: Kopieren, Einfügen und Zeichnen
+    // MARK: Copying, pasting and drawing
 
     override func copy(_ sender: Any?) {
         guard selectedRange().length > 0 else { return }
@@ -648,12 +648,12 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         insertText("", replacementRange: selectedRange())
     }
 
-    /// Liefert false, wenn der Inhalt nicht aus Folio stammt oder hier nur als reiner Text passt.
+    /// Returns false if the content is not from Folio or only fits here as plain text.
     private func pasteFromFolio() -> Bool {
         guard renderer.style != .title, renderer.style != .code, let clipboard = BlockClipboard.read() else { return false }
         if clipboard.isInline {
             let content = clipboard.blocks[0].content
-            // Eine Adresse über markiertem Text wird zum Link.
+            // An address pasted over selected text becomes a link.
             if selectedRange().length > 0, LinkAddress.url(content.text) != nil { return false }
             insertText(renderer.render(content), replacementRange: selectedRange())
             return true
