@@ -3,7 +3,7 @@ import Foundation
 
 /// Sucht Texte im Ressourcenpaket des Targets. Schlüssel sind die deutschen Texte.
 func L(_ key: String.LocalizationValue) -> String {
-    String(localized: key, bundle: .module)
+    String(localized: key, bundle: .resources)
 }
 
 extension BlockKind {

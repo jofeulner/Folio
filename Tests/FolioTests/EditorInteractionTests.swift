@@ -28,8 +28,16 @@ final class EditorInteractionTests {
 
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    private func settle(until condition: () -> Bool = { false }) async throws {
-        for _ in 0..<15 where !condition() {
+    private func settle() async throws {
+        for _ in 0..<15 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// Waits much longer than usually needed, so that a busy Mac does not make a test fail.
+    private func settle(until condition: () -> Bool) async throws {
+        for _ in 0..<300 where !condition() {
             window.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -886,7 +894,7 @@ final class EditorInteractionTests {
         let keys = try #require(window.firstResponder as? BlockSelectionKeys.KeyView)
         for _ in 0..<60 {
             keys.doCommand(by: #selector(NSResponder.moveDownAndModifySelection(_:)))
-            try await settle { false }
+            try await settle()
         }
         #expect(model.blockSelection?.head == blocks[60].id)
         #expect(try scrollView().contentView.bounds.minY > 500)

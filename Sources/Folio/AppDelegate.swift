@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Ohne App-Bundle kennt macOS das Symbol nicht. Vorlage ist Folio.png im Projektordner.
-    static var icon: NSImage? { Bundle.module.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) }
+    static var icon: NSImage? { Bundle.resources.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) }
 
     /// Ordnerwahl über die Befehlszeile, für Entwicklung und Tests.
     private static func argument(_ name: String) -> String? {
