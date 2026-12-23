@@ -57,6 +57,10 @@ struct FolioCommands: Commands {
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(model.selectedPageID == nil)
+            Button(L("Als CSV exportieren …")) {
+                if let id = model.selectedPageID { Panels.exportCSV(id, from: model) }
+            }
+            .disabled(model.selectedPageID.flatMap(model.page)?.database == nil)
             Divider()
             Button(L("Speicher aufräumen …")) { Task { await model.measureStorage() } }
                 .disabled(model.phase != .ready || model.storagePhase != nil || model.importPhase != nil || model.filesBeingAdded > 0)

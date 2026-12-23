@@ -110,6 +110,8 @@ private final class Reader {
     private var isNotion = false
     private var root = ""
     private var remainingSize: Int
+    /// CSV files that were chosen directly. In folders only those from Notion become databases.
+    private var chosenTables: Set<URL> = []
 
     init(options: ImportOptions) {
         self.options = options
@@ -117,6 +119,7 @@ private final class Reader {
     }
 
     func plan(_ sources: [URL]) throws -> ImportPlan {
+        chosenTables = Set(sources.filter { $0.pathExtension.lowercased() == "csv" })
         var urls: [URL] = []
         for source in sources {
             if source.pathExtension.lowercased() == "zip" { urls += try unpack(source) } else { urls.append(source) }
@@ -261,7 +264,7 @@ private final class Reader {
             let (name, id) = split(base)
             // "_all" contains all entries, the other file only those of the first view.
             let best = variants.first { $0.deletingPathExtension().lastPathComponent.hasSuffix("_all") } ?? variants[0]
-            guard id != nil || variants.count > 1 else { addAsset(best); continue }
+            guard id != nil || variants.count > 1 || chosenTables.contains(best) else { addAsset(best); continue }
             let node = Node(source: .database(best), name: name, path: relative(best))
             for url in variants { nodes[key(url)] = node }
             add(node, base, id)
@@ -331,8 +334,13 @@ private final class Reader {
             node.database = Database(properties: [], views: [SavedView(name: options.tableName, layout: .table)])
             return
         }
-        var rows = CSVParser.rows(text)
-        let names = rows.isEmpty ? [] : Array(rows.removeFirst().dropFirst())
+        // Notion always writes commas.
+        let separator = chosenTables.contains(url) ? CSVParser.separator(of: text) : ","
+        var rows = CSVParser.rows(text, separator: separator)
+        var names = rows.isEmpty ? [] : Array(rows.removeFirst().dropFirst())
+        // Cells beyond the header get a column without a name instead of being dropped.
+        let width = rows.map { ($0.lastIndex { !$0.isEmpty } ?? 0) }.max() ?? 0
+        names += Array(repeating: "", count: max(width - names.count, 0))
         for child in node.children { splitHeader(of: child, names: names) }
 
         let lines = rows.map { row in
@@ -386,7 +394,7 @@ private final class Reader {
 
         var properties: [DatabaseProperty] = []
         for (index, name) in names.enumerated() {
-            let column = ColumnInference.column(named: name, values: entries.map { $0.values[index] })
+            let column = ColumnInference.column(named: name, values: entries.map { $0.values[index] }, decimalComma: separator == ";")
             properties.append(column.property)
             for (entry, value) in zip(entries, column.values) { entry.node.values[column.property.id] = value }
         }

@@ -166,6 +166,9 @@ struct PageActions: View {
             Divider()
             Button(L("Versionsverlauf …"), systemImage: "clock.arrow.circlepath") { Task { await model.showVersions(of: pageID) } }
             Button(L("Als Markdown exportieren …"), systemImage: "square.and.arrow.up") { Panels.exportMarkdown(pageID, from: model) }
+            if page.database != nil {
+                Button(L("Als CSV exportieren …"), systemImage: "tablecells") { Panels.exportCSV(pageID, from: model) }
+            }
             Button(L("In den Papierkorb"), systemImage: "trash") { model.moveToTrash(pageID) }
         }
     }

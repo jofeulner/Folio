@@ -34,7 +34,7 @@ struct ImportView: View {
     private func preview(_ name: String, _ plan: ImportPlan) -> some View {
         title(plan.isNotion ? L("Notion-Export „\(name)“") : name)
         if plan.pages.isEmpty {
-            Text(verbatim: L("Hier sind keine Markdown-Dateien und kein Notion-Export."))
+            Text(verbatim: L("Hier sind keine Markdown- oder CSV-Dateien und kein Notion-Export."))
         } else {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 count(plan.pageCount, L("Seiten"), "doc.text")

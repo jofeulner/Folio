@@ -3,6 +3,7 @@
 "%@, %@ von %@" = "%@, %@ von %@";
 "Alle Bedingungen" = "Alle Bedingungen";
 "Alle Zwischenstände" = "Alle Zwischenstände";
+"Als CSV exportieren …" = "Als CSV exportieren …";
 "Als Vorlage verwenden" = "Als Vorlage verwenden";
 "Andere Seiten sind nicht gespeichert" = "Andere Seiten sind nicht gespeichert";
 "Angehakt" = "Angehakt";
@@ -37,6 +38,7 @@
 "Folio sichert auf diesem Mac jede Fassung, bevor eine neuere sie ersetzt." = "Folio sichert auf diesem Mac jede Fassung, bevor eine neuere sie ersetzt.";
 "Frühere Fassungen" = "Frühere Fassungen";
 "Galerie" = "Galerie";
+"Hier sind keine Markdown- oder CSV-Dateien und kein Notion-Export." = "Hier sind keine Markdown- oder CSV-Dateien und kein Notion-Export.";
 "Im Finder zeigen" = "Im Finder zeigen";
 "In den Papierkorb legen" = "In den Papierkorb legen";
 "In den Papierkorb …" = "In den Papierkorb …";
@@ -84,6 +86,7 @@
 "Vorlage bearbeiten" = "Vorlage bearbeiten";
 "Vorlage" = "Vorlage";
 "Vorlagen" = "Vorlagen";
+"Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Markdown- und CSV-Dateien." = "Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Markdown- und CSV-Dateien.";
 "Weiterarbeiten" = "Weiterarbeiten";
 "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert." = "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert.";
 "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht." = "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht.";
@@ -255,7 +258,6 @@
 "Grün" = "Grün";
 "Gruppieren nach" = "Gruppieren nach";
 "Heute" = "Heute";
-"Hier sind keine Markdown-Dateien und kein Notion-Export." = "Hier sind keine Markdown-Dateien und kein Notion-Export.";
 "Hintergrund" = "Hintergrund";
 "Hinweis" = "Hinweis";
 "Hinweis ausblenden" = "Hinweis ausblenden";
@@ -425,7 +427,6 @@
 "Vorschau öffnen" = "Vorschau öffnen";
 "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive." = "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace, lokal oder in iCloud Drive.";
 "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace. Der Ordner kann lokal auf diesem Mac oder in iCloud Drive liegen. Folio schreibt nur in den Ordner, den du auswählst." = "Wähle einen leeren Ordner oder einen vorhandenen Folio-Workspace. Der Ordner kann lokal auf diesem Mac oder in iCloud Drive liegen. Folio schreibt nur in den Ordner, den du auswählst.";
-"Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien." = "Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien.";
 "Weitere Hinweise: %@" = "Weitere Hinweise: %@";
 "Wert" = "Wert";
 "Widerrufen" = "Widerrufen";

@@ -10,7 +10,7 @@ Editor, databases, links, import, conflict copies and local backups. See the [ch
 3. **Duplicate pages** including subpages and entries, and **templates**, including templates for database entries. *Done.*
 4. **List and gallery** as further database views. *Done.*
 5. **Several sort criteria, AND/OR filters and totals** below the table. *Done.*
-6. **CSV import and export** for single databases.
+6. **CSV import and export** for single databases. *Done.*
 
 Items 3 to 5 use format version 8. All Macs then need the same Folio version.
 

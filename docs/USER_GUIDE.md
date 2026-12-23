@@ -26,7 +26,7 @@ Structure and design are modeled on Notion, for a single person. Folio is not af
 
 In a code block, choose the programming language at the top left (19 available) to color the code. The language is kept when pasting and exporting Markdown. Highlighting follows simple rules and does not replace a parser.
 
-**Databases** are created with `/Datenbank` or the plus button next to "Seiten". Table, list, board, gallery and calendar show the same entries; each view has its own filters, sorting and visible properties. Every entry is a page with properties. Move, sort and change properties through their column header. The export command writes the current view as a Markdown table.
+**Databases** are created with `/Datenbank` or the plus button next to "Seiten". Table, list, board, gallery and calendar show the same entries; each view has its own filters, sorting and visible properties. Every entry is a page with properties. Move, sort and change properties through their column header. "Als Markdown exportieren …" writes the current view as a Markdown table, "Als CSV exportieren …" in the "Ablage" and "⋯" menus as a CSV file.
 
 **Sorting, filters and totals:** "Sortieren" takes several criteria; if values are equal, the next row decides. With two or more filters, choose whether all conditions must match or one is enough. Below each table column, "Berechnen" appears when you point at it and offers sum, average, smallest and largest value for numbers, checked boxes, and filled or empty values. Totals only include the entries the filters show. Folio versions before 0.3 cannot open a database that uses several sort criteria, "Eine Bedingung genügt" or totals.
 
@@ -40,7 +40,9 @@ In a code block, choose the programming language at the top left (19 available) 
 
 **Files** are attached with `/Datei`, by dragging them onto a page or by pasting them from the Finder. Folio copies them into the workspace; the original stays untouched. A click shows a read-only copy in the preview, "Sichern unter …" in the menu of the block grip saves the file elsewhere. Dragged and pasted images become image blocks.
 
-**Import** (⇧⌘I) reads a Notion export in the format "Markdown & CSV" (ZIP), a folder of Markdown files or individual files. After a preview, everything is placed under a new page with a report. The source stays unchanged.
+**Import** (⇧⌘I) reads a Notion export in the format "Markdown & CSV" (ZIP), a folder of Markdown files or individual Markdown and CSV files. After a preview, everything is placed under a new page with a report. The source stays unchanged.
+
+**CSV:** Each CSV file you choose becomes a new database. The first row holds the column names, the first column becomes the title. Folio recognizes commas, semicolons and tabs as separators, and numbers, dates, checkboxes (Yes/No), web addresses and selections if every value in a column fits. Files with semicolons use the decimal comma. A column with values such as "1.250" stays text if it is unclear whether that means 1250 or 1.25. CSV files inside a folder stay attachments. The export contains the entries, order and properties the current view shows, without the page contents, and uses semicolons and the decimal comma if your region does.
 
 **Duplicate a page:** "Duplizieren" in the "⋯" menu places a copy right after the page, including subpages and, for databases, all entries. Links and relations within the copied part lead to the copies, all others stay. Images and files are shared and take no additional space. ⌘Z does not undo it; move the copy to the trash instead.
 
@@ -69,7 +71,7 @@ A plus button and a grip appear to the left of each block: click for actions, dr
 
 - The version history only knows versions replaced on this Mac, and none that "Speicher aufräumen …" has deleted. Permanently deleted pages cannot be restored there. For a database it covers columns and views; entries have their own history.
 - For one person only: no sharing, comments or collaborative editing.
-- Databases have no formulas, and individual CSV files cannot be imported. The calendar only knows whole days, no periods or times. Rollups only calculate over number properties. Filters cannot be grouped, so "all" or "one is enough" applies to the whole view.
+- Databases have no formulas. A CSV import always creates a new database and does not add to an existing one. Relations become text in a CSV file. The calendar only knows whole days, no periods or times. Rollups only calculate over number properties. Filters cannot be grouped, so "all" or "one is enough" applies to the whole view.
 - Creating pages and entries, moving in the page tree and the trash cannot be undone with ⌘Z.
 - Attached files: changes made in other apps do not come back, their content is not searched, folders and packages only work as ZIP. Large files take up space in iCloud.
 - Tables in the text: columns of equal width, no merged cells, no images in cells.

@@ -14,7 +14,8 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
   - Test: `swift test --filter listAndGallery` and `swift test --filter galleryShows`
 - [x] Several sort criteria, AND/OR filters and totals below the table
   - Test: `swift test --filter DatabaseTests` and `swift test --filter totalsAndCriteria`
-- [ ] CSV import and export for single databases
+- [x] CSV import and export for single databases
+  - Test: `swift test --filter CSV`
 
 ## Before Folio is advertised as syncable
 - [ ] Tests 3 and 4 from [TESTING.md](docs/TESTING.md) on two Macs with a test folder in iCloud Drive, both with the same Folio version. Block the release if text is lost.
@@ -39,6 +40,7 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
 - [ ] Templates: all menus, creating from the sidebar, the database and the notice, dragging pages into a template, dark mode, VoiceOver
 - [ ] List and gallery: context menu, keyboard, large photos, images not yet loaded from iCloud, scrolling with 1,000 entries, VoiceOver
 - [ ] Sorting, filters and totals: choosing in the popovers and the totals menu, hover below the columns, 1,000 entries
+- [ ] CSV: both dialogs, opening an export in Excel and Numbers, importing a file saved by Excel and Numbers
 - [ ] "Über Folio": appearance and both links
 - [ ] Storage cleanup: menu item, confirmation, "Im Finder zeigen", the real trash, iCloud Drive
 - [ ] Dialogs and notices: folder and save dialogs, quitting with a save error, quitting during an import or while files are copied, notices without an open page

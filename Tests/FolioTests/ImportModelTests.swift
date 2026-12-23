@@ -101,4 +101,29 @@ final class ImportModelTests {
         #expect(model.workspaceName == "Test" && model.errorMessage != nil)
         model.cancelImport()
     }
+
+    @Test func csvFileIsImportedAndExported() async throws {
+        let model = await openModel()
+        let file = source.appending(path: "Ausgaben.csv")
+        try Data("Name;Betrag;Bezahlt\nMiete;1250,5;Yes\nStrom;80;No".utf8).write(to: file)
+        model.prepareImport([file], temporaryRoot: folder)
+        await model.importTask?.value
+        model.startImport()
+        await model.importTask?.value
+        #expect(model.importPhase == nil && model.errorMessage == nil)
+        let database = try #require(model.drafts.first { $0.title == "Ausgaben" && $0.database != nil })
+        #expect(model.rows(of: database.id).map(\.title) == ["Miete", "Strom"])
+
+        let paid = try #require(database.database?.properties.last)
+        model.changeView(database.id) { $0.filters = [ViewFilter(propertyID: paid.id, condition: .isChecked)] }
+        // A cell that is still being edited belongs to the export.
+        model.beginEdit(try #require(model.rows(of: database.id).first).id, property: nil)
+        model.cellEdit?.text = "Miete Januar"
+        let target = folder.appending(path: "Export.csv")
+        try Panels.writeCSV(database.id, to: target, from: model, locale: Locale(identifier: "de_DE"))
+        let data = try Data(contentsOf: target)
+        // Without the byte order mark Excel shows broken umlauts.
+        #expect(data.starts(with: [0xEF, 0xBB, 0xBF]))
+        #expect(String(decoding: data.dropFirst(3), as: UTF8.self) == "Name;Betrag;Bezahlt\r\nMiete Januar;1250,5;Yes\r\n")
+    }
 }

@@ -2,7 +2,20 @@ import Foundation
 
 /// Comma-separated values according to RFC 4180, including line breaks inside quotes.
 enum CSVParser {
-    static func rows(_ text: String) -> [[String]] {
+    /// The most frequent candidate in the first row outside quotes. Spreadsheets also write semicolons and tabs.
+    static func separator(of text: String) -> Unicode.Scalar {
+        var counts: [Unicode.Scalar: Int] = [:], isQuoted = false
+        for scalar in text.unicodeScalars {
+            if scalar == "\"" { isQuoted.toggle() } else if !isQuoted {
+                if scalar == "\n" { break }
+                counts[scalar, default: 0] += 1
+            }
+        }
+        let candidates: [Unicode.Scalar] = [",", ";", "\t"]
+        return candidates.reduce(",") { counts[$1, default: 0] > counts[$0, default: 0] ? $1 : $0 }
+    }
+
+    static func rows(_ text: String, separator: Unicode.Scalar = ",") -> [[String]] {
         var rows: [[String]] = [], row: [String] = [], field = ""
         var isQuoted = false
         // Unicode scalars, because Swift otherwise reads "\r\n" as one character.
@@ -30,7 +43,7 @@ enum CSVParser {
             } else {
                 switch scalar {
                 case "\"" where field.isEmpty: isQuoted = true
-                case ",":
+                case separator:
                     row.append(field)
                     field = ""
                 case "\r": break
@@ -47,7 +60,7 @@ enum CSVParser {
 
 /// Infers property types. Only if every value fits without loss, otherwise it stays text.
 enum ColumnInference {
-    static func column(named name: String, values: [String]) -> (property: DatabaseProperty, values: [PropertyValue?]) {
+    static func column(named name: String, values: [String], decimalComma: Bool = false) -> (property: DatabaseProperty, values: [PropertyValue?]) {
         let trimmed = values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let filled = trimmed.filter { !$0.isEmpty }
         func plain(_ kind: PropertyKind, _ convert: (String) -> PropertyValue?) -> (DatabaseProperty, [PropertyValue?])? {
@@ -60,6 +73,9 @@ enum ColumnInference {
         }
         guard !filled.isEmpty else { return text() }
         if filled.count == values.count, let result = plain(.checkbox, { ["Yes": true, "No": false][$0].map(PropertyValue.checkbox) }) { return result }
+        if decimalComma, let result = plain(.number, { commaNumber($0).map(PropertyValue.number) }) {
+            return isAmbiguous(filled) ? text() : result
+        }
         if let result = plain(.number, { number($0).map(PropertyValue.number) }) { return result }
         if let result = plain(.date, { date($0).map(PropertyValue.date) }) { return result }
         if let result = plain(.url, { InlineMarkdown.isWebAddress($0) && !$0.hasPrefix("mailto") ? .url($0) : nil }) { return result }
@@ -98,6 +114,16 @@ enum ColumnInference {
         guard text.wholeMatch(of: /-?(0|[1-9][0-9]*|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]+)?/) != nil,
               text.filter(\.isNumber).count <= 15 else { return nil }
         return Double(text.replacingOccurrences(of: ",", with: ""))
+    }
+
+    /// The same with a decimal comma and dots between thousands.
+    static func commaNumber(_ text: String) -> Double? {
+        number(String(text.map { $0 == "," ? "." : ($0 == "." ? "," : $0) }))
+    }
+
+    /// "1.250" can be 1250 or 1.25. A decimal comma or a second dot elsewhere in the column settles it.
+    private static func isAmbiguous(_ values: [String]) -> Bool {
+        values.contains { $0.contains(".") } && !values.contains { $0.contains(",") || $0.count { $0 == "." } > 1 }
     }
 
     /// Plain days only. Folio cannot store times and periods; they stay text.

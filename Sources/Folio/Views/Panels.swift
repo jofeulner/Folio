@@ -19,9 +19,9 @@ enum Panels {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = [.zip] + ["md", "markdown"].compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = [.zip, .commaSeparatedText] + ["md", "markdown"].compactMap { UTType(filenameExtension: $0) }
         panel.prompt = L("Auswählen")
-        panel.message = L("Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Dateien.")
+        panel.message = L("Wähle einen Notion-Export (ZIP), einen Ordner mit Markdown-Dateien oder einzelne Markdown- und CSV-Dateien.")
         guard panel.runModal() == .OK else { return }
         model.prepareImport(panel.urls)
     }
@@ -60,12 +60,36 @@ enum Panels {
         Task { await model.saveFile(block, to: url) }
     }
 
+    static func exportCSV(_ id: UUID, from model: WorkspaceModel) {
+        guard let page = model.page(id), page.database != nil else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = fileName(for: page) + ".csv"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try writeCSV(id, to: url, from: model) } catch { model.errorMessage = describe(error) }
+    }
+
+    /// Writes the current view.
+    static func writeCSV(_ id: UUID, to url: URL, from model: WorkspaceModel, locale: Locale = .current) throws {
+        model.commitCell()
+        guard let database = model.page(id)?.database, let view = model.currentView(of: id) else { return }
+        let table = CSVExporter.table(
+            database: database, view: view, entries: model.entries(of: id), index: model.pageIndex, titleColumn: L("Name"), locale: locale
+        )
+        // Excel only recognizes UTF-8 by the byte order mark.
+        try Data(("\u{FEFF}" + table).utf8).write(to: url, options: .atomic)
+    }
+
+    private static func fileName(for page: Page) -> String {
+        let name = displayTitle(page.title).components(separatedBy: CharacterSet(charactersIn: "/:\n<>")).joined(separator: "-")
+        return String(name.prefix(80))
+    }
+
     static func exportMarkdown(_ id: UUID, from model: WorkspaceModel) {
         guard let page = model.page(id) else { return }
         let panel = NSSavePanel()
         if let markdown = UTType(filenameExtension: "md") { panel.allowedContentTypes = [markdown] }
-        let name = displayTitle(page.title).components(separatedBy: CharacterSet(charactersIn: "/:\n<>")).joined(separator: "-")
-        panel.nameFieldStringValue = String(name.prefix(80)) + ".md"
+        panel.nameFieldStringValue = fileName(for: page) + ".md"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do {

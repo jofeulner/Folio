@@ -30,7 +30,7 @@
 | 🗂️ **Organize** | Subpages, templates, favorites, links with `@`, backlinks, full-text search |
 | 📊 **Databases** | Table, list, board, gallery and calendar with filters, relations and rollups |
 | 🕰️ **Undo mistakes** | Version history, trash, and conflict copies instead of silent overwrites |
-| 📦 **Stay free** | Readable JSON files in a folder you choose, Notion and Markdown import, Markdown export |
+| 📦 **Stay free** | Readable JSON files in a folder you choose, import from Notion, Markdown and CSV, export as Markdown and CSV |
 
 <div align="center">
   <picture>
