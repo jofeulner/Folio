@@ -30,6 +30,9 @@ struct FolioCommands: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button(L("Über Folio")) { AppInfo.showAboutPanel() }
+        }
         CommandGroup(replacing: .newItem) {
             Button(L("Neue Seite")) { Task { await model.createPage() } }
                 .keyboardShortcut("n")

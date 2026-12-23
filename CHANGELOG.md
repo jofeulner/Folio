@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.0 · Preview, not released yet
+## Unreleased
+
+- "Über Folio" shows the version, copyright, license and a link to the repository
+
+## 0.2.0 · Preview, December 23, 2026
 
 First version meant for download. Use test notes only for now: syncing through iCloud Drive between two Macs and the import of a real Notion export have not been tested.
 
