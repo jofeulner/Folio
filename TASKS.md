@@ -65,6 +65,20 @@ Only check items off after a verifiable result. Add the test command and open it
   - Test: `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=macOS' test`
   - Open: `arrowKeysCrossTheVisibleEdge` failed once in a full Xcode run because focus had not reached the next block in time. It could not be reproduced, not even under load. The test now waits longer; if it fails again, look for a real focus bug.
   - Open, by hand: open the project in the Xcode interface and run it with ⌘R, icon in the Dock, system menus in the app bundle
+- [ ] O · Findings of the code and security review on December 23, 2026
+  - [x] Database cells no longer overwrite external changes, results of a previous workspace are discarded, failed saves and conflicts of other pages are visible, ZIP archives are measured while unpacking, symbolic links in the workspace are refused
+    - Test: `swift test --filter DatabaseModelTests`, `swift test --filter WorkspaceModelTests`, `swift test --filter ImportModelTests`, `swift test --filter ImportTests`, `swift test --filter FileWorkspaceStoreTests`
+    - Open, by hand: two Macs changing the same entry, a full disk while unpacking
+  - [x] Empty link addresses and incomplete tasks from the pasteboard stay readable; a page that could not be read again is never written
+  - [x] Page files with extreme `indent` values are rejected instead of crashing on Tab and Return
+  - [x] Fast parsing of many unclosed marks, very long pasted code blocks and many Notion rows with identical titles
+  - [x] The Markdown export continues when an image or file is missing and names it
+  - [x] Quitting while files are being attached or imported asks first
+    - Open, by hand: the dialog itself
+  - [x] The conflict copy of an externally deleted page or database can take over its subpages and entries
+  - [x] A failed first setup can be repeated in the same folder
+  - [x] Second review: unreadable folders in archives are refused and removed, linked `Pages` and `Assets` folders and special files are refused, typed cell text survives a removed or changed column, one reload after an import instead of one per page, failed saves are visible without an open page
+    - Open, by hand: notices without an open page
 
 ## Last verified state
 December 23, 2026, macOS 27.3, Xcode 27.3, Swift 6.4.4: `swift build`, `swift test` and the build and tests of the Xcode project without errors. The Release app launched with an empty test folder and initialized it.
@@ -75,4 +89,4 @@ December 21, 2026: app launch checked with a synthetic test folder; a v1 page st
 2. Stage G: tests 3 and 4 from docs/TESTING.md on two Macs with a test folder in iCloud Drive. Both Macs need the same Folio version (format v7). Block the release if text is lost.
 3. Check the import with a real Notion export.
 4. Stage M: check "Speicher aufräumen …" and very long pages by hand, and go through the app once with VoiceOver.
-5. Before a release: license, sandbox, signing and notarization, final bundle identifier (currently the placeholder `org.folio.Folio`), German system menus in the app bundle.
+5. Before the release of 0.2.0: first launch of a downloaded copy on another Mac (including an Intel Mac), German system menus in the app bundle. Later: sandbox, and signing with notarization, which needs a paid Apple developer account.

@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.2.0 · Preview, not released yet
+
+First version meant for download. Use test notes only for now: syncing through iCloud Drive between two Macs and the import of a real Notion export have not been tested.
+
+- Editor with headings, lists, tasks, toggles, quotes, callouts, code, tables, images and files
+- Databases with table, board and calendar, filters, sorting, relations and rollups
+- Page links, backlinks, search, favorites and trash
+- Import from Notion ("Markdown & CSV") and Markdown folders, export as Markdown
+- Conflict copies instead of overwriting when a page changes elsewhere, local backups with cleanup on request
+- Usable with VoiceOver by names, roles and actions; not yet checked by listening
+
+License: [PolyForm Noncommercial 1.0.0](LICENSE.md).
+
+The app is not notarized. See "Install" in the [README](README.md) for the first launch.
