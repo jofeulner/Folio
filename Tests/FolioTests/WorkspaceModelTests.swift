@@ -42,6 +42,7 @@ private actor GatedStore: WorkspaceStore {
         return snapshot
     }
     func create(_ page: Page) async throws -> LoadedPage {
+        if failing { throw Failure() }
         let loaded = try await base.create(page)
         await pause(.create)
         return loaded
@@ -716,5 +717,43 @@ final class WorkspaceModelTests {
         #expect(await model.flushAll() == [id])
         guard case .failed = model.overallStatus(of: nil) else { Issue.record("Fehler bleibt verborgen"); return }
         #expect(model.otherFailures(than: nil).map(\.id) == [id])
+    }
+
+    @Test func interruptedDuplicationIsReportedAndKeepsWhatExists() async throws {
+        let store = GatedStore(fileStore())
+        let model = await openModel(store)
+        let id = try await newPage(model, title: "Oben")
+        await model.createPage(parentID: id)
+        model.select(id)
+        await store.holdNext(.create)
+        let copying = Task { await model.duplicatePage(id) }
+        await store.waitUntilHeld()
+        #expect(model.isDuplicating && model.isBusy && model.isWriting)
+        // Typing continues while the copy is being written, and a reload has to wait.
+        model.updateTitle("Oben neu", of: id)
+        await model.reload()
+        #expect(model.tree.roots.map(\.title) == ["Oben neu"])
+        await store.setFailing(true)
+        await store.release()
+        await copying.value
+        #expect(!model.isBusy && model.errorMessage?.contains("1 von 2") == true)
+        #expect(model.tree.roots.map(\.title) == ["Oben neu", "Oben (Kopie)"])
+        await store.setFailing(false)
+        #expect(await model.flushAll().isEmpty)
+        #expect(try await diskPages().count == 3)
+    }
+
+    @Test func duplicationDoesNotLeaveAPageOpenedInTheMeantime() async throws {
+        let store = GatedStore(fileStore())
+        let model = await openModel(store)
+        let other = try await newPage(model, title: "Andere")
+        let id = try await newPage(model, title: "Oben")
+        await store.holdNext(.create)
+        let copying = Task { await model.duplicatePage(id) }
+        await store.waitUntilHeld()
+        model.select(other)
+        await store.release()
+        await copying.value
+        #expect(model.selectedPageID == other && model.tree.roots.count == 3)
     }
 }

@@ -132,6 +132,8 @@ struct PageActions: View {
             if page.database == nil {
                 Button(L("Neue Datenbank darunter"), systemImage: "tablecells") { Task { await model.createDatabase(parentID: pageID) } }
             }
+            Button(L("Duplizieren"), systemImage: "plus.square.on.square") { Task { await model.duplicatePage(pageID) } }
+                .disabled(model.isDuplicating)
             Divider()
             Button(L("Nach oben"), systemImage: "arrow.up") { model.movePage(pageID, by: -1) }
             Button(L("Nach unten"), systemImage: "arrow.down") { model.movePage(pageID, by: 1) }

@@ -317,12 +317,12 @@ final class WorkspaceModel {
     }
 
     /// Work that belongs to the open workspace and must finish before another one opens.
-    var isBusy: Bool { importPhase != nil || filesBeingAdded > 0 || storagePhase == .working }
+    var isBusy: Bool { importPhase != nil || filesBeingAdded > 0 || isDuplicating || storagePhase == .working }
 
     /// Files or pages are being written, so quitting now would leave them incomplete.
     var isWriting: Bool {
         if case .writing = importPhase { return true }
-        return filesBeingAdded > 0
+        return filesBeingAdded > 0 || isDuplicating
     }
 
     func scheduleReload() {
@@ -342,6 +342,7 @@ final class WorkspaceModel {
         repeat {
             // Every imported page would make the state that was just read outdated.
             if case .writing = importPhase { reloadsAfterImport = true; return }
+            if isDuplicating { reloadsAfterDuplicating = true; return }
             needsReload = false
             guard let store else { return }
             let before = writeCount
@@ -458,6 +459,39 @@ final class WorkspaceModel {
         }
     }
 
+    /// Copies a page including subpages and entries and places it right after the original.
+    func duplicatePage(_ id: UUID) async {
+        guard phase == .ready, !isDuplicating, let store, let original = page(id), !isInTrash(id) else { return }
+        commitCell()
+        let title = Page.conflictTitle(for: page(id)?.title ?? original.title, suffix: L("Kopie"))
+        var copies = Page.duplicates(of: id, title: title, in: drafts)
+        guard let top = copies.first, let move = PageTree.move(top.id, .after(id), in: drafts + [top]) else { return }
+        copies[0].position = move.positions[top.id] ?? top.position
+        isDuplicating = true
+        for (sibling, position) in move.positions where sibling != top.id { mutate(sibling, .untracked) { $0.position = position } }
+        var written: [LoadedPage] = []
+        do {
+            for copy in copies {
+                written.append(try await store.create(copy))
+                writeCount += 1
+            }
+        } catch {
+            errorMessage = written.isEmpty
+                ? describe(error)
+                : L("Die Kopie ist unvollständig: \(String(written.count)) von \(String(copies.count)) Seiten wurden angelegt. \(describe(error))")
+        }
+        // Adopt all pages at once, otherwise the page tree would be rebuilt for every page.
+        for loaded in written { pages[loaded.page.id] = PageState(loaded) }
+        rebuildTree()
+        isDuplicating = false
+        if reloadsAfterDuplicating {
+            reloadsAfterDuplicating = false
+            scheduleReload()
+        }
+        // Continue in the copy, unless something else was opened in the meantime.
+        if selectedPageID == id, !written.isEmpty { select(top.id) }
+    }
+
     var drafts: [Page] { pages.values.map(\.draft) }
     /// Drafts and all states that undo and redo can bring back.
     var pagesInMemory: [Page] { pages.values.flatMap { [$0.draft] + $0.history.pages } }
@@ -541,6 +575,9 @@ final class WorkspaceModel {
     var versionHistory: VersionHistory?
     /// Files that are currently being copied into the workspace.
     var filesBeingAdded = 0
+    /// Copies of a page are being written.
+    private(set) var isDuplicating = false
+    @ObservationIgnored private var reloadsAfterDuplicating = false
     /// Read-only copy that the preview is currently showing.
     var previewURL: URL?
     @ObservationIgnored let previewFolder = FileManager.default.temporaryDirectory.appending(path: "FolioPreview-\(UUID().uuidString)", directoryHint: .isDirectory)

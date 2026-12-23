@@ -14,6 +14,7 @@
 "Datenbank mit den Spalten: %@. Einträge sind eigene Seiten und bleiben beim Wiederherstellen unverändert." = "Datenbank mit den Spalten: %@. Einträge sind eigene Seiten und bleiben beim Wiederherstellen unverändert.";
 "Der Ordner „Pages“ oder „Assets“ ist ein Verweis auf einen anderen Ort. Folio verwendet ihn nicht, weil er zu privaten Dateien führen könnte." = "Der Ordner „Pages“ oder „Assets“ ist ein Verweis auf einen anderen Ort. Folio verwendet ihn nicht, weil er zu privaten Dateien führen könnte.";
 "Der Speicherplatz auf diesem Mac reicht zum Entpacken nicht aus." = "Der Speicherplatz auf diesem Mac reicht zum Entpacken nicht aus.";
+"Die Kopie ist unvollständig: %@ von %@ Seiten wurden angelegt. %@" = "Die Kopie ist unvollständig: %@ von %@ Seiten wurden angelegt. %@";
 "Die Seite ist exportiert, aber diese Dateien fehlen oder sind noch nicht geladen: %@" = "Die Seite ist exportiert, aber diese Dateien fehlen oder sind noch nicht geladen: %@";
 "Die Spalte „%@“ wurde außerhalb entfernt oder geändert. Dein Text „%@“ steht jetzt am Ende der Seite „%@“." = "Die Spalte „%@“ wurde außerhalb entfernt oder geändert. Dein Text „%@“ steht jetzt am Ende der Seite „%@“.";
 "Die Uhrzeit nennt, bis wann eine Fassung galt." = "Die Uhrzeit nennt, bis wann eine Fassung galt.";
@@ -32,6 +33,7 @@
 "keine" = "keine";
 "Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei." = "Keine Seite nennt sie, auch nicht im Papierkorb. Dateien aus den letzten 7 Tagen sind nicht dabei.";
 "Konflikt auf anderen Seiten" = "Konflikt auf anderen Seiten";
+"Kopie" = "Kopie";
 "Lizenz:" = "Lizenz:";
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.";
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken.";
@@ -41,6 +43,7 @@
 "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten." = "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten.";
 "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache." = "Private Nutzung und Weiterentwicklung sind erlaubt, gewerbliche Nutzung nur nach Absprache.";
 "Schließen" = "Schließen";
+"Seite wird dupliziert …" = "Seite wird dupliziert …";
 "Seite zeigen" = "Seite zeigen";
 "Sicherungen auf diesem Mac" = "Sicherungen auf diesem Mac";
 "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung." = "Sonst zeigt Folio je zehn Minuten nur die neueste Fassung.";

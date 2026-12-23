@@ -83,6 +83,8 @@ In a code block, choose the programming language at the top left (19 available) 
 
 **Import** (⇧⌘I) reads a Notion export in the format "Markdown & CSV" (ZIP), a folder of Markdown files or individual files. After a preview, everything is placed under a new page with a report. The source stays unchanged.
 
+**Duplicate a page:** "Duplizieren" in the "⋯" menu places a copy right after the page, including subpages and, for databases, all entries. Links and relations within the copied part lead to the copies, all others stay. Images and files are shared and take no additional space. ⌘Z does not undo it; move the copy to the trash instead.
+
 **Find on page:** ⌘F searches the text of the open page, including table cells and collapsed toggles, and ignores case and accents. Return or ⌘G goes to the next match, ⇧⌘G to the previous one, and Escape continues writing at the match. File names and titles of linked pages are not searched. Databases have filters instead.
 
 **Version history:** "Versionsverlauf …" in the "⋯" menu of a page shows its earlier versions with a read-only preview. Restoring one replaces the title, icon, cover, content and properties; the place in the page tree stays, and the replaced state becomes a version itself. ⌘Z undoes it while the page's undo history lasts.

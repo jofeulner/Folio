@@ -110,6 +110,10 @@ private struct TopBar: View {
                     ProgressView().controlSize(.small)
                     Text(verbatim: L("Dateien werden kopiert …")).font(.system(size: 12)).foregroundStyle(.theme(Theme.secondaryText)).fixedSize()
                 }
+                if model.isDuplicating {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: L("Seite wird dupliziert …")).font(.system(size: 12)).foregroundStyle(.theme(Theme.secondaryText)).fixedSize()
+                }
                 SaveStatusView(pageID: id)
                 Button { model.toggleFavorite(id) } label: {
                     Image(systemName: page.isFavorite ? "star.fill" : "star")
