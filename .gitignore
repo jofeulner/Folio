@@ -24,3 +24,6 @@ xcuserdata/
 *.app
 *.dmg
 /dist/
+
+# Local planning notes
+/notes/
