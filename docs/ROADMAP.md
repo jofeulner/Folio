@@ -4,13 +4,13 @@ Features are built one at a time. Each is tested and documented before the next 
 ## 0.2 · Preview
 Editor, databases, links, import, conflict copies and local backups. See the [changelog](../CHANGELOG.md). Do not advertise Folio as syncable before the tests on two Macs in [TESTING.md](TESTING.md) pass.
 
-## 0.3 · Planned, in this order
-1. **Version history:** view earlier versions of a page from the existing local backups and restore them. *Done.*
-2. **Find on page** with ⌘F. *Done.*
-3. **Duplicate pages** including subpages and entries, and **templates**, including templates for database entries. *Done.*
-4. **List and gallery** as further database views. *Done.*
-5. **Several sort criteria, AND/OR filters and totals** below the table. *Done.*
-6. **CSV import and export** for single databases. *Done.*
+## 0.3 · Preview
+1. **Version history:** view earlier versions of a page from the existing local backups and restore them.
+2. **Find on page** with ⌘F.
+3. **Duplicate pages** including subpages and entries, and **templates**, including templates for database entries.
+4. **List and gallery** as further database views.
+5. **Several sort criteria, AND/OR filters and totals** below the table.
+6. **CSV import and export** for single databases.
 
 Items 3 to 5 use format version 8. All Macs then need the same Folio version.
 

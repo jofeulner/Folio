@@ -2,20 +2,8 @@
 Open work only. Finished features are listed in the [changelog](CHANGELOG.md), planned ones in the [roadmap](docs/ROADMAP.md). Check items off only after a verifiable result, and add the test command for new features.
 
 ## Next
-- [x] Version history: view and restore earlier versions of a page
-  - Test: `swift test --filter PageVersionTests` and `swift test --filter VersionHistoryTests`
-- [x] Find on page with ⌘F
-  - Test: `swift test --filter PageMatchTests`, `swift test --filter PageFindTests` and `swift test --filter EditorInteractionTests/find`
-- [x] Duplicate pages including subpages and entries
-  - Test: `swift test --filter PageDuplicate` and `swift test --filter WorkspaceModelTests`
-- [x] Templates for pages and database entries, with format version 8
-  - Test: `swift test --filter Template` and `swift test --filter templatesAppear`
-- [x] List and gallery as further database views
-  - Test: `swift test --filter listAndGallery` and `swift test --filter galleryShows`
-- [x] Several sort criteria, AND/OR filters and totals below the table
-  - Test: `swift test --filter DatabaseTests` and `swift test --filter totalsAndCriteria`
-- [x] CSV import and export for single databases
-  - Test: `swift test --filter CSV`
+- [ ] Publish 0.3.0: push `main`, tag `v0.3.0`, upload the ZIP file to the releases page
+- [ ] Choose the features for the next version from "Later" in the [roadmap](docs/ROADMAP.md)
 
 ## Before Folio is advertised as syncable
 - [ ] Tests 3 and 4 from [TESTING.md](docs/TESTING.md) on two Macs with a test folder in iCloud Drive, both with the same Folio version. Block the release if text is lost.
@@ -47,6 +35,7 @@ Open work only. Finished features are listed in the [changelog](CHANGELOG.md), p
 
 ## Watch
 - `arrowKeysCrossTheVisibleEdge` failed once in a full Xcode run because focus had not reached the next block in time. It could not be reproduced. The test now waits longer; if it fails again, look for a real focus bug.
+- `tableIsWrittenWithKeyboardAndMouse` failed once in a full Xcode run and passed in every run after that. The cause is not known; timing in the test is only a guess.
 
 ## Last verified state
 December 23, 2026, macOS 27.3, Xcode 27.3, Swift 6.4.4: `swift build`, `swift test` and the build and tests of the Xcode project without errors. The Release app launched with an empty test folder and initialized it.

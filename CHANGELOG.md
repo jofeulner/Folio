@@ -1,13 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 · Preview, December 23, 2026
+
+Still a preview, so use test notes only: syncing through iCloud Drive between two Macs, a real Notion export and exchanging CSV files with Excel and Numbers have not been tested.
+
+**Use the same version on all Macs.** Folio 0.2.0 cannot open templates or databases that use a list, a gallery, several sort criteria, "Eine Bedingung genügt" or totals. It leaves these files unchanged. All other pages keep their format.
 
 - Version history: view earlier versions of a page and restore them
 - Find on page with ⌘F, including table cells and collapsed toggles
 - Duplicate pages including subpages and database entries
-- Templates for pages and database entries, stored in the new format version 8. Earlier versions of Folio cannot open templates; all other pages keep their format.
-- List and gallery as further database views. They also use format version 8, so earlier versions of Folio cannot open databases with such a view.
-- Several sort criteria per view, filters where one matching condition is enough, and totals below table columns. Databases that use them need format version 8.
+- Templates for pages and database entries
+- List and gallery as further database views
+- Several sort criteria per view, filters where one matching condition is enough, and totals below table columns
 - Import single CSV files as databases and export the current view of a database as CSV
 - The tab of the active database view stays visible in narrow windows
 - Fixed: the value field of a filter had no name for VoiceOver
