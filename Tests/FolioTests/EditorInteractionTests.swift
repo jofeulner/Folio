@@ -1184,4 +1184,71 @@ final class EditorInteractionTests {
         try await press(#selector(NSResponder.moveDown(_:)))
         #expect(try focusedView().string == "eins\nzwei")
     }
+
+    // MARK: Find on page
+
+    private func textView(_ id: UUID) -> GrowingTextView? {
+        func find(_ view: NSView) -> GrowingTextView? {
+            if let view = view as? GrowingTextView, view.blockID == id, !view.isHiddenOrHasHiddenAncestor { return view }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return window.contentView.flatMap(find)
+    }
+
+    private func isMarked(_ id: UUID, at index: Int) -> Bool {
+        textView(id)?.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: index, effectiveRange: nil) != nil
+    }
+
+    @Test func findScrollsToMatchesWhileTheSearchFieldKeepsFocus() async throws {
+        let (_, blocks) = try await openLongPage()
+        model.showFind()
+        try await settle { self.window.firstResponder is NSTextView && !(self.window.firstResponder is GrowingTextView) }
+        let field = try #require(window.firstResponder as? NSTextView)
+        #expect(!(field is GrowingTextView))
+        field.insertText("block 35", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await settle { self.isMarked(blocks[35].id, at: 0) }
+        #expect(model.pageFind?.matches.count == 11)
+        #expect(isMarked(blocks[35].id, at: 0) && !isMarked(blocks[34].id, at: 0))
+        try snapshot("find")
+        model.moveFind(by: 1)
+        try await settle { self.model.pageFind?.reveal == nil && self.isMarked(blocks[350].id, at: 0) }
+        try await settle()
+        #expect(try isVisible(#require(textView(blocks[350].id))))
+        #expect(window.firstResponder is NSTextView && !(window.firstResponder is GrowingTextView))
+        model.closeFind()
+        try await settle { (self.window.firstResponder as? GrowingTextView)?.blockID == blocks[350].id }
+        #expect(try focusedView().blockID == blocks[350].id && focusedView().selectedRange().location == 8)
+        #expect(!isMarked(blocks[350].id, at: 0))
+    }
+
+    @Test func findReachesCellsLongTextsAndCollapsedToggles() async throws {
+        let (id, long) = try await openLongPage(60)
+        var toggle = Block(kind: .toggle, text: "Auf"), table = Block(kind: .table), code = Block(kind: .code)
+        toggle.isCollapsed = true
+        var text = TextTable()
+        text[text.cells[3].id] = RichText("Gipfel")
+        table.table = text
+        code.content = RichText((0..<120).map { "Zeile \($0)" }.joined(separator: "\n") + "\nGipfel")
+        let inner = Block(text: "Gipfel", indent: 1)
+        model.mutate(id) { $0.blocks = [table] + long + [code] + long.map { Block(text: $0.text) } + [toggle, inner] }
+        try await settle()
+        model.showFind()
+        model.find("gipfel")
+        try await settle { self.isMarked(text.cells[3].id, at: 0) }
+        #expect(isMarked(text.cells[3].id, at: 0) && model.pageFind?.matches.count == 3)
+        model.moveFind(by: 1)
+        try await settle { self.model.pageFind?.reveal == nil }
+        try await settle()
+        let codeView = try #require(textView(code.id)), area = try scrollView()
+        let end = NSRange(location: (codeView.string as NSString).length - 6, length: 6)
+        #expect(area.convert(area.bounds, to: nil).contains(codeView.convert(codeView.rect(of: end), to: nil)))
+        model.moveFind(by: 1)
+        try await settle { self.model.pageFind?.reveal == nil && self.isMarked(inner.id, at: 0) }
+        try await settle()
+        #expect(try isVisible(#require(textView(inner.id))))
+        // Edits move the marks along.
+        model.mutate(id) { $0.blocks[$0.blocks.count - 1].content = RichText("Am Gipfel") }
+        try await settle { !self.isMarked(inner.id, at: 0) }
+        #expect(isMarked(inner.id, at: 3) && !isMarked(inner.id, at: 0))
+    }
 }

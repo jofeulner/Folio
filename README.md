@@ -83,6 +83,8 @@ In a code block, choose the programming language at the top left (19 available) 
 
 **Import** (⇧⌘I) reads a Notion export in the format "Markdown & CSV" (ZIP), a folder of Markdown files or individual files. After a preview, everything is placed under a new page with a report. The source stays unchanged.
 
+**Find on page:** ⌘F searches the text of the open page, including table cells and collapsed toggles, and ignores case and accents. Return or ⌘G goes to the next match, ⇧⌘G to the previous one, and Escape continues writing at the match. File names and titles of linked pages are not searched. Databases have filters instead.
+
 **Version history:** "Versionsverlauf …" in the "⋯" menu of a page shows its earlier versions with a read-only preview. Restoring one replaces the title, icon, cover, content and properties; the place in the page tree stays, and the replaced state becomes a version itself. ⌘Z undoes it while the page's undo history lasts.
 
 **Several blocks** are selected by dragging the mouse from one block to another or with a ⇧ click. Copy, cut, delete, duplicate, indent and move then apply to all of them. Pasting within Folio keeps the formatting; other apps receive Markdown.

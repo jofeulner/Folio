@@ -139,6 +139,8 @@ struct BlockTextView: NSViewRepresentable {
     var onOpenPage: (UUID) -> Void = { _ in }
     /// The row vanishes while scrolling although it has focus. Value: caret position.
     var onFocusedRemoval: (Int) -> Void = { _ in }
+    var findHighlight: FindHighlight?
+    var onRevealed: (Int) -> Void = { _ in }
 
     private var renderer: TextRenderer {
         TextRenderer(style: style, color: color, language: language, unavailablePages: unavailablePages)
@@ -175,6 +177,8 @@ struct BlockTextView: NSViewRepresentable {
         view.onShiftClick = onShiftClick
         view.onCopy = onCopy
         view.onFocusedRemoval = onFocusedRemoval
+        view.onRevealed = onRevealed
+        view.findHighlight = findHighlight
         if let focus { view.requestFocus(focus) }
     }
 
@@ -302,6 +306,17 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     private(set) var renderer = TextRenderer(style: .body)
     var onFocusedRemoval: (Int) -> Void = { _ in }
     private var pendingFocus: FocusRequest?
+    var onRevealed: (Int) -> Void = { _ in }
+    private var pendingReveal: PageFind.Reveal?
+    /// Matches of the search on the page.
+    var findHighlight: FindHighlight? {
+        didSet {
+            if findHighlight?.ranges != oldValue?.ranges || findHighlight?.current != oldValue?.current { highlight() }
+            guard let reveal = findHighlight?.reveal, reveal != oldValue?.reveal else { return }
+            pendingReveal = reveal
+            DispatchQueue.main.async { [weak self] in self?.applyPendingReveal() }
+        }
+    }
     /// Height per width, valid until the text changes.
     private var heights: [CGFloat: CGFloat] = [:]
 
@@ -354,12 +369,27 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         guard let layoutManager else { return }
         let length = (string as NSString).length
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: length))
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: length))
+        defer { highlightMatches(layoutManager, length) }
         // Very long texts stay plain so that typing remains fluid.
         guard renderer.style == .code, let language = renderer.language, length <= 100_000 else { return }
         for token in SyntaxHighlighter.tokens(in: string, language: language) {
             layoutManager.addTemporaryAttribute(
                 .foregroundColor, value: Theme.syntax(token.kind), forCharacterRange: NSRange(token.range)
             )
+        }
+    }
+
+    private func highlightMatches(_ layoutManager: NSLayoutManager, _ length: Int) {
+        // Right after an edit the ranges can still belong to the previous text.
+        for range in findHighlight?.ranges ?? [] where range.upperBound <= length {
+            let isCurrent = range == findHighlight?.current
+            layoutManager.addTemporaryAttribute(
+                .backgroundColor, value: isCurrent ? NSColor.findHighlightColor : .findHighlightColor.withAlphaComponent(0.35),
+                forCharacterRange: NSRange(range)
+            )
+            // The highlight color is bright in dark mode as well.
+            if isCurrent { layoutManager.addTemporaryAttribute(.foregroundColor, value: NSColor.black, forCharacterRange: NSRange(range)) }
         }
     }
 
@@ -524,11 +554,22 @@ final class GrowingTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     override func viewDidUnhide() {
         super.viewDidUnhide()
         if pendingFocus != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() } }
+        if pendingReveal != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingReveal() } }
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if pendingFocus != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingFocus() } }
+        if pendingReveal != nil { DispatchQueue.main.async { [weak self] in self?.applyPendingReveal() } }
+    }
+
+    /// Scrolls to the current match without taking focus from the search field.
+    private func applyPendingReveal() {
+        guard let reveal = pendingReveal, window != nil, !isHiddenOrHasHiddenAncestor else { return }
+        pendingReveal = nil
+        let range = NSRange(reveal.match.range)
+        if range.upperBound <= (string as NSString).length { scrollToVisible(rect(of: range).insetBy(dx: 0, dy: -60)) }
+        onRevealed(reveal.serial)
     }
 
     private func applyPendingFocus() {

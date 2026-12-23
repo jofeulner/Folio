@@ -68,6 +68,16 @@ struct FolioCommands: Commands {
             }
                 .keyboardShortcut("k")
                 .disabled(model.phase != .ready)
+            Divider()
+            Button(L("Auf der Seite suchen")) { model.showFind() }
+                .keyboardShortcut("f")
+                .disabled(!model.canFindOnPage)
+            Button(L("Nächster Treffer")) { model.moveFind(by: 1) }
+                .keyboardShortcut("g")
+                .disabled(model.pageFind?.matches.isEmpty != false)
+            Button(L("Vorheriger Treffer")) { model.moveFind(by: -1) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(model.pageFind?.matches.isEmpty != false)
         }
         CommandGroup(replacing: .undoRedo) {
             Button(L("Widerrufen")) { perform(UndoManager.undo, else: model.undo) }.keyboardShortcut("z")

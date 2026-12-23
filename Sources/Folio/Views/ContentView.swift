@@ -66,6 +66,7 @@ struct ContentView: View {
             }
             VStack(spacing: 0) {
                 TopBar()
+                if let find = model.pageFind { FindBar(find: find) }
                 if let id = model.selectedPageID, let page = model.page(id) {
                     if page.database != nil {
                         DatabaseScreen(page: page).id(page.id)

@@ -373,7 +373,9 @@ struct BlockRow: View {
             onShiftClick: { model.extendSelection(from: $0, to: block.id, of: pageID) },
             onCopy: model.addToClipboard,
             onOpenPage: model.openLinkedPage,
-            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: block.id, utf16Offset: $0)) }
+            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: block.id, utf16Offset: $0)) },
+            findHighlight: model.pageFind?.highlight(in: block.id),
+            onRevealed: model.findRevealed
         )
         .accessibilityRotorEntry(id: block.id, in: headings)
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }

@@ -164,7 +164,9 @@ private struct TableCellView: View {
             onShiftClick: { model.extendSelection(from: $0, to: cell.id, of: pageID) },
             onCopy: model.addToClipboard,
             onOpenPage: model.openLinkedPage,
-            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: cell.id, utf16Offset: $0)) }
+            onFocusedRemoval: { model.parkCaret(ParkedCaret(pageID: pageID, blockID: cell.id, utf16Offset: $0)) },
+            findHighlight: model.pageFind?.highlight(in: cell.id),
+            onRevealed: model.findRevealed
         )
         .anchorPreference(key: EditorAnchorKey.self, value: .bounds) { isAnchor ? $0 : nil }
         .padding(.horizontal, 10)

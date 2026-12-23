@@ -19,6 +19,10 @@ struct EditorView: View {
                 .onChange(of: model.focusRequest) { _, request in
                     if let request, request.scrolls, let row = model.row(of: request), !model.blockRows.contains(row) { proxy.scrollTo(row) }
                 }
+                .onChange(of: model.pageFind?.reveal) { _, reveal in
+                    if let reveal, let row = model.root(of: reveal.match.fieldID, in: page), !model.blockRows.contains(row) { proxy.scrollTo(row) }
+                }
+                .onChange(of: page.blocks) { if model.pageFind != nil { model.refreshFind() } }
                 .onAppear { model.blockRows.scrollToMissing = { proxy.scrollTo($0) } }
         }
     }

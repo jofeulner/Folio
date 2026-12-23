@@ -1,7 +1,9 @@
 /* Deutsche Grundtexte. Weitere Sprachen: Datei nach <Sprache>.lproj kopieren und rechte Seite übersetzen. */
+"%@ von %@" = "%@ von %@";
 "%@, %@ von %@" = "%@, %@ von %@";
 "Alle Zwischenstände" = "Alle Zwischenstände";
 "Andere Seiten sind nicht gespeichert" = "Andere Seiten sind nicht gespeichert";
+"Auf der Seite suchen" = "Auf der Seite suchen";
 "Ausdünnen …" = "Ausdünnen …";
 "Außerhalb geändert. Deine Fassung liegt in: %@." = "Außerhalb geändert. Deine Fassung liegt in: %@.";
 "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer." = "Beim Ausdünnen bleiben alle Sicherungen der letzten 24 Stunden und davor die neueste je Seite und Tag. Rettungskopien bleiben immer.";
@@ -33,6 +35,7 @@
 "Lizenz:" = "Lizenz:";
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Folio hat keine Dateien entfernt.";
 "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken." = "Mindestens eine Seite ist nicht lesbar, noch nicht geladen oder hat ungelöste iCloud-Versionen. Sie könnte Dateien brauchen, die ungenutzt wirken.";
+"Nächster Treffer" = "Nächster Treffer";
 "Nicht geprüft" = "Nicht geprüft";
 "Noch keine früheren Fassungen" = "Noch keine früheren Fassungen";
 "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten." = "Nur Fassungen von diesem Mac. Beim Wiederherstellen bleibt der jetzige Stand als Fassung erhalten.";
@@ -44,6 +47,8 @@
 "Speicher aufräumen …" = "Speicher aufräumen …";
 "Speicher aufräumen" = "Speicher aufräumen";
 "Speicher wird geprüft …" = "Speicher wird geprüft …";
+"Suche auf der Seite" = "Suche auf der Seite";
+"Suche schließen" = "Suche schließen";
 "Trotzdem beenden" = "Trotzdem beenden";
 "Über Folio" = "Über Folio";
 "Ungenutzte Bilder und Dateien" = "Ungenutzte Bilder und Dateien";
@@ -51,6 +56,7 @@
 "Unterseiten übernehmen (%@)" = "Unterseiten übernehmen (%@)";
 "Versionsverlauf …" = "Versionsverlauf …";
 "Versionsverlauf" = "Versionsverlauf";
+"Vorheriger Treffer" = "Vorheriger Treffer";
 "Weiterarbeiten" = "Weiterarbeiten";
 "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert." = "Wenn du jetzt beendest, fehlen die übrigen Dateien und Seiten im Workspace. Die Originale bleiben unverändert.";
 "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht." = "Zwischenstände von früheren Tagen lassen sich danach nicht wiederherstellen. Die Seiten selbst ändern sich nicht.";

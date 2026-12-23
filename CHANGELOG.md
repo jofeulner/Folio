@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Version history: view earlier versions of a page and restore them
+- Find on page with ⌘F, including table cells and collapsed toggles
 - "Über Folio" shows the version, copyright, license and a link to the repository
 
 ## 0.2.0 · Preview, December 23, 2026

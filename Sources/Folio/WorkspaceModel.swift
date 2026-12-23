@@ -227,6 +227,9 @@ final class WorkspaceModel {
     var expandedPages: Set<UUID> = []
     var errorMessage: String?
     var isSearchPresented = false
+    /// Search within the open page. nil while the search bar is hidden.
+    var pageFind: PageFind?
+    @ObservationIgnored var findSerial = 0
 
     private var pages: [UUID: PageState] = [:] { didSet { cachedIndex = nil } }
     @ObservationIgnored private var cachedIndex: PageIndex?
@@ -419,6 +422,7 @@ final class WorkspaceModel {
 
     private func clearSelection() {
         selectedPageID = nil
+        pageFind = nil
         focusRequest = nil
         slashMenu = nil
         mentionMenu = nil
