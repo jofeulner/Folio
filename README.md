@@ -11,7 +11,7 @@
     <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a6fe8" alt="PolyForm Noncommercial license"></a>
   </p>
 
-  <p><a href="https://github.com/DevCorvyn/Folio/releases">Download</a> · <a href="docs/USER_GUIDE.md">User guide</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
+  <p><a href="https://github.com/jofeulner/Folio/releases">Download</a> · <a href="docs/USER_GUIDE.md">User guide</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
@@ -41,7 +41,7 @@
 
 ## Install
 
-1. Download the ZIP file from the [releases page](https://github.com/DevCorvyn/Folio/releases), unpack it and move `Folio.app` to the Applications folder.
+1. Download the ZIP file from the [releases page](https://github.com/jofeulner/Folio/releases), unpack it and move `Folio.app` to the Applications folder.
 2. Open Folio once. macOS blocks it, because the app is not notarized by Apple.
 3. Choose "Open Anyway" under System Settings > Privacy & Security. Only do this for a file from the releases page.
 
@@ -64,6 +64,6 @@ To try it with a separate folder, run `swift run Folio --workspace /path/to/test
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): use, change and share Folio for any noncommercial purpose, and pass on the license and the [NOTICE](NOTICE) file. For commercial use, please [open an issue](https://github.com/DevCorvyn/Folio/issues) first.
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): use, change and share Folio for any noncommercial purpose, and pass on the license and the [NOTICE](NOTICE) file. For commercial use, please [open an issue](https://github.com/jofeulner/Folio/issues) first.
 
 <sub>Folio is not affiliated with Notion.</sub>

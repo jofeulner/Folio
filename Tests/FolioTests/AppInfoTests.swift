@@ -30,6 +30,6 @@ struct AppInfoTests {
         let info = try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         #expect(info["NSHumanReadableCopyright"] as? String == AppInfo.copyright)
         let notice = try String(contentsOf: project.appending(path: "NOTICE"), encoding: .utf8)
-        #expect(notice.contains("DevCorvyn") && notice.contains(AppInfo.repositoryURL.absoluteString))
+        #expect(notice.contains("jofeulner") && notice.contains(AppInfo.repositoryURL.absoluteString))
     }
 }

@@ -2,9 +2,9 @@ import AppKit
 
 /// What "Über Folio" shows.
 enum AppInfo {
-    static let copyright = "Copyright © 2026 DevCorvyn"
+    static let copyright = "Copyright © 2026 jofeulner"
     static let licenseURL = URL(string: "https://polyformproject.org/licenses/noncommercial/1.0.0")!
-    static let repositoryURL = URL(string: "https://github.com/DevCorvyn/Folio")!
+    static let repositoryURL = URL(string: "https://github.com/jofeulner/Folio")!
     /// AppKit reads this key but has no constant for it.
     static let copyrightKey = NSApplication.AboutPanelOptionKey(rawValue: "Copyright")
 
